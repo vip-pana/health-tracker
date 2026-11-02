@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.2.0](https://github.com/vip-pana/health-tracker/compare/v1.1.0...v1.2.0) (2026-11-02)
+
+
+### Features
+
+* **app:** new logo, an H whose crossbar is a heartbeat; PNG icons for the iOS Home screen (180 px, iOS ignores SVG there) and Android (192/512, maskable) ([1a12a0d](https://github.com/vip-pana/health-tracker/commit/1a12a0d40b4facf956455fff61224f3db3c2a5d0))
+
 ## [1.1.0](https://github.com/vip-pana/health-tracker/compare/v1.0.0...v1.1.0) (2026-11-02)
 
 
