@@ -3,4 +3,13 @@
 #   git config core.hooksPath .githooks
 set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
+
+# main only changes through a squash-merged PR (GitHub Free can't enforce it on a private repo).
+while read -r _local_ref _local_sha remote_ref _remote_sha; do
+  if [ "$remote_ref" = "refs/heads/main" ]; then
+    echo "pre-push: direct pushes to main are blocked; open a PR and squash-merge it." >&2
+    exit 1
+  fi
+done
+
 bun run check
