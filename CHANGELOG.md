@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.5.1](https://github.com/vip-pana/health-tracker/compare/v1.5.0...v1.5.1) (2026-11-03)
+
+
+### Bug Fixes
+
+* CORS_ORIGINS is optional — the deploy no longer stops on it, and an empty value falls back to the Capacitor origins ([#10](https://github.com/vip-pana/health-tracker/issues/10)) ([515bf4f](https://github.com/vip-pana/health-tracker/commit/515bf4fd88d4eb20edf1473105e6639034f09974))
+
 ## [1.5.0](https://github.com/vip-pana/health-tracker/compare/v1.4.0...v1.5.0) (2026-11-03)
 
 
