@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="it">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>NunMollapp</title>
+    <!-- Shown by the iOS app when the server does not answer (Capacitor server.errorPath). Self-contained: no network. -->
+    <style>
+      body { margin: 0; min-height: 100dvh; display: flex; flex-direction: column; justify-content: center; gap: 1rem; padding: 2rem; box-sizing: border-box; background: #000; color: #f7f7f8; font: 16px/1.5 -apple-system, system-ui, sans-serif; }
+      h1 { margin: 0; font-size: 2rem; font-weight: 800; text-transform: uppercase; }
+      p { margin: 0; color: #a1a1aa; }
+      button { align-self: flex-start; border: 0; border-radius: 999px; padding: 0.85rem 1.5rem; background: #33cfff; color: #000; font-weight: 700; text-transform: uppercase; font-size: 0.9rem; }
+    </style>
+  </head>
+  <body>
+    <h1>Server non raggiungibile</h1>
+    <p>NunMollapp ha bisogno del server. Controlla la connessione e che Tailscale sia attivo sul telefono, poi riprova.</p>
+    <button type="button" onclick="location.replace('https://health-tracker.tail134f9a.ts.net/')">Riprova</button>
+  </body>
+</html>

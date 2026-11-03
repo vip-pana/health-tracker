@@ -59,6 +59,11 @@ export default defineConfig(({ mode }) => ({
   build: { outDir: mode === 'native' ? 'dist-native' : 'dist' },
   server: {
     host: true,
+    // The iOS app in development (bun run app:dev) loads from this exact port: never move to another one.
+    port: 5173,
+    strictPort: true,
+    // cap sync copies the build into ios/: watching it would reload the page under the app as it starts.
+    watch: { ignored: ['**/ios/**', '**/dist-native/**'] },
     allowedHosts: ['.ts.net'],
     proxy: { '/api': 'http://localhost:3000' },
   },

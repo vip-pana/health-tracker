@@ -8,6 +8,7 @@
     "dev:web": "vite",
     "build": "vite build",
     "app:build": "vite build --mode native && cap sync ios",
+    "app:dev": "bash scripts/app-dev.sh",
     "app:open": "cap open ios",
     "start": "NODE_ENV=production bun src/server/index.ts",
     "typecheck": "tsc --noEmit",
