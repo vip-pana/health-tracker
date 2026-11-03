@@ -3,11 +3,12 @@ import { zValidator } from '@hono/zod-validator'
 import { z } from 'zod'
 import { and, asc, eq, gte, inArray, lte, sql } from 'drizzle-orm'
 import { db } from '../db/client'
-import { bodyWeights, diaryDays, diaryEntries, products } from '../db/schema'
-import { USER_ID, activePlan, loadPlan } from '../plans'
+import { bodyWeights, diaryDays, diaryEntries, mealOptions, products } from '../db/schema'
+import { activePlan, loadPlan } from '../plans'
 import { profileSnapshot } from '../profile'
 import { targetFor, touchDay } from '../diary'
 import { MEAL_SLOTS, macrosFor, weekdayOf, type DayType } from '../../shared/nutrition'
+import { uid } from '../auth/user'
 
 export const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/)
 const dateParam = z.object({ date: isoDate })
@@ -33,7 +34,7 @@ const entriesInput = z.object({
   items: z.array(z.discriminatedUnion('kind', [productInput, quickInput])).min(1),
 })
 
-const mineEntry = (id: number) => and(eq(diaryEntries.userId, USER_ID), eq(diaryEntries.id, id))
+const mineEntry = (id: number) => and(eq(diaryEntries.userId, uid()), eq(diaryEntries.id, id))
 
 // The day's targets: the profile's (with any coach adjustment); extra training kcal go to carbs.
 function dayTargets(dayType: DayType, date: string) {
@@ -56,7 +57,7 @@ const entriesOf = (date: string) =>
     })
     .from(diaryEntries)
     .leftJoin(products, eq(products.id, diaryEntries.productId))
-    .where(and(eq(diaryEntries.userId, USER_ID), eq(diaryEntries.date, date)))
+    .where(and(eq(diaryEntries.userId, uid()), eq(diaryEntries.date, date)))
     .orderBy(asc(diaryEntries.createdAt), asc(diaryEntries.id))
     .all()
     .map(({ entry, product }) => ({ ...entry, product: product?.baseUnit ? product : null }))
@@ -74,7 +75,7 @@ export const diaryRoutes = new Hono()
         fat: sql<number>`round(sum(${diaryEntries.fat}), 1)`,
       })
       .from(diaryEntries)
-      .where(and(eq(diaryEntries.userId, USER_ID), gte(diaryEntries.date, from), lte(diaryEntries.date, to)))
+      .where(and(eq(diaryEntries.userId, uid()), gte(diaryEntries.date, from), lte(diaryEntries.date, to)))
       .groupBy(diaryEntries.date)
       .orderBy(asc(diaryEntries.date))
       .all()
@@ -82,7 +83,7 @@ export const diaryRoutes = new Hono()
       db
         .select()
         .from(diaryDays)
-        .where(and(eq(diaryDays.userId, USER_ID), gte(diaryDays.date, from), lte(diaryDays.date, to)))
+        .where(and(eq(diaryDays.userId, uid()), gte(diaryDays.date, from), lte(diaryDays.date, to)))
         .all()
         .map((d) => [d.date, d]),
     )
@@ -100,7 +101,7 @@ export const diaryRoutes = new Hono()
     const day = db
       .select()
       .from(diaryDays)
-      .where(and(eq(diaryDays.userId, USER_ID), eq(diaryDays.date, date)))
+      .where(and(eq(diaryDays.userId, uid()), eq(diaryDays.date, date)))
       .get()
     const dayType: DayType = day?.dayType ?? 'normale'
     const active = activePlan()
@@ -112,7 +113,7 @@ export const diaryRoutes = new Hono()
     const weight = db
       .select({ weightKg: bodyWeights.weightKg, note: bodyWeights.note })
       .from(bodyWeights)
-      .where(and(eq(bodyWeights.userId, USER_ID), eq(bodyWeights.date, date)))
+      .where(and(eq(bodyWeights.userId, uid()), eq(bodyWeights.date, date)))
       .get()
 
     return c.json({
@@ -137,7 +138,7 @@ export const diaryRoutes = new Hono()
     const { mealSlot, skipped } = c.req.valid('json')
     const slots = db.transaction((tx) => {
       touchDay(tx, date)
-      const mine = and(eq(diaryDays.userId, USER_ID), eq(diaryDays.date, date))
+      const mine = and(eq(diaryDays.userId, uid()), eq(diaryDays.date, date))
       const current = tx.select({ s: diaryDays.skippedSlots }).from(diaryDays).where(mine).get()?.s ?? []
       const next = MEAL_SLOTS.filter((s) => (s === mealSlot ? skipped : current.includes(s)))
       tx.update(diaryDays)
@@ -157,16 +158,26 @@ export const diaryRoutes = new Hono()
       ? db
           .select()
           .from(products)
-          .where(and(eq(products.userId, USER_ID), inArray(products.id, ids)))
+          .where(and(eq(products.userId, uid()), inArray(products.id, ids)))
           .all()
       : []
     if (found.length !== ids.length) return c.json({ error: 'product_not_found' }, 400)
+    // The option only links the entries to the plan; another user's id is treated as a missing one.
+    if (
+      mealOptionId &&
+      !db
+        .select({ id: mealOptions.id })
+        .from(mealOptions)
+        .where(and(eq(mealOptions.userId, uid()), eq(mealOptions.id, mealOptionId)))
+        .get()
+    )
+      return c.json({ error: 'option_not_found' }, 400)
     const byId = new Map(found.map((p) => [p.id, p]))
 
     const created = db.transaction((tx) => {
       touchDay(tx, date)
       // Logging a meal un-skips it.
-      const mine = and(eq(diaryDays.userId, USER_ID), eq(diaryDays.date, date))
+      const mine = and(eq(diaryDays.userId, uid()), eq(diaryDays.date, date))
       const skipped = tx.select({ s: diaryDays.skippedSlots }).from(diaryDays).where(mine).get()?.s ?? []
       if (skipped.includes(mealSlot))
         tx.update(diaryDays)
@@ -174,7 +185,7 @@ export const diaryRoutes = new Hono()
           .where(mine)
           .run()
       return items.map((item) => {
-        const base = { userId: USER_ID, date, mealSlot, mealOptionId: mealOptionId ?? null }
+        const base = { userId: uid(), date, mealSlot, mealOptionId: mealOptionId ?? null }
         if (item.kind === 'quick') {
           return tx
             .insert(diaryEntries)
@@ -210,7 +221,7 @@ export const diaryRoutes = new Hono()
           return tx
             .update(diaryEntries)
             .set({ ...input, updatedAt: sql`(unixepoch())` })
-            .where(eq(diaryEntries.id, id))
+            .where(mineEntry(id))
             .returning()
             .get()
         }
@@ -228,7 +239,7 @@ export const diaryRoutes = new Hono()
             fat: r(entry.fat),
             updatedAt: sql`(unixepoch())`,
           })
-          .where(eq(diaryEntries.id, id))
+          .where(mineEntry(id))
           .returning()
           .get()
       })
@@ -240,7 +251,7 @@ export const diaryRoutes = new Hono()
     const entry = db.select().from(diaryEntries).where(mineEntry(id)).get()
     if (!entry) return c.json({ error: 'not_found' }, 404)
     db.transaction((tx) => {
-      tx.delete(diaryEntries).where(eq(diaryEntries.id, id)).run()
+      tx.delete(diaryEntries).where(mineEntry(id)).run()
       touchDay(tx, entry.date)
     })
     return c.json({ ok: true }, 200)
@@ -253,7 +264,7 @@ export const weightRoutes = new Hono()
       db
         .select({ date: bodyWeights.date, weightKg: bodyWeights.weightKg, note: bodyWeights.note })
         .from(bodyWeights)
-        .where(and(eq(bodyWeights.userId, USER_ID), gte(bodyWeights.date, from), lte(bodyWeights.date, to)))
+        .where(and(eq(bodyWeights.userId, uid()), gte(bodyWeights.date, from), lte(bodyWeights.date, to)))
         .orderBy(asc(bodyWeights.date))
         .all(),
     )
@@ -268,7 +279,7 @@ export const weightRoutes = new Hono()
       const { weightKg, note } = c.req.valid('json')
       const row = db
         .insert(bodyWeights)
-        .values({ userId: USER_ID, date, weightKg, note: note || null })
+        .values({ userId: uid(), date, weightKg, note: note || null })
         .onConflictDoUpdate({
           target: [bodyWeights.userId, bodyWeights.date],
           set: { weightKg, note: note || null, updatedAt: sql`(unixepoch())` },
@@ -280,7 +291,7 @@ export const weightRoutes = new Hono()
   )
   .delete('/:date', zValidator('param', dateParam), (c) => {
     db.delete(bodyWeights)
-      .where(and(eq(bodyWeights.userId, USER_ID), eq(bodyWeights.date, c.req.valid('param').date)))
+      .where(and(eq(bodyWeights.userId, uid()), eq(bodyWeights.date, c.req.valid('param').date)))
       .run()
     return c.json({ ok: true }, 200)
   })

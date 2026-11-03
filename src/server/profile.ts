@@ -4,24 +4,23 @@ import { bodyWeights, userProfile } from './db/schema'
 import { addDays } from '../shared/nutrition'
 import { energyTargets, withKcal } from '../shared/energy'
 import { sessionKcal } from '../shared/training'
-
-const USER_ID = 1
+import { uid } from './auth/user'
 
 // The local calendar day (the container runs with TZ=Europe/Rome): a meal at 00:30 belongs to the
 // new day, not to yesterday as in UTC.
 export const serverToday = (now = new Date()) => `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
 
-export const getProfile = () => db.select().from(userProfile).where(eq(userProfile.userId, USER_ID)).get() ?? null
+export const getProfile = () => db.select().from(userProfile).where(eq(userProfile.userId, uid())).get() ?? null
 
 // Body weight for calculations: mean of the weigh-ins in the 7 days up to the latest one,
 // so a single noisy morning does not move the targets.
 export function currentWeight() {
-  const last = db.select().from(bodyWeights).where(eq(bodyWeights.userId, USER_ID)).orderBy(desc(bodyWeights.date)).get()
+  const last = db.select().from(bodyWeights).where(eq(bodyWeights.userId, uid())).orderBy(desc(bodyWeights.date)).get()
   if (!last) return null
   const recent = db
     .select({ w: bodyWeights.weightKg })
     .from(bodyWeights)
-    .where(and(eq(bodyWeights.userId, USER_ID), gte(bodyWeights.date, addDays(last.date, -6))))
+    .where(and(eq(bodyWeights.userId, uid()), gte(bodyWeights.date, addDays(last.date, -6))))
     .all()
   const avg = recent.reduce((s, r) => s + r.w, 0) / recent.length
   return { weightKg: Math.round(avg * 10) / 10, asOf: last.date }

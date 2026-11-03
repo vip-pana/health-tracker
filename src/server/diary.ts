@@ -4,15 +4,14 @@ import { diaryDays, workoutSessions } from './db/schema'
 import { defaultTrainingKcal, profileSnapshot } from './profile'
 import type { Tx } from './db/client'
 import type { DayType } from '../shared/nutrition'
-
-const USER_ID = 1
+import { uid } from './auth/user'
 
 // Estimated training kcal for a date, from finished sessions. Null when nothing was estimated.
 export function trainingKcal(date: string) {
   const row = db
     .select({ kcal: sql<number | null>`sum(${workoutSessions.kcalEst})` })
     .from(workoutSessions)
-    .where(and(eq(workoutSessions.userId, USER_ID), eq(workoutSessions.date, date), isNotNull(workoutSessions.kcalEst)))
+    .where(and(eq(workoutSessions.userId, uid()), eq(workoutSessions.date, date), isNotNull(workoutSessions.kcalEst)))
     .get()
   return row?.kcal ?? null
 }
@@ -33,12 +32,12 @@ export function touchDay(tx: Tx, date: string, dayType?: DayType) {
   const existing = tx
     .select()
     .from(diaryDays)
-    .where(and(eq(diaryDays.userId, USER_ID), eq(diaryDays.date, date)))
+    .where(and(eq(diaryDays.userId, uid()), eq(diaryDays.date, date)))
     .get()
   const type = dayType ?? existing?.dayType ?? 'normale'
   const kcalTarget = targetFor(type, date)
   tx.insert(diaryDays)
-    .values({ userId: USER_ID, date, dayType: type, kcalTarget })
+    .values({ userId: uid(), date, dayType: type, kcalTarget })
     .onConflictDoUpdate({
       target: [diaryDays.userId, diaryDays.date],
       set: { dayType: type, kcalTarget, updatedAt: sql`(unixepoch())` },

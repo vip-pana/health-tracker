@@ -1,4 +1,9 @@
-import { Link, createFileRoute } from '@tanstack/react-router'
+import { Link, createFileRoute, useNavigate } from '@tanstack/react-router'
+import { useQueryClient } from '@tanstack/react-query'
+import { ask } from '@/web/components/Confirm'
+import { logout, useCreateInvite, useInvites, useMe } from '@/web/lib/auth'
+import { webAppUrl } from '@/web/lib/api'
+import { shareText } from '@/web/lib/share'
 import { isNative } from '@/web/lib/native'
 import { useState, type ReactNode } from 'react'
 import { Screen } from '@/web/components/Pager'
@@ -99,6 +104,7 @@ function Settings() {
           />
         </Group>
 
+        <AccountGroup />
         <Group title="Altro">
           <Row to="/profilo/modifica" label="Dati, obiettivo e preferenze" />
           <Row to="/benvenuto" label="Rifai la configurazione guidata" />
@@ -154,6 +160,64 @@ async function forceUpdate() {
     await shown
     location.reload()
   }
+}
+
+// Who is signed in, invites (owner only) and sign-out.
+function AccountGroup() {
+  const navigate = useNavigate()
+  const qc = useQueryClient()
+  const me = useMe()
+  const invites = useInvites(!!me.data?.isAdmin)
+  const create = useCreateInvite()
+  const [note, setNote] = useState('')
+  const open = invites.data?.filter((i) => !i.usedBy && new Date(i.expiresAt) > new Date()).length ?? 0
+  const joined = invites.data?.filter((i) => i.usedBy).length ?? 0
+
+  const invite = () =>
+    create.mutate(undefined, {
+      onSuccess: async ({ code }) => {
+        const link = `${webAppUrl()}/invito/${code}`
+        const r = await shareText('Invito a NunMollapp', `Ti invito su NunMollapp, l’app per alimentazione e allenamento: ${link}`)
+        setNote(r === 'copied' ? 'Link copiato: mandalo a chi vuoi (vale una volta, 14 giorni)' : 'Il link vale una volta, per 14 giorni')
+      },
+      onError: (e) => setNote(e.message),
+    })
+
+  return (
+    <Group title="Account">
+      <p className="truncate py-1 text-sm text-neutral-600">{me.data?.email ?? '…'}</p>
+      {me.data?.isAdmin && (
+        <button
+          type="button"
+          disabled={create.isPending}
+          onClick={invite}
+          className="flex w-full items-center justify-between py-1.5 text-left text-sm font-semibold"
+        >
+          <span>
+            {create.isPending ? 'Creo l’invito…' : 'Invita un amico'}
+            <span className="block text-[11px] font-normal text-neutral-500">
+              {note || (joined || open ? `${joined} iscritti · ${open} inviti aperti` : 'Un link per iscriversi, valido una volta')}
+            </span>
+          </span>
+          <span className="text-neutral-400">›</span>
+        </button>
+      )}
+      <button
+        type="button"
+        onClick={() =>
+          ask('Uscire da questo account?', { confirmLabel: 'Esci', danger: false }).then(async (ok) => {
+            if (!ok) return
+            await logout()
+            qc.clear()
+            navigate({ to: '/accedi' })
+          })
+        }
+        className="py-1.5 text-left text-sm font-semibold text-red-600"
+      >
+        Esci
+      </button>
+    </Group>
+  )
 }
 
 function Group({ title, children }: { title: string; children: ReactNode }) {

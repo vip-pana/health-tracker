@@ -1,8 +1,7 @@
 import { and, eq, lt, sql } from 'drizzle-orm'
 import { db } from '../db/client'
 import { aiCalls, aiProposals, coachMessages } from '../db/schema'
-
-const USER_ID = 1
+import { uid } from '../auth/user'
 
 // Every coach call costs money: one generation at a time and a daily cap, enforced here
 // (the app also disables its buttons, but the server is what actually protects the bill).
@@ -23,7 +22,7 @@ export function coachBusy() {
   return !!db
     .select({ id: aiProposals.id })
     .from(aiProposals)
-    .where(and(eq(aiProposals.userId, USER_ID), eq(aiProposals.status, 'in_corso')))
+    .where(and(eq(aiProposals.userId, uid()), eq(aiProposals.status, 'in_corso')))
     .get()
 }
 
@@ -34,7 +33,7 @@ export const proposalsToday = () =>
   db
     .select({ n: sql<number>`count(*)` })
     .from(aiProposals)
-    .where(and(eq(aiProposals.userId, USER_ID), sql`date(${aiProposals.createdAt}, 'unixepoch', 'localtime') = ${today}`))
+    .where(and(eq(aiProposals.userId, uid()), sql`date(${aiProposals.createdAt}, 'unixepoch', 'localtime') = ${today}`))
     .get()?.n ?? 0
 
 export const chatToday = () =>
@@ -44,7 +43,7 @@ export const chatToday = () =>
     // Only typed messages cost a model call; quick actions are counted as proposals.
     .where(
       and(
-        eq(coachMessages.userId, USER_ID),
+        eq(coachMessages.userId, uid()),
         eq(coachMessages.role, 'user'),
         eq(coachMessages.kind, 'text'),
         sql`date(${coachMessages.createdAt}, 'unixepoch', 'localtime') = ${today}`,
@@ -57,7 +56,7 @@ export const estimatesToday = () =>
   db
     .select({ n: sql<number>`count(*)` })
     .from(aiCalls)
-    .where(and(eq(aiCalls.userId, USER_ID), eq(aiCalls.kind, 'stima_pasto'), sql`date(${aiCalls.createdAt}, 'unixepoch', 'localtime') = ${today}`))
+    .where(and(eq(aiCalls.userId, uid()), eq(aiCalls.kind, 'stima_pasto'), sql`date(${aiCalls.createdAt}, 'unixepoch', 'localtime') = ${today}`))
     .get()?.n ?? 0
 
 // Why a request for `count` new proposals must be refused, or null when it can go ahead.

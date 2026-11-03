@@ -5,8 +5,7 @@ import { exercises, type UserProfile } from '../db/schema'
 import { createProgram, estimateMinutes, programExerciseInput, type ProgramInput } from '../training'
 import { LEVELS, LEVEL_LABELS, PLACE_LABELS, alternativesFor, doableWith, levelMinutes, type Level } from '../../shared/training'
 import { placesOf } from './context'
-
-const USER_ID = 1
+import { uid } from '../auth/user'
 
 export const trainingOutput = z.object({
   explanation: z.string().min(1),
@@ -51,7 +50,7 @@ Reply with ONE JSON object only, no prose, matching:
 export function validateTraining(out: TrainingOutput, profile: UserProfile) {
   const problems: string[] = []
   const warnings: string[] = []
-  const all = db.select().from(exercises).where(eq(exercises.userId, USER_ID)).all()
+  const all = db.select().from(exercises).where(eq(exercises.userId, uid())).all()
   const catalog = new Map(all.map((e) => [e.id, e]))
   const ids = [...new Set(out.program.days.flatMap((d) => d.exercises.map((e) => e.exerciseId)))]
   const unknown = ids.filter((id) => !catalog.has(id))

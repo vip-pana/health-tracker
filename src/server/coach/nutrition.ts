@@ -6,8 +6,7 @@ import { FOOD_BY_ID, currentMonth, inSeason, monthName, seasonOf, type Food } fr
 import { productFor } from '../food-products'
 import { MEAL_SLOTS, macrosFor, slotBudgets, sumMacros, type MealSlot } from '../../shared/nutrition'
 import type { EnergyResult } from '../../shared/energy'
-
-const USER_ID = 1
+import { uid } from '../auth/user'
 
 // What the model must return. Foods are ids from FOODS (everyday supermarket foods, see foods.ts).
 export const nutritionOutput = z.object({
@@ -220,18 +219,18 @@ export function validateNutrition(out: NutritionOutput, targets: EnergyResult, e
 // copied: they live in the profile (see profileSnapshot).
 export function applyNutrition(d: NutritionDraft) {
   return db.transaction((tx) => {
-    tx.update(plans).set({ isActive: false }).where(eq(plans.userId, USER_ID)).run()
-    const plan = tx.insert(plans).values({ userId: USER_ID, name: d.name, isActive: true }).returning().get()
+    tx.update(plans).set({ isActive: false }).where(eq(plans.userId, uid())).run()
+    const plan = tx.insert(plans).values({ userId: uid(), name: d.name, isActive: true }).returning().get()
     const optionIds = d.options.map((o) => {
       const row = tx
         .insert(mealOptions)
-        .values({ userId: USER_ID, planId: plan.id, mealSlot: o.mealSlot, name: o.name, prep: o.prep ?? null })
+        .values({ userId: uid(), planId: plan.id, mealSlot: o.mealSlot, name: o.name, prep: o.prep ?? null })
         .returning()
         .get()
       tx.insert(mealOptionItems)
         .values(
           o.items.map((i) => ({
-            userId: USER_ID,
+            userId: uid(),
             mealOptionId: row.id,
             productId: i.productId ?? productFor(tx, FOOD_BY_ID.get(i.food!)!),
             quantity: i.quantity,
@@ -242,7 +241,7 @@ export function applyNutrition(d: NutritionDraft) {
     })
     if (d.schedule.length)
       tx.insert(planSchedule)
-        .values(d.schedule.map((c) => ({ userId: USER_ID, planId: plan.id, weekday: c.weekday, mealSlot: c.mealSlot, mealOptionId: optionIds[c.option]! })))
+        .values(d.schedule.map((c) => ({ userId: uid(), planId: plan.id, weekday: c.weekday, mealSlot: c.mealSlot, mealOptionId: optionIds[c.option]! })))
         .run()
     return plan.id
   })

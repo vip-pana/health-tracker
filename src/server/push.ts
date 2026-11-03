@@ -1,9 +1,10 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname } from 'node:path'
-import { eq } from 'drizzle-orm'
+import { and, eq } from 'drizzle-orm'
 import webpush from 'web-push'
 import { db, dbPath } from './db/client'
 import { pushSubscriptions } from './db/schema'
+import { uid } from './auth/user'
 
 /*
   Web Push for the rest timer: when the phone leaves the app during a rest, the app asks the server
@@ -35,11 +36,11 @@ export function vapidKeys(origin?: string): Vapid {
 
 export type PushMessage = { title: string; body: string; url?: string; tag?: string }
 
-// Send to every subscribed device; forget the ones the push service says are gone.
+// Send to every device of the signed-in user (a timer keeps the user who set it); forget the ones the push service says are gone.
 export async function sendPush(message: PushMessage, send: typeof webpush.sendNotification = webpush.sendNotification) {
   const keys = vapidKeys()
   if (!keys.subject) return 0
-  const subs = db.select().from(pushSubscriptions).all()
+  const subs = db.select().from(pushSubscriptions).where(eq(pushSubscriptions.userId, uid())).all()
   let sent = 0
   for (const s of subs) {
     try {
@@ -51,25 +52,31 @@ export async function sendPush(message: PushMessage, send: typeof webpush.sendNo
       sent++
     } catch (e) {
       const status = (e as { statusCode?: number }).statusCode
-      if (status === 404 || status === 410) db.delete(pushSubscriptions).where(eq(pushSubscriptions.id, s.id)).run()
+      if (status === 404 || status === 410)
+        db.delete(pushSubscriptions)
+          .where(and(eq(pushSubscriptions.userId, uid()), eq(pushSubscriptions.id, s.id)))
+          .run()
       else console.error('push failed', status ?? e)
     }
   }
   return sent
 }
 
-// Pending timer notifications by tag (one per timer, e.g. "rest"). Lost on restart: fine for rests.
+// Pending timer notifications by user and tag (one per timer, e.g. "rest"): a user only replaces or
+// cancels their own. Lost on restart: fine for rests.
 const timers = new Map<string, ReturnType<typeof setTimeout>>()
 const MAX_DELAY = 2 * 60 * 60 * 1000
+const keyOf = (tag: string) => `${uid()}:${tag}`
 
 export function scheduleRest(tag: string, at: number, message: PushMessage) {
   cancelRest(tag)
   const delay = at - Date.now()
   if (delay <= 0 || delay > MAX_DELAY) return false
+  const key = keyOf(tag)
   timers.set(
-    tag,
+    key,
     setTimeout(() => {
-      timers.delete(tag)
+      timers.delete(key)
       void sendPush({ ...message, tag })
     }, delay),
   )
@@ -77,9 +84,14 @@ export function scheduleRest(tag: string, at: number, message: PushMessage) {
 }
 
 export function cancelRest(tag: string) {
-  const t = timers.get(tag)
+  const key = keyOf(tag)
+  const t = timers.get(key)
   if (t) clearTimeout(t)
-  return timers.delete(tag)
+  return timers.delete(key)
 }
 
-export const pendingRests = () => [...timers.keys()]
+// The signed-in user's pending tags.
+export const pendingRests = () => {
+  const prefix = keyOf('')
+  return [...timers.keys()].filter((k) => k.startsWith(prefix)).map((k) => k.slice(prefix.length))
+}

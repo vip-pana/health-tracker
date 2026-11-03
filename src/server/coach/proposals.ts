@@ -10,8 +10,8 @@ import { withKcal } from '../../shared/energy'
 import { COACH_LIMITS } from './limits'
 import { reviewFacts, type ReviewFacts } from './review'
 import { TRAINING_SYSTEM, applyTraining, trainingOutput, validateTraining, type TrainingDraft } from './training'
+import { uid } from '../auth/user'
 
-const USER_ID = 1
 const MAX_RETRIES = 2
 
 export type ProposalKind = AiProposal['kind']
@@ -155,7 +155,7 @@ export async function generate(
 // Start a proposal in the background; the client polls it.
 export function startProposal(kind: ProposalKind, request: string | null, origin: Origin = 'generazione', facts?: ReviewFacts) {
   const messages = buildMessages(kind, request, origin, facts)
-  const row = db.insert(aiProposals).values({ userId: USER_ID, kind, origin, model: coachConfig().planModel, request, sent: messages }).returning().get()
+  const row = db.insert(aiProposals).values({ userId: uid(), kind, origin, model: coachConfig().planModel, request, sent: messages }).returning().get()
   void generate(kind, messages, { kcalTarget: facts?.suggestedKcalTarget })
     .then((r) =>
       db
@@ -192,9 +192,12 @@ export function retryProposal(p: AiProposal) {
   const row = startProposal(p.kind, p.request, p.origin, p.origin === 'revisione' ? reviewFacts() : undefined)
   db.update(aiProposals)
     .set({ status: 'scartata', updatedAt: sql`(unixepoch())` })
-    .where(eq(aiProposals.id, p.id))
+    .where(and(eq(aiProposals.userId, uid()), eq(aiProposals.id, p.id)))
     .run()
-  db.update(coachMessages).set({ proposalId: row.id }).where(eq(coachMessages.proposalId, p.id)).run()
+  db.update(coachMessages)
+    .set({ proposalId: row.id })
+    .where(and(eq(coachMessages.userId, uid()), eq(coachMessages.proposalId, p.id)))
+    .run()
   return row
 }
 
@@ -202,7 +205,7 @@ export const getProposal = (id: number) =>
   db
     .select()
     .from(aiProposals)
-    .where(and(eq(aiProposals.userId, USER_ID), eq(aiProposals.id, id)))
+    .where(and(eq(aiProposals.userId, uid()), eq(aiProposals.id, id)))
     .get()
 
 export function approve(p: AiProposal) {
@@ -219,13 +222,13 @@ export function approve(p: AiProposal) {
           kcalAdjustmentNote: kcal ? `Revisione del coach del ${serverToday()}: ${kcal > 0 ? '+' : ''}${kcal} kcal` : null,
           updatedAt: sql`(unixepoch())`,
         })
-        .where(eq(userProfile.id, profile.id))
+        .where(and(eq(userProfile.userId, uid()), eq(userProfile.id, profile.id)))
         .run()
     }
   }
   db.update(aiProposals)
     .set({ status: 'approvata', appliedId, updatedAt: sql`(unixepoch())` })
-    .where(eq(aiProposals.id, p.id))
+    .where(and(eq(aiProposals.userId, uid()), eq(aiProposals.id, p.id)))
     .run()
   return appliedId
 }

@@ -7,7 +7,6 @@ import { EXERCISE_KINDS, TRAINING_PLACES, exercises, programDays, trainingProgra
 import { touchDay } from '../diary'
 import { currentWeight, getProfile, serverToday } from '../profile'
 import {
-  USER_ID,
   activeProgramId,
   createProgram,
   estimateMinutes,
@@ -37,6 +36,7 @@ import {
   type Level,
 } from '../../shared/training'
 import { routinesFor } from '../../shared/routines'
+import { uid } from '../auth/user'
 
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/)
 const idParam = z.object({ id: z.coerce.number().int().positive() })
@@ -63,12 +63,12 @@ const setInput = z.object({
   plannedExerciseId: z.number().int().min(0).nullish(),
 })
 
-const mineProgram = (id: number) => and(eq(trainingPrograms.userId, USER_ID), eq(trainingPrograms.id, id))
-const mineSession = (id: number) => and(eq(workoutSessions.userId, USER_ID), eq(workoutSessions.id, id))
+const mineProgram = (id: number) => and(eq(trainingPrograms.userId, uid()), eq(trainingPrograms.id, id))
+const mineSession = (id: number) => and(eq(workoutSessions.userId, uid()), eq(workoutSessions.id, id))
 
 function activate(id: number) {
   db.transaction((tx) => {
-    tx.update(trainingPrograms).set({ isActive: false }).where(eq(trainingPrograms.userId, USER_ID)).run()
+    tx.update(trainingPrograms).set({ isActive: false }).where(eq(trainingPrograms.userId, uid())).run()
     tx.update(trainingPrograms).set({ isActive: true }).where(mineProgram(id)).run()
   })
 }
@@ -78,7 +78,7 @@ const kmBetween = (from: string, to: string) =>
     .select({ km: sql<number | null>`sum(${workoutSets.distanceKm})` })
     .from(workoutSets)
     .innerJoin(workoutSessions, eq(workoutSessions.id, workoutSets.sessionId))
-    .where(and(eq(workoutSets.userId, USER_ID), gte(workoutSessions.date, from), lte(workoutSessions.date, to)))
+    .where(and(eq(workoutSets.userId, uid()), gte(workoutSessions.date, from), lte(workoutSessions.date, to)))
     .get()?.km ?? 0
 
 // Estimated kcal of a session from its sets: the dominant kind, km for runs; free sessions without
@@ -106,12 +106,18 @@ function sessionView(id: number) {
   const session = db.select().from(workoutSessions).where(mineSession(id)).get()
   if (!session) return null
   const sets = db.select().from(workoutSets).where(eq(workoutSets.sessionId, id)).orderBy(asc(workoutSets.id)).all()
-  const catalog = db.select().from(exercises).where(eq(exercises.userId, USER_ID)).all()
+  const catalog = db.select().from(exercises).where(eq(exercises.userId, uid())).all()
   const byId = new Map(catalog.map((e) => [e.id, e]))
   const available = session.place ? equipmentAt(session.place, getProfile()?.equipmentByPlace ?? {}) : null
   const level = session.level as Level
 
-  const day = session.programDayId ? db.select().from(programDays).where(eq(programDays.id, session.programDayId)).get() : undefined
+  const day = session.programDayId
+    ? db
+        .select()
+        .from(programDays)
+        .where(and(eq(programDays.userId, uid()), eq(programDays.id, session.programDayId)))
+        .get()
+    : undefined
   const planned = day ? (loadProgram(day.programId)?.days.find((d) => d.id === day.id)?.exercises ?? []).filter((p) => inLevel(p, level)) : []
 
   const autos = resolveDay(
@@ -217,7 +223,7 @@ export const trainingRoutes = new Hono()
         db
           .select()
           .from(exercises)
-          .where(and(eq(exercises.userId, USER_ID), q?.trim() ? like(exercises.name, `%${q.trim()}%`) : undefined, kind ? eq(exercises.kind, kind) : undefined))
+          .where(and(eq(exercises.userId, uid()), q?.trim() ? like(exercises.name, `%${q.trim()}%`) : undefined, kind ? eq(exercises.kind, kind) : undefined))
           .orderBy(asc(exercises.name))
           .all(),
       )
@@ -228,13 +234,13 @@ export const trainingRoutes = new Hono()
     const clash = db
       .select({ id: exercises.id })
       .from(exercises)
-      .where(and(eq(exercises.userId, USER_ID), eq(exercises.name, input.name)))
+      .where(and(eq(exercises.userId, uid()), eq(exercises.name, input.name)))
       .get()
     if (clash) return c.json({ error: 'exercise_exists' }, 409)
     return c.json(
       db
         .insert(exercises)
-        .values({ ...input, userId: USER_ID })
+        .values({ ...input, userId: uid() })
         .returning()
         .get(),
       201,
@@ -247,7 +253,7 @@ export const trainingRoutes = new Hono()
       db
         .select()
         .from(trainingPrograms)
-        .where(eq(trainingPrograms.userId, USER_ID))
+        .where(eq(trainingPrograms.userId, uid()))
         .orderBy(desc(trainingPrograms.isActive), desc(trainingPrograms.updatedAt))
         .all(),
     ),
@@ -300,7 +306,7 @@ export const trainingRoutes = new Hono()
       .select({ session: workoutSessions, setCount: sql<number>`count(${workoutSets.id})` })
       .from(workoutSessions)
       .leftJoin(workoutSets, eq(workoutSets.sessionId, workoutSessions.id))
-      .where(and(eq(workoutSessions.userId, USER_ID), eq(workoutSessions.date, date)))
+      .where(and(eq(workoutSessions.userId, uid()), eq(workoutSessions.date, date)))
       .groupBy(workoutSessions.id)
       .orderBy(asc(workoutSessions.id))
       .all()
@@ -308,7 +314,7 @@ export const trainingRoutes = new Hono()
     const recent = db
       .select()
       .from(workoutSessions)
-      .where(and(eq(workoutSessions.userId, USER_ID), lte(workoutSessions.date, date)))
+      .where(and(eq(workoutSessions.userId, uid()), lte(workoutSessions.date, date)))
       .orderBy(desc(workoutSessions.date), desc(workoutSessions.id))
       .limit(10)
       .all()
@@ -344,6 +350,7 @@ export const trainingRoutes = new Hono()
       db
         .select({ id: exercises.id, kind: exercises.kind })
         .from(exercises)
+        .where(eq(exercises.userId, uid()))
         .all()
         .map((e) => [e.id, e.kind]),
     )
@@ -362,7 +369,7 @@ export const trainingRoutes = new Hono()
     const rated = db
       .select({ rpe: workoutSessions.rpe })
       .from(workoutSessions)
-      .where(and(eq(workoutSessions.userId, USER_ID), lt(workoutSessions.date, date), isNotNull(workoutSessions.finishedAt), isNotNull(workoutSessions.rpe)))
+      .where(and(eq(workoutSessions.userId, uid()), lt(workoutSessions.date, date), isNotNull(workoutSessions.finishedAt), isNotNull(workoutSessions.rpe)))
       .orderBy(desc(workoutSessions.date), desc(workoutSessions.id))
       .limit(3)
       .all()
@@ -400,7 +407,7 @@ export const trainingRoutes = new Hono()
         ? db
             .select()
             .from(programDays)
-            .where(and(eq(programDays.userId, USER_ID), eq(programDays.id, programDayId)))
+            .where(and(eq(programDays.userId, uid()), eq(programDays.id, programDayId)))
             .get()
         : undefined
       if (programDayId && !day) return c.json({ error: 'not_found' }, 404)
@@ -408,14 +415,14 @@ export const trainingRoutes = new Hono()
       const open = db
         .select()
         .from(workoutSessions)
-        .where(and(eq(workoutSessions.userId, USER_ID), eq(workoutSessions.date, date), isNull(workoutSessions.finishedAt)))
+        .where(and(eq(workoutSessions.userId, uid()), eq(workoutSessions.date, date), isNull(workoutSessions.finishedAt)))
         .get()
       if (open) return c.json(open, 200)
       const row = db.transaction((tx) => {
         const session = tx
           .insert(workoutSessions)
           .values({
-            userId: USER_ID,
+            userId: uid(),
             date,
             programDayId: day?.id ?? null,
             label: day?.name ?? activity?.label ?? 'Sessione libera',
@@ -457,14 +464,14 @@ export const trainingRoutes = new Hono()
           ? db
               .select({ id: exercises.id })
               .from(exercises)
-              .where(and(eq(exercises.userId, USER_ID), eq(exercises.name, activity.exercise)))
+              .where(and(eq(exercises.userId, uid()), eq(exercises.name, activity.exercise)))
               .get()
           : undefined
       const row = db.transaction((tx) => {
         const session = tx
           .insert(workoutSessions)
           .values({
-            userId: USER_ID,
+            userId: uid(),
             date,
             label: activity.label,
             activity: activity.id,
@@ -478,7 +485,7 @@ export const trainingRoutes = new Hono()
         if (exercise)
           tx.insert(workoutSets)
             .values({
-              userId: USER_ID,
+              userId: uid(),
               sessionId: session.id,
               exerciseId: exercise.id,
               durationMin: input.durationMin,
@@ -491,7 +498,7 @@ export const trainingRoutes = new Hono()
       })
       const kcalEst = estimateKcal(row.id, row.activity, input.durationMin, input.rpe)
       const saved = db.transaction((tx) => {
-        const updated = tx.update(workoutSessions).set({ kcalEst }).where(eq(workoutSessions.id, row.id)).returning().get()
+        const updated = tx.update(workoutSessions).set({ kcalEst }).where(mineSession(row.id)).returning().get()
         // A logged session makes it a training day and refreshes that day's target.
         touchDay(tx, date, 'allenamento')
         return updated
@@ -521,7 +528,7 @@ export const trainingRoutes = new Hono()
       else delete swaps[String(plannedExerciseId)]
       db.update(workoutSessions)
         .set({ swaps, updatedAt: sql`(unixepoch())` })
-        .where(eq(workoutSessions.id, id))
+        .where(mineSession(id))
         .run()
       return c.json({ ok: true }, 200)
     },
@@ -555,7 +562,7 @@ export const trainingRoutes = new Hono()
     return c.json(
       db
         .insert(workoutSets)
-        .values({ ...input, userId: USER_ID, sessionId: id })
+        .values({ ...input, userId: uid(), sessionId: id })
         .returning()
         .get(),
       201,
@@ -564,7 +571,7 @@ export const trainingRoutes = new Hono()
   .delete('/sets/:id', zValidator('param', idParam), (c) => {
     const row = db
       .delete(workoutSets)
-      .where(and(eq(workoutSets.userId, USER_ID), eq(workoutSets.id, c.req.valid('param').id)))
+      .where(and(eq(workoutSets.userId, uid()), eq(workoutSets.id, c.req.valid('param').id)))
       .returning()
       .get()
     return row ? c.json({ ok: true }, 200) : c.json({ error: 'not_found' }, 404)
@@ -597,7 +604,7 @@ export const trainingRoutes = new Hono()
             finishedAt: new Date(),
             updatedAt: sql`(unixepoch())`,
           })
-          .where(eq(workoutSessions.id, id))
+          .where(mineSession(id))
           .returning()
           .get()
         touchDay(tx, session.date, 'allenamento')
@@ -617,7 +624,7 @@ export const trainingRoutes = new Hono()
     const others = db
       .select({ id: workoutSessions.id })
       .from(workoutSessions)
-      .where(and(eq(workoutSessions.userId, USER_ID), eq(workoutSessions.date, row.date)))
+      .where(and(eq(workoutSessions.userId, uid()), eq(workoutSessions.date, row.date)))
       .get()
     db.transaction((tx) => touchDay(tx, row.date, others ? undefined : 'normale'))
     return c.json({ ok: true }, 200)
@@ -640,7 +647,7 @@ export const trainingRoutes = new Hono()
       .from(workoutSets)
       .innerJoin(workoutSessions, eq(workoutSessions.id, workoutSets.sessionId))
       .innerJoin(exercises, eq(exercises.id, workoutSets.exerciseId))
-      .where(and(eq(workoutSets.userId, USER_ID), gte(workoutSessions.date, from), lte(workoutSessions.date, to)))
+      .where(and(eq(workoutSets.userId, uid()), gte(workoutSessions.date, from), lte(workoutSessions.date, to)))
       .all()
 
     const sessions = new Set(rows.map((r) => r.sessionId)).size
@@ -670,7 +677,7 @@ export const trainingRoutes = new Hono()
       .from(workoutSets)
       .innerJoin(workoutSessions, eq(workoutSessions.id, workoutSets.sessionId))
       .innerJoin(exercises, eq(exercises.id, workoutSets.exerciseId))
-      .where(and(eq(workoutSets.userId, USER_ID), eq(exercises.kind, 'pesi'), sql`${workoutSets.loadKg} > 0`, sql`${workoutSets.reps} > 0`))
+      .where(and(eq(workoutSets.userId, uid()), eq(exercises.kind, 'pesi'), sql`${workoutSets.loadKg} > 0`, sql`${workoutSets.reps} > 0`))
       .all()
     const best = new Map<
       number,

@@ -1,0 +1,41 @@
+import { createFileRoute, useNavigate } from '@tanstack/react-router'
+import { AuthForm } from '@/web/components/AuthForm'
+import { Loading } from '@/web/components/ui'
+import { useAuthStatus, useLogin, useSetup } from '@/web/lib/auth'
+
+export const Route = createFileRoute('/accedi')({ component: SignIn })
+
+// Login; while the server has no account yet, the owner's first account instead (it keeps the existing data).
+function SignIn() {
+  const navigate = useNavigate()
+  const status = useAuthStatus()
+  const login = useLogin()
+  const setup = useSetup()
+  const done = () => navigate({ to: '/' })
+
+  if (status.isPending) return <Loading />
+  if (status.data?.needsSetup)
+    return (
+      <AuthForm
+        kicker="Primo accesso"
+        title="Crea il tuo account"
+        intro="È l’account principale: tiene tutti i dati già salvati e può invitare altre persone."
+        submitLabel="Crea account"
+        newPassword
+        pending={setup.isPending}
+        error={setup.error?.message}
+        onSubmit={(v) => setup.mutate(v, { onSuccess: done })}
+      />
+    )
+  return (
+    <AuthForm
+      kicker="Bentornato"
+      title="Accedi"
+      submitLabel="Accedi"
+      pending={login.isPending}
+      error={login.error?.message ?? (status.error ? 'Server non raggiungibile: controlla la connessione (e Tailscale)' : null)}
+      onSubmit={(v) => login.mutate(v, { onSuccess: done })}
+      footer={<p className="text-center text-xs text-neutral-500">Non hai un account? Chiedi un invito a chi ti ha fatto conoscere l’app.</p>}
+    />
+  )
+}

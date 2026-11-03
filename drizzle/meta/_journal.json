@@ -169,6 +169,13 @@
       "when": 1793697747454,
       "tag": "0023_abandoned_micromacro",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "6",
+      "when": 1793731729359,
+      "tag": "0024_chubby_argent",
+      "breakpoints": true
     }
   ]
 }

@@ -2,14 +2,13 @@ import { and, asc, eq, inArray } from 'drizzle-orm'
 import { db } from './db/client'
 import { mealOptionItems, mealOptions, planSchedule, plans, products } from './db/schema'
 import { MEAL_SLOTS, macrosFor, sumMacros } from '../shared/nutrition'
-
-export const USER_ID = 1
+import { uid } from './auth/user'
 
 export const activePlan = () =>
   db
     .select()
     .from(plans)
-    .where(and(eq(plans.userId, USER_ID), eq(plans.isActive, true)))
+    .where(and(eq(plans.userId, uid()), eq(plans.isActive, true)))
     .get()
 
 // A plan with its options grouped by slot (items, per-item and total macros) and the weekly schedule.
@@ -17,7 +16,7 @@ export function loadPlan(planId: number) {
   const plan = db
     .select()
     .from(plans)
-    .where(and(eq(plans.userId, USER_ID), eq(plans.id, planId)))
+    .where(and(eq(plans.userId, uid()), eq(plans.id, planId)))
     .get()
   if (!plan) return null
 

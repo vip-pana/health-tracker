@@ -9,8 +9,8 @@ import { activeProgramId, loadProgram } from '../training'
 import { addDays } from '../../shared/nutrition'
 import { onTarget, slopePerDay, towardTarget } from '../../shared/stats'
 import { oneRepMax } from '../../shared/training'
+import { uid } from '../auth/user'
 
-const USER_ID = 1
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/)
 const cm = z.number().min(10).max(300).nullish()
 
@@ -25,7 +25,7 @@ export function progressSummary(today = serverToday()) {
   const weights = db
     .select({ date: bodyWeights.date, value: bodyWeights.weightKg })
     .from(bodyWeights)
-    .where(eq(bodyWeights.userId, USER_ID))
+    .where(eq(bodyWeights.userId, uid()))
     .orderBy(asc(bodyWeights.date))
     .all()
   const now = currentWeight()
@@ -50,7 +50,7 @@ export function progressSummary(today = serverToday()) {
   const toward = start && now && target !== null ? towardTarget(start.value, now.weightKg, target, trendKgPerWeek) : null
 
   // Measurements: first and latest value of each, so the change is visible at a glance.
-  const rows = db.select().from(bodyMeasurements).where(eq(bodyMeasurements.userId, USER_ID)).orderBy(asc(bodyMeasurements.date)).all()
+  const rows = db.select().from(bodyMeasurements).where(eq(bodyMeasurements.userId, uid())).orderBy(asc(bodyMeasurements.date)).all()
   const measures = Object.fromEntries(
     MEASURES.map((m) => {
       const withValue = rows.filter((r) => r[m] != null)
@@ -65,14 +65,14 @@ export function progressSummary(today = serverToday()) {
   const days = db
     .select({ date: diaryEntries.date, kcal: sql<number>`sum(${diaryEntries.kcal})` })
     .from(diaryEntries)
-    .where(and(eq(diaryEntries.userId, USER_ID), gte(diaryEntries.date, from), sql`${diaryEntries.date} < ${today}`))
+    .where(and(eq(diaryEntries.userId, uid()), gte(diaryEntries.date, from), sql`${diaryEntries.date} < ${today}`))
     .groupBy(diaryEntries.date)
     .all()
   const dayTargets = new Map(
     db
       .select()
       .from(diaryDays)
-      .where(and(eq(diaryDays.userId, USER_ID), gte(diaryDays.date, from)))
+      .where(and(eq(diaryDays.userId, uid()), gte(diaryDays.date, from)))
       .all()
       .map((d) => [d.date, d.kcalTarget]),
   )
@@ -84,7 +84,7 @@ export function progressSummary(today = serverToday()) {
     db
       .select({ n: sql<number>`count(*)` })
       .from(workoutSessions)
-      .where(and(eq(workoutSessions.userId, USER_ID), gte(workoutSessions.date, from), sql`${workoutSessions.date} < ${today}`))
+      .where(and(eq(workoutSessions.userId, uid()), gte(workoutSessions.date, from), sql`${workoutSessions.date} < ${today}`))
       .get()?.n ?? 0
   const programId = activeProgramId()
   const plannedPerWeek = programId ? (loadProgram(programId)?.days.length ?? 0) : (profile?.trainingDaysPerWeek ?? 0)
@@ -97,7 +97,7 @@ export function progressSummary(today = serverToday()) {
     .innerJoin(exercises, eq(exercises.id, workoutSets.exerciseId))
     .where(
       and(
-        eq(workoutSets.userId, USER_ID),
+        eq(workoutSets.userId, uid()),
         eq(exercises.kind, 'pesi'),
         gte(workoutSessions.date, addDays(today, -84)),
         lte(workoutSessions.date, today),
@@ -139,7 +139,7 @@ export function progressSummary(today = serverToday()) {
 
 export const progressRoutes = new Hono()
   .get('/', (c) => c.json(progressSummary()))
-  .get('/measurements', (c) => c.json(db.select().from(bodyMeasurements).where(eq(bodyMeasurements.userId, USER_ID)).orderBy(asc(bodyMeasurements.date)).all()))
+  .get('/measurements', (c) => c.json(db.select().from(bodyMeasurements).where(eq(bodyMeasurements.userId, uid())).orderBy(asc(bodyMeasurements.date)).all()))
   // One set of measurements per day: a second save that day overwrites it.
   .put(
     '/measurements/:date',
@@ -163,7 +163,7 @@ export const progressRoutes = new Hono()
       if (MEASURES.every((m) => values[m] == null)) return c.json({ error: 'empty_measurements' }, 400)
       const row = db
         .insert(bodyMeasurements)
-        .values({ ...values, userId: USER_ID, date })
+        .values({ ...values, userId: uid(), date })
         .onConflictDoUpdate({ target: [bodyMeasurements.userId, bodyMeasurements.date], set: { ...values, updatedAt: sql`(unixepoch())` } })
         .returning()
         .get()
@@ -172,7 +172,7 @@ export const progressRoutes = new Hono()
   )
   .delete('/measurements/:date', zValidator('param', z.object({ date: isoDate })), (c) => {
     db.delete(bodyMeasurements)
-      .where(and(eq(bodyMeasurements.userId, USER_ID), eq(bodyMeasurements.date, c.req.valid('param').date)))
+      .where(and(eq(bodyMeasurements.userId, uid()), eq(bodyMeasurements.date, c.req.valid('param').date)))
       .run()
     return c.json({ ok: true }, 200)
   })

@@ -1,15 +1,34 @@
 import { hc } from 'hono/client'
 import type { AppType } from '@/server/app'
+import { forgetSession, sessionToken } from './session'
 
 /*
-  Where the server is. Empty in the PWA (same origin: the server also serves the app). The native app
-  (planned, Capacitor) is loaded from the phone itself, so its build sets VITE_API_URL to the server,
-  e.g. https://health-tracker.tail134f9a.ts.net. Every request goes through `api`: when login arrives,
-  the auth header is added here and nowhere else.
+  Where the server is. Empty in the PWA (same origin: the server also serves the app). The iOS app is
+  loaded from the phone itself, so its build sets VITE_API_URL to the server (.env.native).
+  Every request goes through `api`, which adds the session token (lib/session.ts).
 */
 const API_URL = (import.meta.env.VITE_API_URL ?? '').replace(/\/$/, '')
 
-export const api = hc<AppType>(`${API_URL}/`).api
+/** Where the web app lives, for links meant for other people (invites): the server, also from the iOS app. */
+export const webAppUrl = () => API_URL || location.origin
+
+// A 401 outside /auth means the session is gone (logged out elsewhere, expired): back to the login page.
+const fetchWithSession = async (input: RequestInfo | URL, init?: RequestInit) => {
+  const res = await fetch(input, init)
+  if (res.status === 401 && !String(input instanceof Request ? input.url : input).includes('/api/auth/')) {
+    forgetSession()
+    if (!location.pathname.startsWith('/accedi')) location.assign('/accedi')
+  }
+  return res
+}
+
+export const api = hc<AppType>(`${API_URL}/`, {
+  headers: (): Record<string, string> => {
+    const token = sessionToken()
+    return token ? { authorization: `Bearer ${token}` } : {}
+  },
+  fetch: fetchWithSession,
+}).api
 
 const ERRORS: Record<string, string> = {
   barcode_exists: 'Esiste già un prodotto con questo barcode',
@@ -26,6 +45,13 @@ const ERRORS: Record<string, string> = {
   not_failed: 'Questa proposta non è in errore',
   empty_measurements: 'Inserisci almeno una misura',
   profile_incomplete: 'Completa il profilo e registra almeno una pesata',
+  unauthorized: 'Sessione scaduta: accedi di nuovo',
+  wrong_credentials: 'Email o password sbagliate',
+  too_many_attempts: 'Troppi tentativi: riprova tra un quarto d’ora',
+  invite_invalid: 'Invito non valido: è già stato usato o è scaduto',
+  email_taken: 'Esiste già un account con questa email',
+  already_set_up: 'L’account principale esiste già: accedi',
+  forbidden: 'Non hai i permessi per farlo',
 }
 
 // Hono RPC types every status a route can return; keep only the 2xx body and throw on the rest.

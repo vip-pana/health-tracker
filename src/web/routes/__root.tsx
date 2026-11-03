@@ -1,9 +1,10 @@
-import { Link, Outlet, createRootRoute, useNavigate, useRouterState } from '@tanstack/react-router'
+import { Link, Navigate, Outlet, createRootRoute, useNavigate, useRouterState } from '@tanstack/react-router'
 import { useEffect, type ComponentType } from 'react'
 import { ONBOARDING_SKIPPED, useProfile } from '@/web/lib/profile'
 import { SECTION_HOME, isAreaNeutral, lastSection, rememberSection, sectionOf, type Section } from '@/web/lib/section'
 import { IconChat, IconChart, IconCart, IconList, IconPlan, IconRuler, IconSettings, IconTarget, IconToday, IconTrend, IconUser } from '@/web/components/icons'
 import { ConfirmHost } from '@/web/components/Confirm'
+import { sessionToken } from '@/web/lib/session'
 
 type NavItem = { to: string; label: string; Icon: ComponentType<{ className?: string }>; exact?: boolean }
 
@@ -33,7 +34,21 @@ const SECTIONS: { value: Section; label: string }[] = [
   { value: 'allenamento', label: 'Allenamento' },
 ]
 
+// Signed out: only the login and invite pages, alone on the screen; anything else goes to the login.
 function Layout() {
+  const path = useRouterState({ select: (s) => s.location.pathname })
+  const open = path === '/accedi' || path.startsWith('/invito/')
+  if (open)
+    return (
+      <div data-section="progressi">
+        <Outlet />
+      </div>
+    )
+  if (!sessionToken()) return <Navigate to="/accedi" replace />
+  return <AppLayout />
+}
+
+function AppLayout() {
   const path = useRouterState({ select: (s) => s.location.pathname })
   const navigate = useNavigate()
   const neutral = isAreaNeutral(path)

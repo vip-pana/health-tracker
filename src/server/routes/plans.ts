@@ -6,8 +6,9 @@ import { db } from '../db/client'
 import { mealOptionItems, mealOptions, planSchedule, plans, products } from '../db/schema'
 import { AISLES, FOOD_BY_NAME } from '../coach/foods'
 import { shoppingList } from '../../shared/shopping'
-import { USER_ID, loadPlan } from '../plans'
+import { loadPlan } from '../plans'
 import { MEAL_SLOTS } from '../../shared/nutrition'
+import { uid } from '../auth/user'
 
 // A plan is the menu (options and weekly suggestions); the targets come from the profile.
 const planInput = z.object({ name: z.string().trim().min(1) })
@@ -23,28 +24,31 @@ const cellInput = z.object({
 })
 
 const idParam = z.object({ id: z.coerce.number().int().positive() })
-const mine = eq(plans.userId, USER_ID)
+// A function, not a constant: uid() must be read per request, never once at import.
+const mine = () => eq(plans.userId, uid())
+
+const mineOption = (id: number) => and(eq(mealOptions.userId, uid()), eq(mealOptions.id, id))
 
 const ownOption = (id: number) =>
   db
     .select({ id: mealOptions.id, planId: mealOptions.planId, mealSlot: mealOptions.mealSlot, name: mealOptions.name, prep: mealOptions.prep })
     .from(mealOptions)
-    .where(and(eq(mealOptions.userId, USER_ID), eq(mealOptions.id, id)))
+    .where(mineOption(id))
     .get()
 
 const ownPlan = (id: number) =>
   db
     .select()
     .from(plans)
-    .where(and(mine, eq(plans.id, id)))
+    .where(and(mine(), eq(plans.id, id)))
     .get()
 
 function activate(id: number) {
   db.transaction((tx) => {
-    tx.update(plans).set({ isActive: false }).where(mine).run()
+    tx.update(plans).set({ isActive: false }).where(mine()).run()
     tx.update(plans)
       .set({ isActive: true })
-      .where(and(mine, eq(plans.id, id)))
+      .where(and(mine(), eq(plans.id, id)))
       .run()
   })
 }
@@ -54,7 +58,7 @@ function replaceItems(optionId: number, items: { productId: number; quantity: nu
     tx.delete(mealOptionItems).where(eq(mealOptionItems.mealOptionId, optionId)).run()
     if (items.length)
       tx.insert(mealOptionItems)
-        .values(items.map((i) => ({ ...i, mealOptionId: optionId, userId: USER_ID })))
+        .values(items.map((i) => ({ ...i, mealOptionId: optionId, userId: uid() })))
         .run()
   })
 }
@@ -65,19 +69,19 @@ function missingProducts(items: { productId: number }[]) {
   const found = db
     .select({ id: products.id })
     .from(products)
-    .where(and(eq(products.userId, USER_ID), inArray(products.id, wanted)))
+    .where(and(eq(products.userId, uid()), inArray(products.id, wanted)))
     .all()
   return found.length !== wanted.length
 }
 
 export const planRoutes = new Hono()
-  .get('/', (c) => c.json(db.select().from(plans).where(mine).orderBy(desc(plans.isActive), asc(plans.name)).all()))
+  .get('/', (c) => c.json(db.select().from(plans).where(mine()).orderBy(desc(plans.isActive), asc(plans.name)).all()))
   // The active plan in full, or null when none exists yet.
   .get('/active', (c) => {
     const active = db
       .select({ id: plans.id })
       .from(plans)
-      .where(and(mine, eq(plans.isActive, true)))
+      .where(and(mine(), eq(plans.isActive, true)))
       .get()
     return c.json(active ? loadPlan(active.id) : null)
   })
@@ -124,11 +128,11 @@ export const planRoutes = new Hono()
     const hasActive = db
       .select({ id: plans.id })
       .from(plans)
-      .where(and(mine, eq(plans.isActive, true)))
+      .where(and(mine(), eq(plans.isActive, true)))
       .get()
     const row = db
       .insert(plans)
-      .values({ ...c.req.valid('json'), userId: USER_ID, isActive: !hasActive })
+      .values({ ...c.req.valid('json'), userId: uid(), isActive: !hasActive })
       .returning()
       .get()
     return c.json(row, 201)
@@ -137,7 +141,7 @@ export const planRoutes = new Hono()
     const row = db
       .update(plans)
       .set({ ...c.req.valid('json'), updatedAt: sql`(unixepoch())` })
-      .where(and(mine, eq(plans.id, c.req.valid('param').id)))
+      .where(and(mine(), eq(plans.id, c.req.valid('param').id)))
       .returning()
       .get()
     return row ? c.json(row, 200) : c.json({ error: 'not_found' }, 404)
@@ -152,11 +156,11 @@ export const planRoutes = new Hono()
   .delete('/:id', zValidator('param', idParam), (c) => {
     const row = db
       .delete(plans)
-      .where(and(mine, eq(plans.id, c.req.valid('param').id)))
+      .where(and(mine(), eq(plans.id, c.req.valid('param').id)))
       .returning()
       .get()
     if (!row) return c.json({ error: 'not_found' }, 404)
-    const next = row.isActive && db.select({ id: plans.id }).from(plans).where(mine).orderBy(desc(plans.updatedAt), desc(plans.id)).get()
+    const next = row.isActive && db.select({ id: plans.id }).from(plans).where(mine()).orderBy(desc(plans.updatedAt), desc(plans.id)).get()
     if (next) activate(next.id)
     return c.json({ ok: true }, 200)
   })
@@ -167,7 +171,7 @@ export const planRoutes = new Hono()
     if (missingProducts(items)) return c.json({ error: 'product_not_found' }, 400)
     const row = db
       .insert(mealOptions)
-      .values({ ...option, planId: id, userId: USER_ID })
+      .values({ ...option, planId: id, userId: uid() })
       .returning()
       .get()
     replaceItems(row.id, items)
@@ -186,7 +190,7 @@ export const planRoutes = new Hono()
     const option = ownOption(mealOptionId)
     if (!option || option.planId !== id || option.mealSlot !== mealSlot) return c.json({ error: 'invalid_option' }, 400)
     db.insert(planSchedule)
-      .values({ userId: USER_ID, planId: id, weekday, mealSlot, mealOptionId })
+      .values({ userId: uid(), planId: id, weekday, mealSlot, mealOptionId })
       .onConflictDoUpdate({ target: [planSchedule.planId, planSchedule.weekday, planSchedule.mealSlot], set: { mealOptionId } })
       .run()
     return c.json({ ok: true }, 200)
@@ -198,7 +202,7 @@ export const planRoutes = new Hono()
     if (missingProducts(items)) return c.json({ error: 'product_not_found' }, 400)
     db.update(mealOptions)
       .set({ name, updatedAt: sql`(unixepoch())` })
-      .where(eq(mealOptions.id, id))
+      .where(mineOption(id))
       .run()
     replaceItems(id, items)
     return c.json({ ok: true }, 200)
@@ -213,7 +217,7 @@ export const planRoutes = new Hono()
       .all()
     const row = db
       .insert(mealOptions)
-      .values({ userId: USER_ID, planId: source.planId, mealSlot: source.mealSlot, name: `${source.name} (copia)`, prep: source.prep })
+      .values({ userId: uid(), planId: source.planId, mealSlot: source.mealSlot, name: `${source.name} (copia)`, prep: source.prep })
       .returning()
       .get()
     replaceItems(row.id, items)
@@ -222,7 +226,7 @@ export const planRoutes = new Hono()
   .delete('/options/:id', zValidator('param', idParam), (c) => {
     const row = db
       .delete(mealOptions)
-      .where(and(eq(mealOptions.userId, USER_ID), eq(mealOptions.id, c.req.valid('param').id)))
+      .where(mineOption(c.req.valid('param').id))
       .returning()
       .get()
     return row ? c.json({ ok: true }, 200) : c.json({ error: 'not_found' }, 404)

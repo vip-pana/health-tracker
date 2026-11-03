@@ -256,7 +256,7 @@ describe('versions, places and alternatives', () => {
   })
 
   test('alternatives share the movement pattern and fit the equipment', () => {
-    const all = db.select().from(exercises).all()
+    const all = db.select().from(exercises).where(eq(exercises.userId, 1)).all()
     const squat = all.find((e) => e.name === 'Squat con bilanciere')!
     const home = new Set(['manubri'])
     expect(alternativesFor(squat, all, home).map((e) => e.name)).toEqual(['Goblet squat', 'Squat a corpo libero'])
@@ -266,7 +266,7 @@ describe('versions, places and alternatives', () => {
   })
 
   test('a day at one place does not repeat the same substitute when another exists', () => {
-    const all = db.select().from(exercises).all()
+    const all = db.select().from(exercises).where(eq(exercises.userId, 1)).all()
     const pick = (n: string) => all.find((e) => e.name === n)!
     // Outdoors with nothing: two pressing lifts become two different push-up variants…
     const day = resolveDay([pick('Panca piana con bilanciere'), pick('Panca con manubri'), pick('Plank')], all, new Set())

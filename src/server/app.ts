@@ -1,6 +1,6 @@
 import { Hono } from 'hono'
 import { cors } from 'hono/cors'
-import { sqlite } from './db/client'
+import { db, sqlite } from './db/client'
 import { foodRoutes } from './routes/foods'
 import { pushRoutes } from './routes/push'
 import { planRoutes } from './routes/plans'
@@ -11,12 +11,25 @@ import { coachRoutes } from './routes/coach'
 import { progressRoutes } from './routes/progress'
 import { seedExercises } from './exercise-seed'
 import { lastBackup } from './backup'
+import { authRoutes, publicAuthRoutes } from './routes/auth'
+import { asUser } from './auth/user'
+import { userForToken } from './auth/accounts'
+import { users } from './db/schema'
 
-seedExercises()
+// Keep every account's exercise catalog current (user 1 also before the owner has signed up).
+for (const id of new Set([
+  1,
+  ...db
+    .select({ id: users.id })
+    .from(users)
+    .all()
+    .map((u) => u.id),
+]))
+  seedExercises(id)
 
 // The PWA is same-origin and needs no CORS. The native app (planned, Capacitor) calls from its own
 // origin: capacitor://localhost on iOS, https://localhost on Android; CORS_ORIGINS overrides the list.
-// Not an access control: today that is the tailnet (login is planned).
+// Not an access control: that is the login below.
 // Empty or unset means the defaults (an empty CORS_ORIGINS= line in .env must not block the app).
 export const corsOrigins = (value = process.env.CORS_ORIGINS) =>
   (value?.trim() || 'capacitor://localhost,https://localhost,http://localhost')
@@ -30,6 +43,18 @@ const api = new Hono()
     const row = sqlite.query('select 1 as ok').get() as { ok: number }
     return c.json({ status: 'ok', db: row.ok === 1, version: process.env.APP_VERSION ?? 'dev', backup: lastBackup })
   })
+  // Login, sign-up from an invite and first setup work without a session…
+  .route('/auth', publicAuthRoutes)
+  // …everything after this needs one: "Authorization: Bearer <token>" (the app keeps it in localStorage;
+  // a header and not a cookie, because the iOS app calls from another origin). The request then runs
+  // as that user (see auth/user.ts).
+  .use(async (c, next) => {
+    const token = c.req.header('authorization')?.match(/^Bearer (.+)$/)?.[1]
+    const userId = token ? userForToken(token) : null
+    if (!userId) return c.json({ error: 'unauthorized' }, 401)
+    return asUser(userId, next)
+  })
+  .route('/auth', authRoutes)
   .route('/foods', foodRoutes)
   .route('/push', pushRoutes)
   .route('/plans', planRoutes)

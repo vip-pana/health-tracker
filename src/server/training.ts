@@ -5,8 +5,7 @@ import { exercises, programDays, programExercises, trainingPrograms, workoutSess
 import type { Tx } from './db/client'
 import { weekdayOf } from '../shared/nutrition'
 import { inLevel, type Level } from '../shared/training'
-
-export const USER_ID = 1
+import { uid } from './auth/user'
 
 const posInt = z.number().int().positive()
 const optNum = z.number().min(0).nullish()
@@ -81,7 +80,7 @@ export const missingExercises = (ids: number[]) => {
   const found = db
     .select({ id: exercises.id })
     .from(exercises)
-    .where(and(eq(exercises.userId, USER_ID), inArray(exercises.id, wanted)))
+    .where(and(eq(exercises.userId, uid()), inArray(exercises.id, wanted)))
     .all()
   return found.length !== wanted.length
 }
@@ -110,13 +109,13 @@ export function writeDays(tx: Tx, programId: number, days: ProgramInput['days'])
     } else {
       dayId = tx
         .insert(programDays)
-        .values({ ...values, userId: USER_ID, programId })
+        .values({ ...values, userId: uid(), programId })
         .returning()
         .get().id
     }
     if (d.exercises.length)
       tx.insert(programExercises)
-        .values(d.exercises.map((e, i) => ({ ...e, userId: USER_ID, dayId, position: i })))
+        .values(d.exercises.map((e, i) => ({ ...e, userId: uid(), dayId, position: i })))
         .run()
   })
 }
@@ -126,14 +125,14 @@ export function createProgram(input: ProgramInput, source: 'manuale' | 'ai' = 'm
     const hasActive = tx
       .select({ id: trainingPrograms.id })
       .from(trainingPrograms)
-      .where(and(eq(trainingPrograms.userId, USER_ID), eq(trainingPrograms.isActive, true)))
+      .where(and(eq(trainingPrograms.userId, uid()), eq(trainingPrograms.isActive, true)))
       .get()
     const makeActive = activate ?? !hasActive
-    if (makeActive) tx.update(trainingPrograms).set({ isActive: false }).where(eq(trainingPrograms.userId, USER_ID)).run()
+    if (makeActive) tx.update(trainingPrograms).set({ isActive: false }).where(eq(trainingPrograms.userId, uid())).run()
     const { days, ...rest } = input
     const row = tx
       .insert(trainingPrograms)
-      .values({ ...rest, userId: USER_ID, source, isActive: makeActive })
+      .values({ ...rest, userId: uid(), source, isActive: makeActive })
       .returning()
       .get()
     writeDays(tx, row.id, days)
@@ -145,7 +144,7 @@ export const activeProgramId = () =>
   db
     .select({ id: trainingPrograms.id })
     .from(trainingPrograms)
-    .where(and(eq(trainingPrograms.userId, USER_ID), eq(trainingPrograms.isActive, true)))
+    .where(and(eq(trainingPrograms.userId, uid()), eq(trainingPrograms.isActive, true)))
     .get()?.id ?? null
 
 const exerciseFields = {
@@ -164,7 +163,7 @@ export function loadProgram(programId: number) {
   const program = db
     .select()
     .from(trainingPrograms)
-    .where(and(eq(trainingPrograms.userId, USER_ID), eq(trainingPrograms.id, programId)))
+    .where(and(eq(trainingPrograms.userId, uid()), eq(trainingPrograms.id, programId)))
     .get()
   if (!program) return null
   const days = db.select().from(programDays).where(eq(programDays.programId, programId)).orderBy(asc(programDays.position)).all()
@@ -208,7 +207,7 @@ export function suggestedDay(full: LoadedProgram, date: string) {
     .from(workoutSessions)
     .where(
       and(
-        eq(workoutSessions.userId, USER_ID),
+        eq(workoutSessions.userId, uid()),
         inArray(
           workoutSessions.programDayId,
           full.days.map((d) => d.id),
@@ -228,9 +227,7 @@ export function lastPerformance(exerciseId: number, excludeSessionId?: number) {
     .select({ id: workoutSessions.id, date: workoutSessions.date, rpe: workoutSessions.rpe })
     .from(workoutSets)
     .innerJoin(workoutSessions, eq(workoutSessions.id, workoutSets.sessionId))
-    .where(
-      and(eq(workoutSets.userId, USER_ID), eq(workoutSets.exerciseId, exerciseId), excludeSessionId ? ne(workoutSessions.id, excludeSessionId) : undefined),
-    )
+    .where(and(eq(workoutSets.userId, uid()), eq(workoutSets.exerciseId, exerciseId), excludeSessionId ? ne(workoutSessions.id, excludeSessionId) : undefined))
     .orderBy(desc(workoutSessions.date), desc(workoutSessions.id))
     .get()
   if (!session) return null

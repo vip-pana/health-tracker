@@ -6,8 +6,7 @@ import { db } from '../db/client'
 import { products } from '../db/schema'
 import { FOODS, FOOD_BY_ID } from '../coach/foods'
 import { productFor } from '../food-products'
-
-const USER_ID = 1
+import { uid } from '../auth/user'
 
 // Search ignores case and accents ("caffe" finds "Caffè").
 const fold = (s: string) =>
@@ -34,7 +33,7 @@ export const foodRoutes = new Hono()
       db
         .select()
         .from(products)
-        .where(and(eq(products.userId, USER_ID), eq(products.id, id)))
+        .where(and(eq(products.userId, uid()), eq(products.id, id)))
         .get()!,
       200,
     )

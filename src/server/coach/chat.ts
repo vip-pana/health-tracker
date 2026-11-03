@@ -1,13 +1,13 @@
 import { z } from 'zod'
-import { asc, desc, eq } from 'drizzle-orm'
+import { and, asc, desc, eq } from 'drizzle-orm'
 import { db } from '../db/client'
 import { aiProposals, coachMessages } from '../db/schema'
 import { userContext } from './context'
 import { chat, type ChatMessage } from './llm'
 import { startProposal } from './proposals'
 import { reviewFacts } from './review'
+import { uid } from '../auth/user'
 
-const USER_ID = 1
 const HISTORY = 20
 
 const SYSTEM = `You are the personal nutrition and training coach inside the user's health app. Answer in Italian, concise and practical (max ~150 words unless asked for detail), friendly but direct.
@@ -59,7 +59,7 @@ export const listMessages = () =>
     })
     .from(coachMessages)
     .leftJoin(aiProposals, eq(aiProposals.id, coachMessages.proposalId))
-    .where(eq(coachMessages.userId, USER_ID))
+    .where(eq(coachMessages.userId, uid()))
     .orderBy(asc(coachMessages.id))
     .all()
     .map(({ message, proposal }) => ({ ...message, proposal: proposal?.id ? proposal : null }))
@@ -69,7 +69,7 @@ const KIND_TEXT = { piano_alimentare: 'Piano alimentare', scheda: 'Scheda di all
 const say = (values: Omit<typeof coachMessages.$inferInsert, 'userId'>) =>
   db
     .insert(coachMessages)
-    .values({ ...values, userId: USER_ID })
+    .values({ ...values, userId: uid() })
     .returning()
     .get()
 
@@ -103,21 +103,22 @@ export function runAction(act: ChatAction, request: string | null) {
  * The caller has already checked the limits. Null when there is no pending suggestion with that id.
  */
 export function acceptSuggestion(id: number) {
-  const row = db.select().from(coachMessages).where(eq(coachMessages.id, id)).get()
-  if (!row || row.userId !== USER_ID || row.kind !== 'suggestion') return null
+  const mine = and(eq(coachMessages.userId, uid()), eq(coachMessages.id, id))
+  const row = db.select().from(coachMessages).where(mine).get()
+  if (!row || row.kind !== 'suggestion') return null
   const { kind, request } = action.parse(row.data)
   const p = startProposal(kind, request, 'chat')
   db.update(coachMessages)
     .set({ kind: 'proposal', proposalId: p.id, content: `Ho avviato la bozza: ${KIND_TEXT[p.kind]}.` })
-    .where(eq(coachMessages.id, id))
+    .where(mine)
     .run()
   return listMessages()
 }
 
 /** A typed message to the coach. `onDelta` gets the reply as it is written (the chat streams it); the saved answer is returned at the end. */
 export async function sendMessage(content: string, opts: { fetchFn?: typeof fetch; onDelta?: (text: string) => void } = {}) {
-  const history = db.select().from(coachMessages).where(eq(coachMessages.userId, USER_ID)).orderBy(desc(coachMessages.id)).limit(HISTORY).all().reverse()
-  db.insert(coachMessages).values({ userId: USER_ID, role: 'user', content }).run()
+  const history = db.select().from(coachMessages).where(eq(coachMessages.userId, uid())).orderBy(desc(coachMessages.id)).limit(HISTORY).all().reverse()
+  db.insert(coachMessages).values({ userId: uid(), role: 'user', content }).run()
 
   const ctx = userContext()
   const messages: ChatMessage[] = [

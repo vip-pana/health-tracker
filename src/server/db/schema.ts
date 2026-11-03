@@ -5,7 +5,7 @@ import { ACTIVITY_LEVELS, GOALS } from '../../shared/energy'
 
 const isoDate = (name: string) => text(name).notNull() // YYYY-MM-DD, local to the user
 
-// Single user today; the column exists so going multi-user is a data change, not a rewrite.
+// Whose row it is (see `users`). The default 1 only covers rows written before accounts existed: code always sets it with uid().
 const userId = () => integer('user_id').notNull().default(1)
 const timestamps = () => ({
   createdAt: integer('created_at', { mode: 'timestamp' })
@@ -468,4 +468,65 @@ export const pushSubscriptions = sqliteTable(
       .default(sql`(unixepoch())`),
   },
   (t) => [uniqueIndex('push_subscriptions_endpoint').on(t.endpoint)],
+)
+
+// --- Accounts (from 2026-11-03): one person per row, signing up only with an invite.
+// User 1 is the original owner: the first account created ("setup") takes id 1 and keeps all existing data.
+export const users = sqliteTable(
+  'users',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    // Lowercased and trimmed before saving: the login is case-insensitive.
+    email: text('email').notNull(),
+    // Bun.password (argon2id).
+    passwordHash: text('password_hash').notNull(),
+    // Can create invites.
+    isAdmin: integer('is_admin', { mode: 'boolean' }).notNull().default(false),
+    createdAt: integer('created_at', { mode: 'timestamp' })
+      .notNull()
+      .default(sql`(unixepoch())`),
+  },
+  (t) => [uniqueIndex('users_email').on(t.email)],
+)
+
+// A signed-in device. The app keeps the random token and sends it as "Authorization: Bearer";
+// only its SHA-256 is stored, so a copy of the database does not let anyone in.
+export const sessions = sqliteTable(
+  'sessions',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    userId: integer('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    tokenHash: text('token_hash').notNull(),
+    createdAt: integer('created_at', { mode: 'timestamp' })
+      .notNull()
+      .default(sql`(unixepoch())`),
+    lastUsedAt: integer('last_used_at', { mode: 'timestamp' })
+      .notNull()
+      .default(sql`(unixepoch())`),
+    expiresAt: integer('expires_at', { mode: 'timestamp' }).notNull(),
+  },
+  (t) => [uniqueIndex('sessions_token').on(t.tokenHash), index('sessions_user').on(t.userId)],
+)
+
+// One-time sign-up links an admin hands out. Like sessions, only the code's hash is stored.
+export const invites = sqliteTable(
+  'invites',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    // Who created it.
+    userId: integer('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    codeHash: text('code_hash').notNull(),
+    // Who signed up with it (null while unused).
+    usedBy: integer('used_by').references(() => users.id, { onDelete: 'set null' }),
+    usedAt: integer('used_at', { mode: 'timestamp' }),
+    createdAt: integer('created_at', { mode: 'timestamp' })
+      .notNull()
+      .default(sql`(unixepoch())`),
+    expiresAt: integer('expires_at', { mode: 'timestamp' }).notNull(),
+  },
+  (t) => [uniqueIndex('invites_code').on(t.codeHash)],
 )

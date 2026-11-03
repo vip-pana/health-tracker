@@ -4,8 +4,8 @@ import { bodyWeights, diaryDays, diaryEntries, workoutSessions, workoutSets } fr
 import { profileSnapshot, serverToday } from '../profile'
 import { activeProgramId, loadProgram } from '../training'
 import { addDays } from '../../shared/nutrition'
+import { uid } from '../auth/user'
 
-const USER_ID = 1
 const KCAL_PER_KG = 7700
 // One review never moves the target by more than this.
 const MAX_STEP = 200
@@ -18,12 +18,12 @@ function weekWindow(end: string) {
   const weights = db
     .select({ kg: bodyWeights.weightKg })
     .from(bodyWeights)
-    .where(and(eq(bodyWeights.userId, USER_ID), gte(bodyWeights.date, start), lte(bodyWeights.date, end)))
+    .where(and(eq(bodyWeights.userId, uid()), gte(bodyWeights.date, start), lte(bodyWeights.date, end)))
     .all()
   const days = db
     .select({ date: diaryEntries.date, kcal: sql<number>`sum(${diaryEntries.kcal})`, protein: sql<number>`sum(${diaryEntries.protein})` })
     .from(diaryEntries)
-    .where(and(eq(diaryEntries.userId, USER_ID), gte(diaryEntries.date, start), lte(diaryEntries.date, end)))
+    .where(and(eq(diaryEntries.userId, uid()), gte(diaryEntries.date, start), lte(diaryEntries.date, end)))
     .groupBy(diaryEntries.date)
     .all()
   // Meals logged from a description ("Descrivi"): their values are AI estimates.
@@ -31,13 +31,13 @@ function weekWindow(end: string) {
     db
       .select({ n: sql<number>`count(distinct ${diaryEntries.date} || ${diaryEntries.mealSlot})` })
       .from(diaryEntries)
-      .where(and(eq(diaryEntries.userId, USER_ID), eq(diaryEntries.estimated, true), gte(diaryEntries.date, start), lte(diaryEntries.date, end)))
+      .where(and(eq(diaryEntries.userId, uid()), eq(diaryEntries.estimated, true), gte(diaryEntries.date, start), lte(diaryEntries.date, end)))
       .get()?.n ?? 0
   // Deliberately skipped meals ("Salto"), and how the days with a skip went against their target.
   const skipDays = db
     .select({ date: diaryDays.date, skipped: diaryDays.skippedSlots, target: diaryDays.kcalTarget })
     .from(diaryDays)
-    .where(and(eq(diaryDays.userId, USER_ID), gte(diaryDays.date, start), lte(diaryDays.date, end)))
+    .where(and(eq(diaryDays.userId, uid()), gte(diaryDays.date, start), lte(diaryDays.date, end)))
     .all()
     .filter((d) => d.skipped.length)
   const skippedMeals: Record<string, number> = {}
@@ -49,14 +49,14 @@ function weekWindow(end: string) {
   const sessions = db
     .select({ id: workoutSessions.id, rpe: workoutSessions.rpe })
     .from(workoutSessions)
-    .where(and(eq(workoutSessions.userId, USER_ID), gte(workoutSessions.date, start), lte(workoutSessions.date, end)))
+    .where(and(eq(workoutSessions.userId, uid()), gte(workoutSessions.date, start), lte(workoutSessions.date, end)))
     .all()
   const km =
     db
       .select({ km: sql<number | null>`sum(${workoutSets.distanceKm})` })
       .from(workoutSets)
       .innerJoin(workoutSessions, eq(workoutSessions.id, workoutSets.sessionId))
-      .where(and(eq(workoutSets.userId, USER_ID), gte(workoutSessions.date, start), lte(workoutSessions.date, end)))
+      .where(and(eq(workoutSets.userId, uid()), gte(workoutSessions.date, start), lte(workoutSessions.date, end)))
       .get()?.km ?? 0
   return {
     from: start,

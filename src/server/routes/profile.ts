@@ -6,8 +6,8 @@ import { db } from '../db/client'
 import { EXPERIENCE, TRAINING_PLACES, userProfile } from '../db/schema'
 import { ACTIVITY_LEVELS, GOALS, plausibleBirthDate } from '../../shared/energy'
 import { profileSnapshot, serverToday } from '../profile'
+import { uid } from '../auth/user'
 
-const USER_ID = 1
 const optText = z
   .string()
   .trim()
@@ -43,7 +43,7 @@ export const profileRoutes = new Hono()
   .put('/', zValidator('json', profileInput), (c) => {
     const input = c.req.valid('json')
     db.insert(userProfile)
-      .values({ ...input, userId: USER_ID })
+      .values({ ...input, userId: uid() })
       .onConflictDoUpdate({ target: userProfile.userId, set: { ...input, updatedAt: sql`(unixepoch())` } })
       .run()
     return c.json(profileSnapshot(), 200)
@@ -52,7 +52,7 @@ export const profileRoutes = new Hono()
   .delete('/adjustment', (c) => {
     db.update(userProfile)
       .set({ kcalAdjustment: 0, kcalAdjustmentNote: null, updatedAt: sql`(unixepoch())` })
-      .where(eq(userProfile.userId, USER_ID))
+      .where(eq(userProfile.userId, uid()))
       .run()
     return c.json(profileSnapshot(), 200)
   })

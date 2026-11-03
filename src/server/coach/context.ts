@@ -6,8 +6,7 @@ import { profileSnapshot, serverToday } from '../profile'
 import { activeProgramId, loadProgram } from '../training'
 import { addDays, mondayOf } from '../../shared/nutrition'
 import { doableWith, equipmentAt, levelMinutes, type Place } from '../../shared/training'
-
-const USER_ID = 1
+import { uid } from '../auth/user'
 
 // Equipment available at each place the user trains in (null = everything, a gym).
 export function placesOf(profile: UserProfile | null) {
@@ -22,7 +21,7 @@ export function exercisesForCoach() {
   return db
     .select()
     .from(exercises)
-    .where(eq(exercises.userId, USER_ID))
+    .where(eq(exercises.userId, uid()))
     .orderBy(asc(exercises.name))
     .all()
     .flatMap((e) => {
@@ -51,38 +50,38 @@ export function recentHistory(weeks = 6, today = serverToday()) {
   const weights = db
     .select({ date: bodyWeights.date, kg: bodyWeights.weightKg })
     .from(bodyWeights)
-    .where(and(eq(bodyWeights.userId, USER_ID), gte(bodyWeights.date, from)))
+    .where(and(eq(bodyWeights.userId, uid()), gte(bodyWeights.date, from)))
     .all()
   const intake = db
     .select({ date: diaryEntries.date, kcal: sql<number>`sum(${diaryEntries.kcal})`, protein: sql<number>`sum(${diaryEntries.protein})` })
     .from(diaryEntries)
-    .where(and(eq(diaryEntries.userId, USER_ID), gte(diaryEntries.date, from), sql`${diaryEntries.date} < ${today}`))
+    .where(and(eq(diaryEntries.userId, uid()), gte(diaryEntries.date, from), sql`${diaryEntries.date} < ${today}`))
     .groupBy(diaryEntries.date)
     .all()
   const targets = new Map(
     db
       .select()
       .from(diaryDays)
-      .where(and(eq(diaryDays.userId, USER_ID), gte(diaryDays.date, from)))
+      .where(and(eq(diaryDays.userId, uid()), gte(diaryDays.date, from)))
       .all()
       .map((d) => [d.date, d.kcalTarget]),
   )
   const estimated = db
     .select({ date: diaryEntries.date, slot: diaryEntries.mealSlot })
     .from(diaryEntries)
-    .where(and(eq(diaryEntries.userId, USER_ID), eq(diaryEntries.estimated, true), gte(diaryEntries.date, from)))
+    .where(and(eq(diaryEntries.userId, uid()), eq(diaryEntries.estimated, true), gte(diaryEntries.date, from)))
     .groupBy(diaryEntries.date, diaryEntries.mealSlot)
     .all()
   const skips = db
     .select({ date: diaryDays.date, skipped: diaryDays.skippedSlots })
     .from(diaryDays)
-    .where(and(eq(diaryDays.userId, USER_ID), gte(diaryDays.date, from)))
+    .where(and(eq(diaryDays.userId, uid()), gte(diaryDays.date, from)))
     .all()
     .filter((d) => d.skipped.length)
   const sessions = db
     .select({ date: workoutSessions.date, label: workoutSessions.label, rpe: workoutSessions.rpe, minutes: workoutSessions.durationMin })
     .from(workoutSessions)
-    .where(and(eq(workoutSessions.userId, USER_ID), gte(workoutSessions.date, from)))
+    .where(and(eq(workoutSessions.userId, uid()), gte(workoutSessions.date, from)))
     .all()
 
   const avg = (xs: number[]) => (xs.length ? Math.round((xs.reduce((a, b) => a + b, 0) / xs.length) * 10) / 10 : null)
@@ -120,7 +119,7 @@ export function recentLifts(limit = 30) {
     .from(workoutSets)
     .innerJoin(workoutSessions, eq(workoutSessions.id, workoutSets.sessionId))
     .innerJoin(exercises, eq(exercises.id, workoutSets.exerciseId))
-    .where(eq(workoutSets.userId, USER_ID))
+    .where(eq(workoutSets.userId, uid()))
     .orderBy(desc(workoutSessions.date), desc(workoutSets.id))
     .limit(limit)
     .all()
@@ -132,7 +131,7 @@ export function recentSessionNotes(limit = 10) {
   return db
     .select({ date: workoutSessions.date, session: workoutSessions.label, notes: workoutSessions.notes })
     .from(workoutSessions)
-    .where(and(eq(workoutSessions.userId, USER_ID), sql`${workoutSessions.notes} is not null and ${workoutSessions.notes} != ''`))
+    .where(and(eq(workoutSessions.userId, uid()), sql`${workoutSessions.notes} is not null and ${workoutSessions.notes} != ''`))
     .orderBy(desc(workoutSessions.date), desc(workoutSessions.id))
     .limit(limit)
     .all()

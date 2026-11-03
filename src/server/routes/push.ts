@@ -4,8 +4,8 @@ import { z } from 'zod'
 import { db } from '../db/client'
 import { pushSubscriptions } from '../db/schema'
 import { cancelRest, scheduleRest, sendPush, vapidKeys } from '../push'
+import { uid } from '../auth/user'
 
-const USER_ID = 1
 const tag = z.string().regex(/^[\w-]{1,40}$/)
 
 export const pushRoutes = new Hono()
@@ -17,9 +17,10 @@ export const pushRoutes = new Hono()
       const { endpoint, keys } = c.req.valid('json')
       // The page's own origin (browsers send it on POST): the https Tailscale address.
       vapidKeys(c.req.header('origin'))
+      // An endpoint is one browser: if another account registered it before, it now belongs to whoever subscribes.
       db.insert(pushSubscriptions)
-        .values({ userId: USER_ID, endpoint, p256dh: keys.p256dh, auth: keys.auth })
-        .onConflictDoUpdate({ target: pushSubscriptions.endpoint, set: { p256dh: keys.p256dh, auth: keys.auth } })
+        .values({ userId: uid(), endpoint, p256dh: keys.p256dh, auth: keys.auth })
+        .onConflictDoUpdate({ target: pushSubscriptions.endpoint, set: { userId: uid(), p256dh: keys.p256dh, auth: keys.auth } })
         .run()
       return c.json({ ok: true }, 201)
     },

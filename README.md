@@ -43,6 +43,10 @@ bun run app:open    # apre Xcode: scegli il telefono o un simulatore e premi Run
 
 L'app gira su `victus` in `~/health-tracker`, all'indirizzo `https://health-tracker.tail134f9a.ts.net`. Il compose di produzione (`docker-compose.prod.yml`) affianca all'app un container Tailscale che le dà un nodo e un certificato propri. Sull'host non è pubblicata nessuna porta. Dati in `~/health-tracker-data` (`health.sqlite`, `vapid.json`, `backups/`).
 
+### Account
+
+Si entra con email e password. Al primo avvio dopo l'aggiornamento che li ha introdotti, `/accedi` chiede di creare l'account principale: crealo subito, perché prende l'id 1 e quindi tutti i dati già salvati. Gli altri si iscrivono solo con un link d'invito (Impostazioni → Account → Invita un amico). Password dimenticata: per ora non c'è un reset; si può cambiare a mano l'hash nella tabella `users` (`bun -e "console.log(await Bun.password.hash('nuova'))"`).
+
 ### Rilasci
 
 Lo schema è lo stesso di Wealth Tracker:

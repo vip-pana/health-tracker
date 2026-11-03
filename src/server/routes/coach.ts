@@ -12,8 +12,8 @@ import { approve, getProposal, retryProposal, startProposal } from '../coach/pro
 import { reviewFacts } from '../coach/review'
 import { COACH_LIMITS, chatToday, coachBusy, estimatesToday, expireStale, proposalBlock, proposalsToday } from '../coach/limits'
 import { acceptSuggestion, listMessages, runAction, sendMessage } from '../coach/chat'
+import { uid } from '../auth/user'
 
-const USER_ID = 1
 const idParam = z.object({ id: z.coerce.number().int().positive() })
 const KINDS = ['piano_alimentare', 'scheda'] as const
 
@@ -47,7 +47,7 @@ export const coachRoutes = new Hono()
     const lastReview = db
       .select({ at: aiProposals.createdAt })
       .from(aiProposals)
-      .where(and(eq(aiProposals.userId, USER_ID), eq(aiProposals.origin, 'revisione')))
+      .where(and(eq(aiProposals.userId, uid()), eq(aiProposals.origin, 'revisione')))
       .orderBy(desc(aiProposals.id))
       .get()
     return c.json({
@@ -63,7 +63,7 @@ export const coachRoutes = new Hono()
   })
   .get('/proposals', (c) => {
     expireStale()
-    return c.json(db.select(listFields).from(aiProposals).where(eq(aiProposals.userId, USER_ID)).orderBy(desc(aiProposals.id)).limit(30).all())
+    return c.json(db.select(listFields).from(aiProposals).where(eq(aiProposals.userId, uid())).orderBy(desc(aiProposals.id)).limit(30).all())
   })
   .get('/proposals/:id', zValidator('param', idParam), (c) => {
     expireStale()
@@ -99,7 +99,7 @@ export const coachRoutes = new Hono()
     if (!p) return c.json({ error: 'not_found' }, 404)
     db.update(aiProposals)
       .set({ status: 'scartata', updatedAt: sql`(unixepoch())` })
-      .where(eq(aiProposals.id, p.id))
+      .where(and(eq(aiProposals.userId, uid()), eq(aiProposals.id, p.id)))
       .run()
     return c.json({ ok: true }, 200)
   })
@@ -170,6 +170,6 @@ export const coachRoutes = new Hono()
     return c.json(messages, 202)
   })
   .delete('/chat', (c) => {
-    db.delete(coachMessages).where(eq(coachMessages.userId, USER_ID)).run()
+    db.delete(coachMessages).where(eq(coachMessages.userId, uid())).run()
     return c.json({ ok: true })
   })
