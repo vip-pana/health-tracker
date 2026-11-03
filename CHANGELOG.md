@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.4.0](https://github.com/vip-pana/health-tracker/compare/v1.3.0...v1.4.0) (2026-11-03)
+
+
+### Features
+
+* **allenamento:** log an activity done outside the app (a run with the watch, a padel match) — any past day, minutes, km and heart rate, kcal estimated, then the effort screen ([#4](https://github.com/vip-pana/health-tracker/issues/4)) ([29c1cf8](https://github.com/vip-pana/health-tracker/commit/29c1cf8a9f02d143bf8f279c7b7afa9e81c941fb))
+
 ## [1.3.0](https://github.com/vip-pana/health-tracker/compare/v1.2.0...v1.3.0) (2026-11-03)
 
 
