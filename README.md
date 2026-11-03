@@ -36,7 +36,7 @@ bun run app:dev     # app in sviluppo: pagine da Vite su questo Mac, con ricaric
 bun run app:open    # apre Xcode: scegli il telefono o un simulatore e premi Run
 ```
 
-- **Sviluppo sul telefono**: `bun run app:dev` (usa l'IP Tailscale del Mac, altrimenti quello del wifi; o passalo: `bun run app:dev 192.168.1.14`), poi Run in Xcode una volta sola. Da lì ogni modifica salvata compare sul telefono in un secondo. Le API sono quelle del server locale (`bun run dev`, database locale). Per tornare all'app normale: `bun run app:build` e di nuovo Run.
+- **Sviluppo sul telefono**: `bun run app:dev` (usa il nome Tailscale del Mac, `…tail134f9a.ts.net`, altrimenti l'IP del wifi; o passalo: `bun run app:dev 192.168.1.14`. Non l'IP Tailscale `100.x`: iOS rifiuta `http` verso un IP fuori dalla rete di casa, e `Info.plist` permette `http` solo verso la tailnet e la rete locale), poi Run in Xcode una volta sola. Da lì ogni modifica salvata compare sul telefono in un secondo. Le API sono quelle del server locale (`bun run dev`, database locale). Per tornare all'app normale: `bun run app:build` e di nuovo Run.
 - Firma: in Xcode, target App → Signing & Capabilities, scegli il tuo team. Con un account Apple gratuito l'app installata scade dopo 7 giorni; con l'Apple Developer Program (99 $/anno) dura un anno e si può usare TestFlight.
 - Icona e schermata di avvio si rigenerano da `public/icon*.svg` con `scripts/icons.sh`.
 
