@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.3.0](https://github.com/vip-pana/health-tracker/compare/v1.2.0...v1.3.0) (2026-11-03)
+
+
+### Features
+
+* **allenamento:** warm-up and cool-down on every program day, worked out from the day's movements — guided timer in the session (first and last story), shown in Oggi, done/skipped saved and in the summary ([5349bc3](https://github.com/vip-pana/health-tracker/commit/5349bc353780956925590392ac206989681dcd5d))
+
 ## [1.2.0](https://github.com/vip-pana/health-tracker/compare/v1.1.0...v1.2.0) (2026-11-02)
 
 
