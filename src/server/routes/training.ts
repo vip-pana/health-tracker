@@ -5,7 +5,7 @@ import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, like, lt, lte, sql
 import { db } from '../db/client'
 import { EXERCISE_KINDS, TRAINING_PLACES, exercises, programDays, trainingPrograms, workoutSessions, workoutSets } from '../db/schema'
 import { touchDay } from '../diary'
-import { currentWeight, getProfile } from '../profile'
+import { currentWeight, getProfile, serverToday } from '../profile'
 import {
   USER_ID,
   activeProgramId,
@@ -80,6 +80,25 @@ const kmBetween = (from: string, to: string) =>
     .innerJoin(workoutSessions, eq(workoutSessions.id, workoutSets.sessionId))
     .where(and(eq(workoutSets.userId, USER_ID), gte(workoutSessions.date, from), lte(workoutSessions.date, to)))
     .get()?.km ?? 0
+
+// Estimated kcal of a session from its sets: the dominant kind, km for runs; free sessions without
+// precise data (a padel match, a swim) use the activity's own MET. Null without a weight.
+function estimateKcal(sessionId: number, activityId: string | null, durationMin: number, rpe: number | null | undefined) {
+  const sets = db
+    .select({ kind: exercises.kind, distanceKm: workoutSets.distanceKm })
+    .from(workoutSets)
+    .innerJoin(exercises, eq(exercises.id, workoutSets.exerciseId))
+    .where(eq(workoutSets.sessionId, sessionId))
+    .all()
+  const count = new Map<ExerciseKind, number>()
+  for (const s of sets) count.set(s.kind, (count.get(s.kind) ?? 0) + 1)
+  const kind = [...count.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? 'pesi'
+  const km = sets.reduce((sum, s) => sum + (s.distanceKm ?? 0), 0)
+  const weight = currentWeight()
+  const activity = activityOf(activityId)
+  const useActivity = activity && (!sets.length || (kind === 'cardio' && !km))
+  return weight ? sessionKcal(kind, durationMin, weight.weightKg, km || null, rpe, useActivity ? activity.met : undefined) : null
+}
 
 // Everything the session screen needs: the day's exercises for the chosen length, swapped for what
 // can be done at this place, with targets, last time and the next step.
@@ -413,6 +432,73 @@ export const trainingRoutes = new Hono()
       return c.json(row, 201)
     },
   )
+  // Log an activity done outside the app (a run tracked by the watch, a padel match): a session
+  // already finished, on any past day, with its cardio set when the activity has one.
+  .post(
+    '/sessions/log',
+    zValidator(
+      'json',
+      z.object({
+        date: isoDate,
+        activity: z.enum(ACTIVITY_IDS),
+        durationMin: z.number().min(1).max(600),
+        distanceKm: z.number().min(0).max(300).nullish(),
+        avgHr: z.number().int().min(30).max(240).nullish(),
+        rpe: z.number().min(1).max(10).nullish(),
+        notes: z.string().trim().max(2000).nullish(),
+      }),
+    ),
+    (c) => {
+      const { date, distanceKm, avgHr, ...input } = c.req.valid('json')
+      if (date > serverToday()) return c.json({ error: 'future_date' }, 400)
+      const activity = activityOf(input.activity)!
+      const exercise =
+        'exercise' in activity
+          ? db
+              .select({ id: exercises.id })
+              .from(exercises)
+              .where(and(eq(exercises.userId, USER_ID), eq(exercises.name, activity.exercise)))
+              .get()
+          : undefined
+      const row = db.transaction((tx) => {
+        const session = tx
+          .insert(workoutSessions)
+          .values({
+            userId: USER_ID,
+            date,
+            label: activity.label,
+            activity: activity.id,
+            durationMin: input.durationMin,
+            rpe: input.rpe ?? null,
+            notes: input.notes || null,
+            finishedAt: new Date(),
+          })
+          .returning()
+          .get()
+        if (exercise)
+          tx.insert(workoutSets)
+            .values({
+              userId: USER_ID,
+              sessionId: session.id,
+              exerciseId: exercise.id,
+              durationMin: input.durationMin,
+              distanceKm: distanceKm || null,
+              avgHr: avgHr ?? null,
+              plannedExerciseId: 0,
+            })
+            .run()
+        return session
+      })
+      const kcalEst = estimateKcal(row.id, row.activity, input.durationMin, input.rpe)
+      const saved = db.transaction((tx) => {
+        const updated = tx.update(workoutSessions).set({ kcalEst }).where(eq(workoutSessions.id, row.id)).returning().get()
+        // A logged session makes it a training day and refreshes that day's target.
+        touchDay(tx, date, 'allenamento')
+        return updated
+      })
+      return c.json(saved, 201)
+    },
+  )
   // Do another exercise in place of a planned one (null = back to the plan).
   .put(
     '/sessions/:id/swap',
@@ -500,22 +586,7 @@ export const trainingRoutes = new Hono()
       const input = c.req.valid('json')
       const session = db.select().from(workoutSessions).where(mineSession(id)).get()
       if (!session) return c.json({ error: 'not_found' }, 404)
-
-      const sets = db
-        .select({ kind: exercises.kind, distanceKm: workoutSets.distanceKm })
-        .from(workoutSets)
-        .innerJoin(exercises, eq(exercises.id, workoutSets.exerciseId))
-        .where(eq(workoutSets.sessionId, id))
-        .all()
-      const count = new Map<ExerciseKind, number>()
-      for (const s of sets) count.set(s.kind, (count.get(s.kind) ?? 0) + 1)
-      const kind = [...count.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? 'pesi'
-      const km = sets.reduce((sum, s) => sum + (s.distanceKm ?? 0), 0)
-      const weight = currentWeight()
-      // Free sessions without precise data (a padel match, a swim) use the activity's own MET.
-      const activity = activityOf(session.activity)
-      const useActivity = activity && (!sets.length || (kind === 'cardio' && !km))
-      const kcalEst = weight ? sessionKcal(kind, input.durationMin, weight.weightKg, km || null, input.rpe, useActivity ? activity.met : undefined) : null
+      const kcalEst = estimateKcal(id, session.activity, input.durationMin, input.rpe)
 
       const row = db.transaction((tx) => {
         const updated = tx

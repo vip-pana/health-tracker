@@ -8,6 +8,7 @@ import { Button, Loading, Metric, Segmented } from '@/web/components/ui'
 import { Effort } from '@/web/components/Effort'
 import { LEVELS, LEVEL_LABELS, PLACE_LABELS, activityOf, inLevel, type ActivityId, type Level, type Place } from '@/shared/training'
 import { ActivityPicker } from '@/web/components/ActivityPicker'
+import { LogActivity } from '@/web/components/LogActivity'
 import { todayISO } from '@/web/lib/diary'
 import { WEEKDAYS } from '@/web/lib/plans'
 import { targetLabel, useDeleteSession, usePlaceResolver, useStartSession, useTrainingToday, type ProgramDay, type TrainingToday } from '@/web/lib/training'
@@ -121,10 +122,26 @@ function Done({ sessions, onAgain }: { sessions: Session[]; onAgain: () => void 
       >
         Vedi la sessione
       </Link>
-      <button type="button" className="mt-auto py-1 text-center text-sm text-neutral-500" onClick={onAgain}>
-        Allenati di nuovo
-      </button>
+      <div className="mt-auto flex justify-center gap-6">
+        <button type="button" className="py-1 text-sm text-neutral-500" onClick={onAgain}>
+          Allenati di nuovo
+        </button>
+        <LogButton className="py-1 text-sm text-neutral-500" />
+      </div>
     </div>
+  )
+}
+
+// An activity done outside the app (a run with the watch): logged afterwards, any past day.
+function LogButton({ className }: { className: string }) {
+  const [open, setOpen] = useState(false)
+  return (
+    <>
+      <button type="button" className={className} onClick={() => setOpen(true)}>
+        Registra attività
+      </button>
+      {open && <LogActivity onClose={() => setOpen(false)} />}
+    </>
   )
 }
 
@@ -147,6 +164,7 @@ function NoProgram({ date }: { date: string }) {
       <Button variant="secondary" className="mt-auto w-full" disabled={start.isPending} onClick={() => setPicking(true)}>
         Sessione libera
       </Button>
+      <LogButton className="py-1 text-center text-sm text-neutral-500" />
       {picking && (
         <ActivityPicker
           disabled={start.isPending}
@@ -229,6 +247,7 @@ function Plan({ data, date }: { data: TrainingToday; date: string }) {
         <button type="button" className="ml-auto shrink-0 text-xs font-semibold text-neutral-500" disabled={start.isPending} onClick={() => setPicking(true)}>
           Sessione libera
         </button>
+        <LogButton className="shrink-0 text-xs font-semibold text-neutral-500" />
       </div>
       {start.error && <p className="text-sm text-red-600">{start.error.message}</p>}
       {picking && <ActivityPicker disabled={start.isPending} onClose={() => setPicking(false)} onPick={(a) => begin(null, a)} />}

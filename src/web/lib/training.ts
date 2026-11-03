@@ -66,6 +66,10 @@ export const useDeleteProgram = () => useTrainingMutation(async (programId: numb
 export const useStartSession = () =>
   useTrainingMutation(async (json: InferRequestType<typeof t.sessions.$post>['json']) => unwrap(await t.sessions.$post({ json })))
 
+// An activity done outside the app, logged afterwards as a finished session.
+export const useLogActivity = () =>
+  useTrainingMutation(async (json: InferRequestType<(typeof t.sessions)['log']['$post']>['json']) => unwrap(await t.sessions.log.$post({ json })))
+
 export const useAddSet = (sessionId: number) =>
   useTrainingMutation(async (json: SetInput) => unwrap(await t.sessions[':id'].sets.$post({ ...id(sessionId), json })))
 

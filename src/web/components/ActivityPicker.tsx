@@ -1,10 +1,23 @@
 import { Sheet } from './Sheet'
 import { ACTIVITIES, type ActivityId } from '@/shared/training'
 
-// "Sessione libera": what are you doing? Each tile starts a session of that kind.
-export function ActivityPicker({ onPick, onClose, disabled }: { onPick: (id: ActivityId) => void; onClose: () => void; disabled?: boolean }) {
+// "Sessione libera": what are you doing? Each tile starts a session of that kind. Also the first
+// step of "Registra attività" (something done outside the app), with its own title and hint.
+export function ActivityPicker({
+  onPick,
+  onClose,
+  disabled,
+  title = 'Cosa fai oggi?',
+  hint = 'Corsa, camminata, bici e corda registrano minuti e km; le altre solo il tempo. Le kcal si stimano da attività, durata e fatica.',
+}: {
+  onPick: (id: ActivityId) => void
+  onClose: () => void
+  disabled?: boolean
+  title?: string
+  hint?: string
+}) {
   return (
-    <Sheet title="Cosa fai oggi?" onClose={onClose}>
+    <Sheet title={title} onClose={onClose}>
       <div className="grid grid-cols-3 gap-2">
         {ACTIVITIES.map((a) => (
           <button
@@ -21,9 +34,7 @@ export function ActivityPicker({ onPick, onClose, disabled }: { onPick: (id: Act
           </button>
         ))}
       </div>
-      <p className="text-xs text-neutral-500">
-        Corsa, camminata, bici e corda registrano minuti e km; le altre solo il tempo. Le kcal si stimano da attività, durata e fatica.
-      </p>
+      <p className="text-xs text-neutral-500">{hint}</p>
     </Sheet>
   )
 }

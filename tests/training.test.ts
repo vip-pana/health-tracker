@@ -134,6 +134,31 @@ describe('training API', () => {
     expect((await req('POST', '/training/sessions', { date: '2026-10-29', programDayId: null, activity: 'boh' })).status).toBe(400)
   })
 
+  test('log an activity done outside the app: a finished session with its cardio set, on a past day', async () => {
+    db.insert(bodyWeights).values({ date: '2026-10-20', weightKg: 80 }).run()
+    type Session = { id: number; label: string; finishedAt: string | null; durationMin: number; kcalEst: number | null; date: string }
+    type View = { items: { exercise: { name: string }; sets: { durationMin: number; distanceKm: number; avgHr: number }[] }[] }
+
+    const run = await json<Session>(
+      req('POST', '/training/sessions/log', { date: '2026-10-25', activity: 'corsa', durationMin: 60, distanceKm: 10, avgHr: 150, notes: 'Lungo' }),
+    )
+    expect(run).toMatchObject({ label: 'Corsa', date: '2026-10-25', durationMin: 60 })
+    expect(run.finishedAt).not.toBeNull()
+    // Speed-based MET, as for a run logged in the app: 10 km/h → 14 net 13 × 80 kg.
+    expect(run.kcalEst).toBe(1040)
+    const view = await json<View>(req('GET', `/training/sessions/${run.id}`))
+    expect(view.items.map((i) => i.exercise.name)).toEqual(['Corsa — fondo lento'])
+    expect(view.items[0]!.sets).toMatchObject([{ durationMin: 60, distanceKm: 10, avgHr: 150 }])
+    expect(db.select().from(diaryDays).where(eq(diaryDays.date, '2026-10-25')).get()?.dayType).toBe('allenamento')
+
+    // Padel: no exercise, priced by the activity's MET (60′ at 7 → 480).
+    const padel = await json<Session>(req('POST', '/training/sessions/log', { date: '2026-10-26', activity: 'padel', durationMin: 60 }))
+    expect(padel.kcalEst).toBe(480)
+    expect((await json<View>(req('GET', `/training/sessions/${padel.id}`))).items).toEqual([])
+
+    expect((await req('POST', '/training/sessions/log', { date: '2999-01-01', activity: 'corsa', durationMin: 30 })).status).toBe(400)
+  })
+
   test('seed catalog is there and searchable', async () => {
     const list = await json<{ name: string }[]>(req('GET', '/training/exercises?q=squat'))
     expect(list.map((e) => e.name)).toContain('Squat con bilanciere')
