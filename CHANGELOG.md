@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.5.0](https://github.com/vip-pana/health-tracker/compare/v1.4.0...v1.5.0) (2026-11-03)
+
+
+### Features
+
+* **coach:** chat replies stream in, drafts start only on the user's ok, a draft gets at most 6 minutes ([#6](https://github.com/vip-pana/health-tracker/issues/6)) ([af3b353](https://github.com/vip-pana/health-tracker/commit/af3b353ca63766c4a71c0ff0cb5d564d2cc65a1f))
+* NunMollapp, the iOS app (Capacitor) — same SPA, local rest-timer notification, haptics, keep-awake, system share sheet ([#8](https://github.com/vip-pana/health-tracker/issues/8)) ([b59406e](https://github.com/vip-pana/health-tracker/commit/b59406e32571e8386493cc122489a0d9a1d5c36e))
+
 ## [1.4.0](https://github.com/vip-pana/health-tracker/compare/v1.3.0...v1.4.0) (2026-11-03)
 
 
