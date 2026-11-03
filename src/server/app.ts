@@ -17,13 +17,15 @@ seedExercises()
 // The PWA is same-origin and needs no CORS. The native app (planned, Capacitor) calls from its own
 // origin: capacitor://localhost on iOS, https://localhost on Android; CORS_ORIGINS overrides the list.
 // Not an access control: today that is the tailnet (login is planned).
-const origins = (process.env.CORS_ORIGINS ?? 'capacitor://localhost,https://localhost,http://localhost')
-  .split(',')
-  .map((o) => o.trim())
-  .filter(Boolean)
+// Empty or unset means the defaults (an empty CORS_ORIGINS= line in .env must not block the app).
+export const corsOrigins = (value = process.env.CORS_ORIGINS) =>
+  (value?.trim() || 'capacitor://localhost,https://localhost,http://localhost')
+    .split(',')
+    .map((o) => o.trim())
+    .filter(Boolean)
 
 const api = new Hono()
-  .use(cors({ origin: origins }))
+  .use(cors({ origin: corsOrigins() }))
   .get('/health', (c) => {
     const row = sqlite.query('select 1 as ok').get() as { ok: number }
     return c.json({ status: 'ok', db: row.ok === 1, version: process.env.APP_VERSION ?? 'dev', backup: lastBackup })
