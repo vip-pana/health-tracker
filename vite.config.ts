@@ -4,7 +4,9 @@ import tailwindcss from '@tailwindcss/vite'
 import { tanstackRouter } from '@tanstack/router-plugin/vite'
 import { VitePWA } from 'vite-plugin-pwa'
 
-export default defineConfig({
+// `vite build --mode native`: the build for the iOS app (Capacitor, see SPEC "App vera"). The pages load
+// from the phone, so no service worker; the server address comes from .env.native (VITE_API_URL).
+export default defineConfig(({ mode }) => ({
   // Shown in Impostazioni: when this build was made.
   define: { __BUILD_TIME__: JSON.stringify(new Date().toISOString()) },
   plugins: [
@@ -17,12 +19,13 @@ export default defineConfig({
     react(),
     tailwindcss(),
     VitePWA({
+      disable: mode === 'native',
       registerType: 'autoUpdate',
       // Registered in main.tsx, so a new version activates and reloads the page by itself.
       injectRegister: false,
       manifest: {
-        name: 'Health Tracker',
-        short_name: 'Health',
+        name: 'NunMollapp',
+        short_name: 'NunMollapp',
         theme_color: '#000000',
         background_color: '#000000',
         display: 'standalone',
@@ -53,9 +56,10 @@ export default defineConfig({
     }),
   ],
   resolve: { alias: { '@': new URL('./src', import.meta.url).pathname } },
+  build: { outDir: mode === 'native' ? 'dist-native' : 'dist' },
   server: {
     host: true,
     allowedHosts: ['.ts.net'],
     proxy: { '/api': 'http://localhost:3000' },
   },
-})
+}))

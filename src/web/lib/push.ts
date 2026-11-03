@@ -1,16 +1,31 @@
+import { LocalNotifications } from '@capacitor/local-notifications'
 import { api } from './api'
+import { isNative } from './native'
 
 /*
-  Rest-timer notifications through Web Push. On iPhone they work only in the app added to the Home
-  screen (iOS 16.4+) and after the user allowed them with a tap. The rest timer asks the server to
-  notify at its end when the app goes to background, and cancels when it comes back.
+  Rest-timer notifications. When the app goes to background the rest timer asks for a notification at
+  its end, and cancels it when the app comes back.
+  - PWA: Web Push from the server. On iPhone only in the app added to the Home screen (iOS 16.4+).
+  - Native app: a local notification scheduled on the phone (no server, survives a server restart).
+  Both need the user's ok, asked after a tap.
 */
 
 const KEY = 'ht.push'
 
-export const pushSupported = () => typeof window !== 'undefined' && 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window
+export const pushSupported = () =>
+  isNative || (typeof window !== 'undefined' && 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window)
 
+const stored = () => {
+  try {
+    return localStorage.getItem(KEY) === '1'
+  } catch {
+    return false
+  }
+}
+
+// Native: the stored choice (the permission is checked when scheduling; revoking it just drops the notification).
 export const pushEnabled = () => {
+  if (isNative) return stored()
   if (!pushSupported() || Notification.permission !== 'granted') return false
   try {
     return localStorage.getItem(KEY) === '1'
@@ -27,6 +42,12 @@ const b64ToBytes = (b64: string) => {
 
 // Ask permission (must follow a tap), subscribe this device and register it on the server.
 export async function enablePush(): Promise<'ok' | 'denied' | 'unsupported'> {
+  if (isNative) {
+    const { display } = await LocalNotifications.requestPermissions()
+    if (display !== 'granted') return 'denied'
+    localStorage.setItem(KEY, '1')
+    return 'ok'
+  }
   if (!pushSupported()) return 'unsupported'
   const permission = await Notification.requestPermission()
   if (permission !== 'granted') return 'denied'
@@ -48,17 +69,33 @@ export function disablePush() {
   }
 }
 
-export const testPush = async () => (await api.push.test.$post()).json()
+// Local notifications need a numeric id: the same tag always gives the same one, so cancel finds it.
+const idOf = (tag: string) => [...tag].reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) | 0, 7) & 0x7fffffff
+
+export async function testPush() {
+  if (!isNative) return (await api.push.test.$post()).json()
+  await LocalNotifications.schedule({
+    notifications: [{ id: idOf('test'), title: 'NunMollapp', body: 'Le notifiche funzionano', schedule: { at: new Date(Date.now() + 1500) } }],
+  })
+}
 
 // keepalive: the request must leave even while the page is being hidden.
 const keepalive = { init: { keepalive: true } }
 
 export function scheduleTimerPush(tag: string, at: number, title: string, body: string) {
   if (!pushEnabled()) return
+  if (isNative) {
+    LocalNotifications.schedule({ notifications: [{ id: idOf(tag), title, body, schedule: { at: new Date(at), allowWhileIdle: true } }] }).catch(() => {})
+    return
+  }
   api.push.timer.$post({ json: { tag, at: Math.round(at), title, body, url: location.pathname } }, keepalive).catch(() => {})
 }
 
 export function cancelTimerPush(tag: string) {
   if (!pushEnabled()) return
+  if (isNative) {
+    LocalNotifications.cancel({ notifications: [{ id: idOf(tag) }] }).catch(() => {})
+    return
+  }
   api.push.timer[':tag'].$delete({ param: { tag } }, keepalive).catch(() => {})
 }

@@ -5,10 +5,10 @@ self.addEventListener('push', (event) => {
   try {
     data = event.data ? event.data.json() : {}
   } catch {
-    data = { title: 'Health Tracker', body: event.data ? event.data.text() : '' }
+    data = { title: 'NunMollapp', body: event.data ? event.data.text() : '' }
   }
   event.waitUntil(
-    self.registration.showNotification(data.title || 'Health Tracker', {
+    self.registration.showNotification(data.title || 'NunMollapp', {
       body: data.body || '',
       tag: data.tag || 'health-tracker',
       renotify: true,

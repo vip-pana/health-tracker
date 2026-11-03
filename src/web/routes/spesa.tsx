@@ -1,4 +1,5 @@
 import { Link, createFileRoute } from '@tanstack/react-router'
+import { shareText } from '@/web/lib/share'
 import { useEffect, useState } from 'react'
 import { shopAmount } from '@/shared/shopping'
 import { weekdayOf } from '@/shared/nutrition'
@@ -128,15 +129,7 @@ function ShareButton({ aisles, checked }: { aisles: ShoppingList['aisles']; chec
     .join('\n\n')
 
   const share = async () => {
-    if (navigator.share) {
-      try {
-        await navigator.share({ title: 'Lista della spesa', text })
-        return
-      } catch (e) {
-        if ((e as Error).name === 'AbortError') return
-      }
-    }
-    await navigator.clipboard?.writeText(text)
+    if ((await shareText('Lista della spesa', text)) !== 'copied') return
     setCopied(true)
     setTimeout(() => setCopied(false), 1500)
   }

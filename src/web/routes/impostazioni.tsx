@@ -1,4 +1,5 @@
 import { Link, createFileRoute } from '@tanstack/react-router'
+import { isNative } from '@/web/lib/native'
 import { useState, type ReactNode } from 'react'
 import { Screen } from '@/web/components/Pager'
 import { Segmented } from '@/web/components/ui'
@@ -101,31 +102,36 @@ function Settings() {
         <Group title="Altro">
           <Row to="/profilo/modifica" label="Dati, obiettivo e preferenze" />
           <Row to="/benvenuto" label="Rifai la configurazione guidata" />
-          <button
-            type="button"
-            disabled={updating}
-            onClick={() => {
-              setUpdating(true)
-              void forceUpdate()
-            }}
-            className="-mx-2 flex w-[calc(100%+1rem)] items-center justify-between rounded-xl px-2 py-1.5 text-left text-sm transition active:scale-[0.98] active:bg-neutral-100 disabled:opacity-100"
-          >
-            <span className={updating ? 'block font-semibold text-accent-700' : 'block font-semibold'}>{updating ? 'Aggiorno l’app…' : 'Aggiorna l’app'}</span>
-            {/* Spins while the cache is dropped and the new version loads. */}
-            <svg
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth={2}
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              aria-hidden
-              className={updating ? 'size-5 animate-spin text-accent-600' : 'size-5 text-neutral-400'}
+          {/* The native app has no service worker cache: a new version comes with a new build. */}
+          {!isNative && (
+            <button
+              type="button"
+              disabled={updating}
+              onClick={() => {
+                setUpdating(true)
+                void forceUpdate()
+              }}
+              className="-mx-2 flex w-[calc(100%+1rem)] items-center justify-between rounded-xl px-2 py-1.5 text-left text-sm transition active:scale-[0.98] active:bg-neutral-100 disabled:opacity-100"
             >
-              <path d="M21 12a9 9 0 1 1-2.64-6.36" />
-              <path d="M21 3v6h-6" />
-            </svg>
-          </button>
+              <span className={updating ? 'block font-semibold text-accent-700' : 'block font-semibold'}>
+                {updating ? 'Aggiorno l’app…' : 'Aggiorna l’app'}
+              </span>
+              {/* Spins while the cache is dropped and the new version loads. */}
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth={2}
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden
+                className={updating ? 'size-5 animate-spin text-accent-600' : 'size-5 text-neutral-400'}
+              >
+                <path d="M21 12a9 9 0 1 1-2.64-6.36" />
+                <path d="M21 3v6h-6" />
+              </svg>
+            </button>
+          )}
           <p className="text-[11px] text-neutral-500">
             Versione del {new Date(__BUILD_TIME__).toLocaleString('it-IT', { dateStyle: 'short', timeStyle: 'short' })}
           </p>

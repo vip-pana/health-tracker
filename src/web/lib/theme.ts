@@ -1,3 +1,6 @@
+import { StatusBar, Style } from '@capacitor/status-bar'
+import { isNative } from './native'
+
 // Look of the app on this device: dark (default), light, or following the system.
 // index.html applies it before the first paint; this keeps it in sync afterwards.
 export type ThemeMode = 'dark' | 'light' | 'auto'
@@ -18,6 +21,8 @@ export function applyTheme(mode = themeMode()) {
   const light = mode === 'light' || (mode === 'auto' && media().matches)
   document.documentElement.dataset.theme = light ? 'light' : 'dark'
   document.querySelector('meta[name=theme-color]')?.setAttribute('content', light ? '#f2f2f4' : '#000000')
+  // In the app the status bar is drawn over the page: dark text on the light theme, light text on the dark one.
+  if (isNative) StatusBar.setStyle({ style: light ? Style.Light : Style.Dark }).catch(() => {})
 }
 
 export function setThemeMode(mode: ThemeMode) {

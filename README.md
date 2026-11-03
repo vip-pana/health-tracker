@@ -26,6 +26,19 @@ Il DB è in `./data/health.sqlite` (override con `DATA_DIR`).
 
 Configurazione in `.env` (vedi `.env.example`, Bun lo carica da solo). `REGOLO_API_KEY` abilita il coach.
 
+## App iOS (NunMollapp)
+
+La stessa SPA dentro un'app nativa con [Capacitor](https://capacitorjs.com) (progetto Xcode in `ios/`, plugin con CocoaPods presi da `node_modules`: con Swift Package Manager il download dei framework di Capacitor si bloccava). L'app parla con il server di produzione (`VITE_API_URL` in `.env.native`), quindi sul telefono serve Tailscale attivo.
+
+```bash
+bun run app:build   # vite build --mode native (in dist-native, senza service worker) + cap sync ios
+bun run app:open    # apre Xcode: scegli il telefono o un simulatore e premi Run
+```
+
+- Ogni modifica all'interfaccia richiede `app:build` e una nuova installazione da Xcode (l'app non si aggiorna da sola come la PWA).
+- Firma: in Xcode, target App → Signing & Capabilities, scegli il tuo team. Con un account Apple gratuito l'app installata scade dopo 7 giorni; con l'Apple Developer Program (99 $/anno) dura un anno e si può usare TestFlight.
+- Icona e schermata di avvio si rigenerano da `public/icon*.svg` con `scripts/icons.sh`.
+
 ## Produzione (victus, via Tailscale)
 
 L'app gira su `victus` in `~/health-tracker`, all'indirizzo `https://health-tracker.tail134f9a.ts.net`. Il compose di produzione (`docker-compose.prod.yml`) affianca all'app un container Tailscale che le dà un nodo e un certificato propri. Sull'host non è pubblicata nessuna porta. Dati in `~/health-tracker-data` (`health.sqlite`, `vapid.json`, `backups/`).

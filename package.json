@@ -7,6 +7,8 @@
     "dev:server": "bun --watch src/server/index.ts",
     "dev:web": "vite",
     "build": "vite build",
+    "app:build": "vite build --mode native && cap sync ios",
+    "app:open": "cap open ios",
     "start": "NODE_ENV=production bun src/server/index.ts",
     "typecheck": "tsc --noEmit",
     "test": "bun test",
@@ -20,6 +22,14 @@
     "check": "bun run format:check && bun run lint && bun run build && bun run typecheck && bun run knip && bun test"
   },
   "dependencies": {
+    "@capacitor-community/keep-awake": "8",
+    "@capacitor/core": "8",
+    "@capacitor/haptics": "8",
+    "@capacitor/ios": "8",
+    "@capacitor/keyboard": "8",
+    "@capacitor/local-notifications": "8",
+    "@capacitor/share": "8",
+    "@capacitor/status-bar": "8",
     "@fontsource-variable/inter": "5",
     "@fontsource/barlow-condensed": "5",
     "@hono/zod-validator": "^0.9.1",
@@ -33,6 +43,7 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@capacitor/cli": "8",
     "@eslint/js": "^9.39.4",
     "@tailwindcss/vite": "^4.3.3",
     "@tanstack/router-plugin": "^1.168.48",
