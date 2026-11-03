@@ -5,7 +5,6 @@ import { aiProposals, coachMessages } from '../db/schema'
 import { userContext } from './context'
 import { chat, type ChatMessage } from './llm'
 import { startProposal } from './proposals'
-import { proposalBlock } from './limits'
 import { reviewFacts } from './review'
 
 const USER_ID = 1
@@ -17,9 +16,10 @@ For day-to-day questions (eating out, a skipped session, swapping a food, a sore
 Skipped meals (skippedMeals, daysWithSkip) are the user's own choice, marked in the app: never criticize skipping a meal. Judge the day's totals: if kcal or protein fall short on days with a skip, suggest making the remaining meals bigger (protein first), at most ~40% bigger each.
 Workout notes (sessionNotes) are the user's own words after a session: an exercise skipped and why, a pain, an exercise they cannot do or would rather swap. Take them into account and, when they ask for a lasting change to the program, propose it.
 Meals logged from a description (estimatedMeals: restaurant meals and the like) carry AI-estimated values, often 20-30% off: treat those days' kcal as approximate, not as exact adherence data.
+A question asking for information or an explanation (how an exercise works, why the weight is flat, what the plan contains) gets an answer only: no draft.
 If the answer needs a lasting change to the meal plan or the training program, say so and end your reply with ONE line exactly in this form:
 AZIONE: {"kind": "piano_alimentare" | "scheda", "request": "<what to change, in Italian>"}
-The app will prepare that change as a draft for the user to approve. Do not add the line for one-off advice.
+The app does not start anything by itself: it shows the user a button to prepare that draft, and only their tap starts it. So never say you have started or are preparing a draft; offer it ("se vuoi te la preparo"). Do not add the line for one-off advice.
 Plain text only, no Markdown (no ** or #); for lists use lines starting with "- ".
 Not medical advice: for pain that persists, sharp pain, or medical conditions, recommend seeing a doctor or physiotherapist.`
 
@@ -98,7 +98,24 @@ export function runAction(act: ChatAction, request: string | null) {
   return listMessages()
 }
 
-export async function sendMessage(content: string, fetchFn?: typeof fetch) {
+/**
+ * The user's ok on a change the coach offered: starts the draft and turns the suggestion into its card.
+ * The caller has already checked the limits. Null when there is no pending suggestion with that id.
+ */
+export function acceptSuggestion(id: number) {
+  const row = db.select().from(coachMessages).where(eq(coachMessages.id, id)).get()
+  if (!row || row.userId !== USER_ID || row.kind !== 'suggestion') return null
+  const { kind, request } = action.parse(row.data)
+  const p = startProposal(kind, request, 'chat')
+  db.update(coachMessages)
+    .set({ kind: 'proposal', proposalId: p.id, content: `Ho avviato la bozza: ${KIND_TEXT[p.kind]}.` })
+    .where(eq(coachMessages.id, id))
+    .run()
+  return listMessages()
+}
+
+/** A typed message to the coach. `onDelta` gets the reply as it is written (the chat streams it); the saved answer is returned at the end. */
+export async function sendMessage(content: string, opts: { fetchFn?: typeof fetch; onDelta?: (text: string) => void } = {}) {
   const history = db.select().from(coachMessages).where(eq(coachMessages.userId, USER_ID)).orderBy(desc(coachMessages.id)).limit(HISTORY).all().reverse()
   db.insert(coachMessages).values({ userId: USER_ID, role: 'user', content }).run()
 
@@ -108,26 +125,10 @@ export async function sendMessage(content: string, fetchFn?: typeof fetch) {
     ...history.map((m) => ({ role: m.role, content: m.content })),
     { role: 'user', content },
   ]
-  const reply = await chat(messages, { thinking: false, maxTokens: 1200, timeoutMs: 120_000, fetchFn })
+  const reply = await chat(messages, { thinking: false, maxTokens: 1200, timeoutMs: 120_000, ...opts })
   const { text, action: act } = splitAction(reply)
-  // A change suggested by the chat respects the same limits as the buttons.
-  const blocked = act ? proposalBlock() : null
-  const proposal = act && !blocked ? startProposal(act.kind, act.request, 'chat') : null
-  const answer = db
-    .insert(coachMessages)
-    .values({
-      userId: USER_ID,
-      role: 'assistant',
-      content:
-        (text || '…') +
-        (blocked === 'coach_busy'
-          ? "\n\n(Non preparo la bozza ora: ce n'è già una in preparazione. Chiedimelo di nuovo tra un paio di minuti.)"
-          : blocked === 'coach_daily_limit'
-            ? '\n\n(Per oggi è stato raggiunto il limite di proposte: chiedimelo di nuovo domani.)'
-            : ''),
-    })
-    .returning()
-    .get()
-  if (proposal) proposalCard(proposal)
+  const answer = say({ role: 'assistant', content: text || '…' })
+  // A change is only offered: the draft starts when the user taps "Prepara" on this card.
+  if (act) say({ role: 'assistant', kind: 'suggestion', data: act, content: `Proposta: ${KIND_TEXT[act.kind]} (${act.request}).` })
   return answer
 }

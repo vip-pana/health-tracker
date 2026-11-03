@@ -226,6 +226,19 @@ describe('coach', () => {
     expect(r.warnings.join()).toContain('bilanciere')
   })
 
+  test('a provider that never answers: the generation fails at its deadline instead of hanging', async () => {
+    // Like a stalled connection: nothing comes back until the request is aborted.
+    const hang = (_: unknown, init?: RequestInit) =>
+      new Promise<Response>((_resolve, reject) => init?.signal?.addEventListener('abort', () => reject(init.signal!.reason as Error)))
+    const fetchSpy = spyOn(globalThis, 'fetch').mockImplementation(hang as typeof fetch)
+    const started = Date.now()
+    const err = await generate('scheda', buildMessages('scheda', null, 'generazione'), { timeoutMs: 1500 }).catch((e: Error) => e)
+    expect(fetchSpy).toHaveBeenCalledTimes(1)
+    fetchSpy.mockRestore()
+    expect((err as Error).message).toContain('non ha risposto')
+    expect(Date.now() - started).toBeLessThan(3000)
+  })
+
   test('API: async proposal, approve creates and activates the plan', async () => {
     const good = {
       explanation: 'ok',

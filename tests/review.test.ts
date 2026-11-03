@@ -99,6 +99,28 @@ describe('weekly review facts', () => {
   })
 })
 
+// The chat's server-sent events, parsed.
+const events = (text: string) =>
+  text
+    .split('\n\n')
+    .filter(Boolean)
+    .map((block) => {
+      const lines = block.split('\n')
+      const event = lines
+        .find((l) => l.startsWith('event:'))!
+        .slice(6)
+        .trim()
+      return {
+        event,
+        data: JSON.parse(
+          lines
+            .find((l) => l.startsWith('data:'))!
+            .slice(5)
+            .trim(),
+        ) as unknown,
+      }
+    })
+
 describe('chat', () => {
   test('splitAction', () => {
     expect(splitAction('Ciao.\nAZIONE: {"kind": "scheda", "request": "niente squat"}')).toEqual({
@@ -109,7 +131,7 @@ describe('chat', () => {
     expect(splitAction('x\nAZIONE: {broken')).toMatchObject({ action: null })
   })
 
-  test('a reply with an action starts a draft, shown as a card after the answer', async () => {
+  test('a reply with an action only offers the draft; it starts on the user ok', async () => {
     seed(2000, 85, -0.5)
     let calls = 0
     const fetchSpy = spyOn(globalThis, 'fetch').mockImplementation(async () => {
@@ -122,14 +144,61 @@ describe('chat', () => {
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ message: 'mi fa male la spalla' }),
     })
-    const msg = (await res.json()) as { content: string }
-    expect(msg.content).toBe('Togliamo le spinte sopra la testa.')
+    const done = events(await res.text()).find((e) => e.event === 'done')!
+    expect((done.data as { content: string }).content).toBe('Togliamo le spinte sopra la testa.')
+    type Msg = { id: number; role: string; kind: string; data: unknown; proposal: { kind: string; origin: string } | null }
+    const all = (await (await app.request('/api/coach/chat')).json()) as Msg[]
+    expect(all.map((m) => `${m.role}:${m.kind}`)).toEqual(['user:text', 'assistant:text', 'assistant:suggestion'])
+    expect(all[2]!.data).toEqual({ kind: 'scheda', request: 'togliere lento avanti' })
+    // Nothing is generated until the user says ok.
+    expect(db.select().from(aiProposals).all()).toHaveLength(0)
+    expect(calls).toBe(1)
+
+    const ok = await app.request(`/api/coach/chat/${all[2]!.id}/accept`, { method: 'POST' })
+    expect(ok.status).toBe(202)
+    const after = (await ok.json()) as Msg[]
+    expect(after.map((m) => `${m.role}:${m.kind}`)).toEqual(['user:text', 'assistant:text', 'assistant:proposal'])
+    expect(after[2]!.proposal).toMatchObject({ kind: 'scheda', origin: 'chat' })
+    // Accepting twice does not start a second draft.
+    expect((await app.request(`/api/coach/chat/${all[2]!.id}/accept`, { method: 'POST' })).status).toBe(429)
     await Bun.sleep(20)
     fetchSpy.mockRestore()
-    type Msg = { role: string; kind: string; proposal: { kind: string } | null }
-    const all = (await (await app.request('/api/coach/chat')).json()) as Msg[]
-    expect(all.map((m) => `${m.role}:${m.kind}`)).toEqual(['user:text', 'assistant:text', 'assistant:proposal'])
-    expect(all[2]!.proposal).toMatchObject({ kind: 'scheda' })
+  })
+})
+
+describe('chat streaming', () => {
+  test('the reply streams as the model writes it; the saved answer comes at the end', async () => {
+    seed(2000, 85, -0.5)
+    const pieces = ['Bevi ', "un po' d'acqua", ' prima.']
+    const sse = pieces.map((p) => `data: ${JSON.stringify({ choices: [{ delta: { content: p } }] })}\n\n`).join('') + 'data: [DONE]\n\n'
+    let sent: { stream?: boolean } = {}
+    const fetchSpy = spyOn(globalThis, 'fetch').mockImplementation(async (_url, init) => {
+      sent = JSON.parse(String(init?.body)) as { stream?: boolean }
+      return new Response(sse, { headers: { 'content-type': 'text/event-stream' } })
+    })
+    const res = await app.request('/api/coach/chat', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ message: 'ho fame prima di cena' }),
+    })
+    const all = events(await res.text())
+    fetchSpy.mockRestore()
+    expect(sent.stream).toBe(true)
+    expect(all.filter((e) => e.event === 'delta').map((e) => e.data)).toEqual(pieces)
+    expect(all.at(-1)).toMatchObject({ event: 'done', data: { role: 'assistant', content: "Bevi un po' d'acqua prima." } })
+  })
+
+  test('a provider error ends the stream with an error event', async () => {
+    seed(2000, 85, -0.5)
+    const fetchSpy = spyOn(globalThis, 'fetch').mockImplementation(async () => new Response('down', { status: 503 }))
+    const res = await app.request('/api/coach/chat', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ message: 'ciao' }),
+    })
+    const all = events(await res.text())
+    fetchSpy.mockRestore()
+    expect(all).toEqual([{ event: 'error', data: { error: expect.stringContaining('503') } }])
   })
 })
 

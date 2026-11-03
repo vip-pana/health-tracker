@@ -1,7 +1,15 @@
 import { hc } from 'hono/client'
 import type { AppType } from '@/server/app'
 
-export const api = hc<AppType>('/').api
+/*
+  Where the server is. Empty in the PWA (same origin: the server also serves the app). The native app
+  (planned, Capacitor) is loaded from the phone itself, so its build sets VITE_API_URL to the server,
+  e.g. https://health-tracker.tail134f9a.ts.net. Every request goes through `api`: when login arrives,
+  the auth header is added here and nowhere else.
+*/
+const API_URL = (import.meta.env.VITE_API_URL ?? '').replace(/\/$/, '')
+
+export const api = hc<AppType>(`${API_URL}/`).api
 
 const ERRORS: Record<string, string> = {
   barcode_exists: 'Esiste già un prodotto con questo barcode',

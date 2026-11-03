@@ -7,6 +7,7 @@ import { WAITS, Waiting } from '@/web/components/Waiting'
 import {
   KIND_LABELS,
   STATUS_LABELS,
+  useAcceptSuggestion,
   useChat,
   useChatAction,
   useClearChat,
@@ -82,7 +83,7 @@ function ChatPage() {
   // Keep the newest message in view (also when the keyboard resizes the list).
   useEffect(() => {
     list.current?.scrollTo({ top: list.current.scrollHeight, behavior: 'smooth' })
-  }, [messages.length, pending, vp.height])
+  }, [messages.length, pending, vp.height, send.partial.length])
 
   // The box grows with its text, up to about five lines.
   useLayoutEffect(() => {
@@ -96,11 +97,15 @@ function ChatPage() {
     e?.preventDefault()
     const message = text.trim()
     if (!message || pending) return
-    send.mutate(message, { onSuccess: () => setText('') })
+    // Empty the box as soon as the message leaves (it shows as a pending bubble); give it back if sending fails.
+    setText('')
+    send.mutate(message, { onError: () => setText((t) => t || message) })
   }
   const run = (action: ChatAction) => {
     setMenu(false)
-    act.mutate({ action, request: text.trim() || null }, { onSuccess: () => setText('') })
+    const request = text.trim() || null
+    setText('')
+    act.mutate({ action, request }, { onError: () => setText((t) => t || (request ?? '')) })
   }
   const back = () => (window.history.length > 1 ? router.history.back() : router.navigate({ to: '/' }))
 
@@ -153,7 +158,16 @@ function ChatPage() {
                   <div className="max-w-[85%] rounded-3xl bg-neutral-100 px-4 py-2.5 text-[15px] whitespace-pre-line opacity-70">{send.variables}</div>
                 </li>
                 <li>
-                  <Waiting {...WAITS.chat} compact />
+                  {/* The reply as it streams in; three dots only until the first words arrive (well under a second). */}
+                  {streaming(send.partial) ? (
+                    <p className="text-[15px] leading-relaxed whitespace-pre-line text-neutral-800">{streaming(send.partial)}</p>
+                  ) : (
+                    <span className="flex gap-1 py-2" role="status" aria-label="Il coach sta scrivendo">
+                      {[0, 150, 300].map((d) => (
+                        <span key={d} className="size-2 animate-pulse rounded-full bg-neutral-400" style={{ animationDelay: `${d}ms` }} />
+                      ))}
+                    </span>
+                  )}
                 </li>
               </>
             )}
@@ -246,6 +260,16 @@ function Welcome({ onPick }: { onPick: (q: string) => void }) {
   )
 }
 
+// The reply while it is written: without the "AZIONE: {...}" line the server turns into a card (also while
+// only its first letters have arrived) and without Markdown emphasis.
+function streaming(text: string) {
+  return text
+    .replace(/\n?\s*AZIONE:[\s\S]*$/, '')
+    .replace(/\n\s*A(Z(I(O(N(E)?)?)?)?)?$/, '')
+    .replace(/\*\*/g, '')
+    .trim()
+}
+
 function Message({ m }: { m: ChatMessage }) {
   if (m.role === 'user')
     return (
@@ -263,6 +287,7 @@ function Message({ m }: { m: ChatMessage }) {
     )
   if (m.kind === 'review') return <ReviewCard facts={m.data as ReviewFacts} />
   if (m.kind === 'proposal' && m.proposal) return <ProposalCard p={m.proposal} />
+  if (m.kind === 'suggestion') return <SuggestionCard m={m} />
   // The coach's answers: plain text across the page, no bubble.
   return (
     <li className="space-y-2 text-[15px] leading-relaxed whitespace-pre-line text-neutral-800">
@@ -292,6 +317,30 @@ function RetryLine({ id, error }: { id: number; error: string | null }) {
         {retry.isPending ? '…' : 'Riprova'}
       </button>
     </div>
+  )
+}
+
+// A change the coach offered: nothing starts until "Prepara la bozza" (then the row becomes the draft's card).
+function SuggestionCard({ m }: { m: ChatMessage }) {
+  const accept = useAcceptSuggestion()
+  const busy = useCoachBusy()
+  const s = m.data as { kind: keyof typeof KIND_LABELS; request: string }
+  return (
+    <li className="space-y-3 rounded-2xl bg-neutral-50 px-4 py-3 text-sm ring-1 ring-neutral-200">
+      <p>
+        <span className="font-semibold">{KIND_LABELS[s.kind]}</span>
+        <span className="text-neutral-600"> · {s.request}</span>
+      </p>
+      {accept.error && <p className="text-xs text-red-600">{accept.error.message}</p>}
+      <button
+        type="button"
+        disabled={accept.isPending || busy}
+        onClick={() => accept.mutate(m.id)}
+        className="rounded-full bg-accent-600 px-4 py-2 text-xs font-bold text-white uppercase disabled:bg-neutral-200 disabled:text-neutral-400"
+      >
+        {accept.isPending ? '…' : 'Prepara la bozza'}
+      </button>
+    </li>
   )
 }
 

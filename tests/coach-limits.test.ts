@@ -45,14 +45,18 @@ describe('coach limits', () => {
     expect((await post('/proposals', { kind: 'scheda' })).status).toBe(202)
   })
 
-  test('daily cap on chat; a chat action does not start a draft while one is running', async () => {
+  test('daily cap on chat; accepting a chat suggestion waits while a draft is running', async () => {
     db.insert(aiProposals).values({ kind: 'scheda', model: 'm', status: 'in_corso' }).run()
     fetchSpy.mockImplementation(
       async () => new Response(JSON.stringify({ choices: [{ message: { content: 'Ok.\nAZIONE: {"kind":"scheda","request":"meno squat"}' } }] })),
     )
-    const msg = (await (await post('/chat', { message: 'cambia la scheda' })).json()) as { content: string; proposalId: number | null }
-    expect(msg.proposalId).toBeNull()
-    expect(msg.content).toContain('già una in preparazione')
+    await post('/chat', { message: 'cambia la scheda' })
+    const suggestion = db
+      .select()
+      .from(coachMessages)
+      .all()
+      .find((m) => m.kind === 'suggestion')!
+    expect(await (await post(`/chat/${suggestion.id}/accept`, {})).json()).toEqual({ error: 'coach_busy' })
     expect(db.select().from(aiProposals).all()).toHaveLength(1)
 
     db.insert(coachMessages)

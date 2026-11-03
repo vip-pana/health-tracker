@@ -1,4 +1,5 @@
 import { Link, createFileRoute, useNavigate } from '@tanstack/react-router'
+import { keepAwake } from '@/web/lib/wake-lock'
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { ask } from '@/web/components/Confirm'
 import { Effort } from '@/web/components/Effort'
@@ -97,15 +98,10 @@ function useFullScreen() {
     const html = document.documentElement
     const previous = html.style.overflow
     html.style.overflow = 'hidden'
-    let lock: { release: () => Promise<void> } | null = null
-    const wake = (navigator as Navigator & { wakeLock?: { request: (t: 'screen') => Promise<{ release: () => Promise<void> }> } }).wakeLock
-    wake
-      ?.request('screen')
-      .then((l) => (lock = l))
-      .catch(() => {})
+    const sleep = keepAwake()
     return () => {
       html.style.overflow = previous
-      lock?.release().catch(() => {})
+      sleep()
     }
   }, [])
 }

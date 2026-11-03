@@ -1,5 +1,6 @@
 import { Hono } from 'hono'
 import { zValidator } from '@hono/zod-validator'
+import { streamSSE } from 'hono/streaming'
 import { z } from 'zod'
 import { and, desc, eq, sql } from 'drizzle-orm'
 import { db } from '../db/client'
@@ -10,7 +11,7 @@ import { estimateMeal } from '../coach/estimate'
 import { approve, getProposal, retryProposal, startProposal } from '../coach/proposals'
 import { reviewFacts } from '../coach/review'
 import { COACH_LIMITS, chatToday, coachBusy, estimatesToday, expireStale, proposalBlock, proposalsToday } from '../coach/limits'
-import { listMessages, runAction, sendMessage } from '../coach/chat'
+import { acceptSuggestion, listMessages, runAction, sendMessage } from '../coach/chat'
 
 const USER_ID = 1
 const idParam = z.object({ id: z.coerce.number().int().positive() })
@@ -119,15 +120,31 @@ export const coachRoutes = new Hono()
   })
 
   // --- chat
-  .get('/chat', (c) => c.json(listMessages()))
+  .get('/chat', (c) => {
+    // The chat polls while a draft runs: a dead one turns into an error card here.
+    expireStale()
+    return c.json(listMessages())
+  })
   .post('/chat', zValidator('json', z.object({ message: z.string().trim().min(1).max(2000) })), async (c) => {
     if (!isCoachEnabled()) return c.json({ error: 'coach_disabled' }, 503)
     if (chatToday() + estimatesToday() >= COACH_LIMITS.chatPerDay) return c.json({ error: 'coach_chat_limit' }, 429)
-    try {
-      return c.json(await sendMessage(c.req.valid('json').message), 200)
-    } catch (e) {
-      return c.json({ error: (e as Error).message }, 502)
-    }
+    // Server-sent events: "delta" with each piece of the reply as the model writes it, then "done" with the
+    // saved answer, or "error". The answer is saved even if the app is closed halfway.
+    const message = c.req.valid('json').message
+    return streamSSE(c, async (stream) => {
+      // Writes go one after the other; a closed connection only stops the writes, not the reply.
+      let queue = Promise.resolve()
+      const send = (event: string, data: unknown) => {
+        queue = queue.then(() => (stream.aborted ? undefined : stream.writeSSE({ event, data: JSON.stringify(data) }))).catch(() => {})
+      }
+      try {
+        const answer = await sendMessage(message, { onDelta: (text) => send('delta', text) })
+        send('done', answer)
+      } catch (e) {
+        send('error', { error: (e as Error).message })
+      }
+      await queue
+    })
   })
   // Quick actions from the chat: weekly review (plan + program) or a new plan/program from scratch.
   .post(
@@ -142,6 +159,16 @@ export const coachRoutes = new Hono()
       return c.json(runAction(action, request || null), 202)
     },
   )
+  // The user's ok on a change the coach offered in the chat: only now the draft starts.
+  .post('/chat/:id/accept', zValidator('param', idParam), (c) => {
+    if (!isCoachEnabled()) return c.json({ error: 'coach_disabled' }, 503)
+    if (!profileSnapshot().targets) return c.json({ error: 'profile_incomplete' }, 400)
+    const blocked = proposalBlock()
+    if (blocked) return c.json({ error: blocked }, 429)
+    const messages = acceptSuggestion(c.req.valid('param').id)
+    if (!messages) return c.json({ error: 'not_found' }, 404)
+    return c.json(messages, 202)
+  })
   .delete('/chat', (c) => {
     db.delete(coachMessages).where(eq(coachMessages.userId, USER_ID)).run()
     return c.json({ ok: true })

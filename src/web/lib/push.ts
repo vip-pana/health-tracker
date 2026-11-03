@@ -51,17 +51,14 @@ export function disablePush() {
 export const testPush = async () => (await api.push.test.$post()).json()
 
 // keepalive: the request must leave even while the page is being hidden.
+const keepalive = { init: { keepalive: true } }
+
 export function scheduleTimerPush(tag: string, at: number, title: string, body: string) {
   if (!pushEnabled()) return
-  void fetch('/api/push/timer', {
-    method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ tag, at: Math.round(at), title, body, url: location.pathname }),
-    keepalive: true,
-  }).catch(() => {})
+  api.push.timer.$post({ json: { tag, at: Math.round(at), title, body, url: location.pathname } }, keepalive).catch(() => {})
 }
 
 export function cancelTimerPush(tag: string) {
   if (!pushEnabled()) return
-  void fetch(`/api/push/timer/${tag}`, { method: 'DELETE', keepalive: true }).catch(() => {})
+  api.push.timer[':tag'].$delete({ param: { tag } }, keepalive).catch(() => {})
 }

@@ -73,6 +73,7 @@ export function Waiting({
 }
 
 // Typical waits with GLM 5.2 (see SPEC §9.3): what each AI call is probably doing meanwhile.
+// Not for the chat: its reply streams in within a second, so it only shows three dots until then.
 export const WAITS = {
   piano_alimentare: {
     title: 'Il coach prepara il piano',
@@ -96,12 +97,6 @@ export const WAITS = {
       'Imposta serie, ripetizioni e recuperi',
       "L'app controlla tempi e attrezzatura",
     ],
-  },
-  chat: {
-    title: 'Il coach sta scrivendo',
-    expectedSec: 20,
-    topics: ['cibo', 'allenamento'] as FactTopic[],
-    steps: ['Legge i tuoi dati recenti', 'Pensa alla risposta', 'Scrive'],
   },
   stima: {
     title: 'Stimo il pasto',

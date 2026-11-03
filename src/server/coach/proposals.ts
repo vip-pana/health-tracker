@@ -7,6 +7,7 @@ import { currentMonth, foodsForCoach, monthName, seasonOf } from './foods'
 import { CoachError, chat, coachConfig, extractJson, type ChatMessage } from './llm'
 import { NUTRITION_SYSTEM, applyNutrition, nutritionOutput, validateNutrition, type NutritionDraft } from './nutrition'
 import { withKcal } from '../../shared/energy'
+import { COACH_LIMITS } from './limits'
 import { reviewFacts, type ReviewFacts } from './review'
 import { TRAINING_SYSTEM, applyTraining, trainingOutput, validateTraining, type TrainingDraft } from './training'
 
@@ -80,7 +81,14 @@ export function buildMessages(kind: ProposalKind, request: string | null, origin
 type Outcome = { draft: NutritionDraft | TrainingDraft; explanation: string; warnings: string[] }
 
 // Ask, validate, and on problems ask again with the list of problems (at most MAX_RETRIES times).
-export async function generate(kind: ProposalKind, messages: ChatMessage[], opts: { model?: string; fetchFn?: typeof fetch; kcalTarget?: number | null } = {}) {
+// All attempts share one deadline: when a correction runs out of time, the last usable draft is kept
+// with its problems as warnings; with no usable draft the generation fails.
+export async function generate(
+  kind: ProposalKind,
+  messages: ChatMessage[],
+  opts: { model?: string; fetchFn?: typeof fetch; kcalTarget?: number | null; timeoutMs?: number } = {},
+) {
+  const deadline = Date.now() + (opts.timeoutMs ?? COACH_LIMITS.generationSeconds * 1000)
   const snap = profileSnapshot()
   const profile = snap.profile
   if (!profile || !snap.targets) throw new CoachError('Profilo o peso mancanti')
@@ -88,12 +96,34 @@ export async function generate(kind: ProposalKind, messages: ChatMessage[], opts
   const convo = [...messages]
   let last: Outcome | null = null
   let reply = ''
+  let pending: string[] = []
+  const keepLast = (attempts: number) => {
+    if (!last) throw new CoachError('Il modello non ha prodotto una proposta valida')
+    return { ...last, warnings: [...last.warnings, ...pending.map((p) => `Non risolto: ${p}`)], reply, attempts }
+  }
   for (let attempt = 0; attempt <= MAX_RETRIES; attempt++) {
+    const left = deadline - Date.now()
+    if (left < 1000) {
+      if (last) return keepLast(attempt)
+      throw new CoachError('Il servizio AI non ha risposto in tempo')
+    }
     // Meal plans: no thinking. With the per-dish preparation the reasoning alone used up 8k+ tokens
     // (empty replies); without it the plan comes in ~30 s and ~5k tokens, and the validation loop
     // catches what is off. Programs keep thinking (shorter output, trickier constraints).
     const meals = kind === 'piano_alimentare'
-    reply = await chat(convo, { model: opts.model ?? coachConfig().planModel, fetchFn: opts.fetchFn, thinking: !meals, maxTokens: meals ? 12000 : undefined })
+    try {
+      reply = await chat(convo, {
+        model: opts.model ?? coachConfig().planModel,
+        fetchFn: opts.fetchFn,
+        thinking: !meals,
+        maxTokens: meals ? 12000 : undefined,
+        timeoutMs: left,
+      })
+    } catch (e) {
+      // A correction that fails or times out still leaves the previous draft.
+      if (last) return keepLast(attempt)
+      throw e
+    }
     let problems: string[]
     try {
       const raw = extractJson(reply)
@@ -112,10 +142,8 @@ export async function generate(kind: ProposalKind, messages: ChatMessage[], opts
       problems = [`Your reply could not be used: ${(e as Error).message.slice(0, 500)}. Reply with the JSON object only.`]
     }
     if (!problems.length) return { ...last!, reply, attempts: attempt + 1 }
-    if (attempt === MAX_RETRIES) {
-      if (!last) throw new CoachError('Il modello non ha prodotto una proposta valida')
-      return { ...last, warnings: [...last.warnings, ...problems.map((p) => `Non risolto: ${p}`)], reply, attempts: attempt + 1 }
-    }
+    pending = problems
+    if (attempt === MAX_RETRIES) return keepLast(attempt + 1)
     convo.push(
       { role: 'assistant', content: reply },
       { role: 'user', content: `Fix these problems and reply with the full corrected JSON:\n- ${problems.join('\n- ')}` },
@@ -141,14 +169,15 @@ export function startProposal(kind: ProposalKind, request: string | null, origin
           attempts: r.attempts,
           updatedAt: sql`(unixepoch())`,
         })
-        .where(eq(aiProposals.id, row.id))
+        // Not over a draft already marked failed (expired) or discarded meanwhile.
+        .where(and(eq(aiProposals.id, row.id), eq(aiProposals.status, 'in_corso')))
         .run(),
     )
     .catch((e: Error) =>
       db
         .update(aiProposals)
         .set({ status: 'errore', error: e.message, updatedAt: sql`(unixepoch())` })
-        .where(eq(aiProposals.id, row.id))
+        .where(and(eq(aiProposals.id, row.id), eq(aiProposals.status, 'in_corso')))
         .run(),
     )
   return row

@@ -6,14 +6,16 @@ const USER_ID = 1
 
 // Every coach call costs money: one generation at a time and a daily cap, enforced here
 // (the app also disables its buttons, but the server is what actually protects the bill).
-export const COACH_LIMITS = { proposalsPerDay: 10, chatPerDay: 50 } as const
+// A draft (all its attempts together) gets at most `generationSeconds`: a typical one takes ~150 s.
+export const COACH_LIMITS = { proposalsPerDay: 10, chatPerDay: 50, generationSeconds: 360 } as const
 
-// A generation that never came back (server restart, provider hang) must not block forever.
+// A generation that never came back (server restart, provider hang) must not block forever: a minute
+// past its deadline it is marked failed, so the chat card offers "Riprova" and new requests can start.
 export const expireStale = () =>
   db
     .update(aiProposals)
-    .set({ status: 'errore', error: 'Tempo scaduto', updatedAt: sql`(unixepoch())` })
-    .where(and(eq(aiProposals.status, 'in_corso'), lt(aiProposals.createdAt, sql`(unixepoch() - 900)`)))
+    .set({ status: 'errore', error: 'Tempo scaduto: il servizio AI non ha risposto in tempo', updatedAt: sql`(unixepoch())` })
+    .where(and(eq(aiProposals.status, 'in_corso'), lt(aiProposals.createdAt, sql`(unixepoch() - ${COACH_LIMITS.generationSeconds + 60})`)))
     .run()
 
 export function coachBusy() {

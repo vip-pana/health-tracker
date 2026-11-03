@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { InferResponseType } from 'hono/client'
 import { api, unwrap } from './api'
@@ -73,7 +74,51 @@ export type ChatAction = 'revisione' | 'piano_alimentare' | 'scheda'
 export const useChatAction = () =>
   useCoachMutation(async (json: { action: ChatAction; request?: string | null }) => unwrap(await c.chat.action.$post({ json })))
 
-export const useSendMessage = () => useCoachMutation(async (message: string) => unwrap(await c.chat.$post({ json: { message } })))
+/**
+ * A typed message. The reply streams in (`partial` grows as the coach writes); when it is done the chat
+ * is reloaded, with the saved answer and any card the coach offered.
+ */
+export function useSendMessage() {
+  const [partial, setPartial] = useState('')
+  const mutation = useCoachMutation(async (message: string) => {
+    setPartial('')
+    const res = await c.chat.$post({ json: { message } })
+    if (!res.ok || !res.body) await unwrap(res)
+    let failed: string | null = null
+    await readEvents(res.body!, (event, data) => {
+      if (event === 'delta') setPartial((p) => p + (JSON.parse(data) as string))
+      else if (event === 'error') failed = (JSON.parse(data) as { error: string }).error
+    })
+    if (failed) throw new Error(failed)
+  })
+  return { ...mutation, partial }
+}
+
+// Server-sent events from a fetch body: blocks of "event: x" and "data: y" lines separated by a blank line.
+async function readEvents(body: ReadableStream<Uint8Array>, onEvent: (event: string, data: string) => void) {
+  const reader = body.getReader()
+  const decoder = new TextDecoder()
+  let buffer = ''
+  for (;;) {
+    const { done, value } = await reader.read()
+    if (done) break
+    buffer += decoder.decode(value, { stream: true })
+    const blocks = buffer.split('\n\n')
+    buffer = blocks.pop() ?? ''
+    for (const block of blocks) {
+      let event = 'message'
+      const data: string[] = []
+      for (const line of block.split('\n')) {
+        if (line.startsWith('event:')) event = line.slice(6).trim()
+        else if (line.startsWith('data:')) data.push(line.slice(5).trimStart())
+      }
+      if (data.length) onEvent(event, data.join('\n'))
+    }
+  }
+}
+
+// "Prepara" on a change the coach offered: starts the draft.
+export const useAcceptSuggestion = () => useCoachMutation(async (messageId: number) => unwrap(await c.chat[':id'].accept.$post(id(messageId))))
 
 export const useClearChat = () => useCoachMutation(async () => unwrap(await c.chat.$delete()))
 

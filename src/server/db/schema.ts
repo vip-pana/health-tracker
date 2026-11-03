@@ -400,8 +400,10 @@ export const coachMessages = sqliteTable(
     userId: userId(),
     role: text('role', { enum: ['user', 'assistant'] }).notNull(),
     // text = a normal message; action = a quick action the user tapped (review, new plan/program);
-    // proposal = card tracking a draft (see proposalId); review = card with the computed review facts (data).
-    kind: text('kind', { enum: ['text', 'action', 'proposal', 'review'] })
+    // proposal = card tracking a draft (see proposalId); review = card with the computed review facts (data);
+    // suggestion = a change the coach offered in the chat ({ kind, request } in data), waiting for the user's ok:
+    // accepting it starts the draft and turns the row into a proposal card.
+    kind: text('kind', { enum: ['text', 'action', 'proposal', 'review', 'suggestion'] })
       .notNull()
       .default('text'),
     // Readable text for every kind: it is also what the model sees in the conversation history.
