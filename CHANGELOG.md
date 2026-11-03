@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.6.0](https://github.com/vip-pana/health-tracker/compare/v1.5.1...v1.6.0) (2026-11-03)
+
+
+### Features
+
+* accounts — email and password login, sign-up only with an invite, everyone sees only their own data ([#12](https://github.com/vip-pana/health-tracker/issues/12)) ([4d99035](https://github.com/vip-pana/health-tracker/commit/4d99035d506d334f80f87eca2dfa79556c5fba50))
+
 ## [1.5.1](https://github.com/vip-pana/health-tracker/compare/v1.5.0...v1.5.1) (2026-11-03)
 
 
