@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.7.1](https://github.com/vip-pana/health-tracker/compare/v1.7.0...v1.7.1) (2026-11-03)
+
+
+### Bug Fixes
+
+* bun run app:dev uses the Mac's Tailscale name, and the iOS app allows plain http only to the tailnet ([#16](https://github.com/vip-pana/health-tracker/issues/16)) ([e7e6baa](https://github.com/vip-pana/health-tracker/commit/e7e6baaa0e02baef69aba8bc7ba1ba944290997f))
+
 ## [1.7.0](https://github.com/vip-pana/health-tracker/compare/v1.6.0...v1.7.0) (2026-11-03)
 
 
