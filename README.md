@@ -48,7 +48,7 @@ L'app gira su `victus` in `~/health-tracker`, all'indirizzo `https://health-trac
 Lo schema è lo stesso di Wealth Tracker:
 
 1. A ogni push su main la CI (`ci.yml`) esegue build, typecheck e test.
-2. Release Please (`release.yml`) tiene aperta una PR di release con la nuova versione e il `CHANGELOG.md`, calcolati dai commit convenzionali (`feat:` alza la minor, `fix:` la patch).
+2. Release Please (`release.yml`) tiene aperta una PR di release con la nuova versione e il `CHANGELOG.md`, calcolati dai commit convenzionali (`feat:` alza la minor, `fix:` la patch). La PR la apre il token personale nel secret `RELEASE_PLEASE_TOKEN` (fine-grained, solo questo repo, Contents e Pull requests in scrittura): con il `GITHUB_TOKEN` la CI sulla PR restava in attesa di approvazione. Quando il token scade, rigeneralo e aggiorna il secret.
 3. Il merge di quella PR crea il tag. Nello stesso workflow l'immagine viene costruita (dopo build, typecheck e test), pubblicata su `ghcr.io/vip-pana/health-tracker` (privato) e victus la mette in produzione.
 4. Il runner entra nel tailnet come `tag:ci` ed esegue `deploy health-tracker <versione>` con l'utente `deploy`, che ha come shell il wrapper `/usr/local/sbin/deploy-shell` (`scripts/deploy-shell.sh`, identico in wealth-tracker e funeral-docs).
 5. Il wrapper esegue `scripts/deploy-release.sh`, che fa checkout del tag, rifiuta la release se servono chiavi `.env` nuove che victus non ha, fa il backup, scarica l'immagine, la avvia e controlla che `/api/health` risponda con la nuova versione. Altrimenti torna alla precedente.

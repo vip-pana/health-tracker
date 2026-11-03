@@ -29,6 +29,10 @@ jobs:
       - id: rp
         uses: googleapis/release-please-action@v5
         with:
+          # A personal token (fine-grained, this repo only: contents + pull requests write), not GITHUB_TOKEN:
+          # events made with GITHUB_TOKEN don't start other workflows by themselves, so CI on the release PR
+          # sat at "action_required" waiting for a manual approval.
+          token: ${{ secrets.RELEASE_PLEASE_TOKEN }}
           config-file: .release-please-config.json
           manifest-file: .release-please-manifest.json
 
