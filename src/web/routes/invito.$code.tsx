@@ -1,7 +1,8 @@
 import { Link, createFileRoute, useNavigate } from '@tanstack/react-router'
 import { AuthForm } from '@/web/components/AuthForm'
 import { Loading } from '@/web/components/ui'
-import { useInviteCheck, useSignUp } from '@/web/lib/auth'
+import { GoogleButton } from '@/web/components/GoogleButton'
+import { useGoogleSignUp, useInviteCheck, useSignUp } from '@/web/lib/auth'
 
 export const Route = createFileRoute('/invito/$code')({ component: Invite })
 
@@ -11,6 +12,8 @@ function Invite() {
   const navigate = useNavigate()
   const check = useInviteCheck(code)
   const signUp = useSignUp()
+  const google = useGoogleSignUp()
+  const done = () => navigate({ to: '/benvenuto' })
 
   if (check.isPending) return <Loading />
   if (!check.data?.valid)
@@ -31,9 +34,10 @@ function Invite() {
       submitLabel="Crea account"
       newPassword
       consent
-      pending={signUp.isPending}
-      error={signUp.error?.message}
-      onSubmit={(v) => signUp.mutate({ ...v, code }, { onSuccess: () => navigate({ to: '/benvenuto' }) })}
+      pending={signUp.isPending || google.isPending}
+      error={(signUp.error ?? google.error)?.message}
+      onSubmit={(v) => signUp.mutate({ ...v, code }, { onSuccess: done })}
+      alt={(ready) => <GoogleButton purpose={{ kind: 'signup', code }} disabled={!ready} onToken={(t) => google.mutate({ ...t, code }, { onSuccess: done })} />}
     />
   )
 }

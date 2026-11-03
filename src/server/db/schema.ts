@@ -478,7 +478,7 @@ export const users = sqliteTable(
     id: integer('id').primaryKey({ autoIncrement: true }),
     // Lowercased and trimmed before saving: the login is case-insensitive.
     email: text('email').notNull(),
-    // Bun.password (argon2id).
+    // Bun.password (argon2id); NO_PASSWORD for accounts made with Google only.
     passwordHash: text('password_hash').notNull(),
     // Can create invites.
     isAdmin: integer('is_admin', { mode: 'boolean' }).notNull().default(false),
@@ -534,4 +534,24 @@ export const invites = sqliteTable(
     expiresAt: integer('expires_at', { mode: 'timestamp' }).notNull(),
   },
   (t) => [uniqueIndex('invites_code').on(t.codeHash)],
+)
+
+// Sign-in accounts from outside (Google today, Apple later) linked to a user: the provider's stable id
+// (`sub`), never the email, which can change. A user can have a password, identities, or both.
+export const userIdentities = sqliteTable(
+  'user_identities',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    userId: integer('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    provider: text('provider', { enum: ['google'] }).notNull(),
+    subject: text('subject').notNull(),
+    // The provider's email when linked, shown in Impostazioni.
+    email: text('email'),
+    createdAt: integer('created_at', { mode: 'timestamp' })
+      .notNull()
+      .default(sql`(unixepoch())`),
+  },
+  (t) => [uniqueIndex('user_identities_subject').on(t.provider, t.subject), index('user_identities_user').on(t.userId)],
 )

@@ -1,7 +1,8 @@
 import { Link, createFileRoute, useNavigate } from '@tanstack/react-router'
 import { useQueryClient } from '@tanstack/react-query'
 import { ask } from '@/web/components/Confirm'
-import { exportMyData, logout, useChangePassword, useCreateInvite, useDeleteAccount, useInvites, useLogoutOthers, useMe } from '@/web/lib/auth'
+import { exportMyData, logout, useChangePassword, useCreateInvite, useDeleteAccount, useGoogleLink, useInvites, useLogoutOthers, useMe } from '@/web/lib/auth'
+import { GoogleButton } from '@/web/components/GoogleButton'
 import { Sheet } from '@/web/components/Sheet'
 import { webAppUrl } from '@/web/lib/api'
 import { saveFile, shareText } from '@/web/lib/share'
@@ -161,7 +162,7 @@ async function forceUpdate() {
 }
 
 // Change the password: the current one is needed; every other device is signed out.
-function PasswordRow() {
+function PasswordRow({ hasPassword }: { hasPassword: boolean }) {
   const [open, setOpen] = useState(false)
   const [current, setCurrent] = useState('')
   const [next, setNext] = useState('')
@@ -177,13 +178,14 @@ function PasswordRow() {
     <>
       <button type="button" onClick={() => setOpen(true)} className="flex w-full items-center justify-between py-1.5 text-left text-sm font-semibold">
         <span>
-          Cambia password
-          {done && <span className="block text-[11px] font-normal text-neutral-500">Password cambiata: gli altri dispositivi sono stati disconnessi</span>}
+          {hasPassword ? 'Cambia password' : 'Imposta una password'}
+          {done && <span className="block text-[11px] font-normal text-neutral-500">Password salvata: gli altri dispositivi sono stati disconnessi</span>}
+          {!hasPassword && !done && <span className="block text-[11px] font-normal text-neutral-500">Ora entri solo con Google</span>}
         </span>
         <span className="text-neutral-400">›</span>
       </button>
       {open && (
-        <Sheet title="Cambia password" onClose={close}>
+        <Sheet title={hasPassword ? 'Cambia password' : 'Imposta una password'} onClose={close}>
           <form
             className="space-y-4"
             onSubmit={(e) => {
@@ -199,9 +201,11 @@ function PasswordRow() {
               )
             }}
           >
-            <Field label="Password attuale">
-              <Input type="password" autoComplete="current-password" value={current} onChange={(e) => setCurrent(e.target.value)} required />
-            </Field>
+            {hasPassword && (
+              <Field label="Password attuale">
+                <Input type="password" autoComplete="current-password" value={current} onChange={(e) => setCurrent(e.target.value)} required />
+              </Field>
+            )}
             <Field label="Nuova password" hint="almeno 8 caratteri">
               <Input type="password" autoComplete="new-password" minLength={8} value={next} onChange={(e) => setNext(e.target.value)} required />
             </Field>
@@ -241,6 +245,39 @@ function LogoutOthersRow() {
   )
 }
 
+// Google linked to this account: sign in with one tap. Unlinking needs a password to fall back on.
+function GoogleRow({ google, hasPassword }: { google: string | null; hasPassword: boolean }) {
+  const { link, unlink } = useGoogleLink()
+  const error = (link.error ?? unlink.error)?.message
+  if (!google)
+    return (
+      <div className="py-1">
+        <GoogleButton purpose={{ kind: 'link' }} label="Collega Google" onToken={(t) => link.mutate(t)} />
+        {error && <p className="pt-1 text-xs text-red-600">{error}</p>}
+      </div>
+    )
+  return (
+    <div className="flex items-center justify-between gap-3 py-1.5 text-sm">
+      <span className="min-w-0">
+        <span className="block font-semibold">Google collegato</span>
+        <span className="block truncate text-[11px] text-neutral-500">{error ?? google}</span>
+      </span>
+      {hasPassword && (
+        <button
+          type="button"
+          disabled={unlink.isPending}
+          onClick={() =>
+            ask('Scollegare Google?', { message: 'Potrai sempre entrare con email e password.', confirmLabel: 'Scollega' }).then((ok) => ok && unlink.mutate())
+          }
+          className="shrink-0 text-xs font-semibold text-neutral-500"
+        >
+          Scollega
+        </button>
+      )}
+    </div>
+  )
+}
+
 // GDPR access and portability: everything the app holds about you, as a file.
 function ExportRow() {
   const [state, setState] = useState<'idle' | 'busy' | 'error'>('idle')
@@ -265,12 +302,14 @@ function ExportRow() {
 }
 
 // GDPR erasure (and withdrawing consent): the account and all its data, after the password. Not for the owner.
-function DeleteAccountRow({ owner }: { owner: boolean }) {
+function DeleteAccountRow({ owner, hasPassword }: { owner: boolean; hasPassword: boolean }) {
   const navigate = useNavigate()
   const qc = useQueryClient()
   const [open, setOpen] = useState(false)
   const [password, setPassword] = useState('')
   const del = useDeleteAccount()
+  if (!owner && !hasPassword)
+    return <p className="py-1.5 text-[11px] text-neutral-500">Per eliminare l’account imposta prima una password (serve a confermare che sei tu).</p>
   if (owner)
     return <p className="py-1.5 text-[11px] text-neutral-500">L’account principale non si elimina da qui: contiene i dati originali dell’app e gli inviti.</p>
   return (
@@ -334,6 +373,7 @@ function AccountGroup() {
   return (
     <Group title="Account">
       <p className="truncate py-1 text-sm text-neutral-600">{me.data?.email ?? '…'}</p>
+      {me.data && <GoogleRow google={me.data.google} hasPassword={me.data.hasPassword} />}
       {me.data?.isAdmin && (
         <button
           type="button"
@@ -350,7 +390,7 @@ function AccountGroup() {
           <span className="text-neutral-400">›</span>
         </button>
       )}
-      <PasswordRow />
+      {me.data && <PasswordRow hasPassword={me.data.hasPassword} />}
       <LogoutOthersRow />
       <ExportRow />
       <Link to="/privacy" className="flex items-center justify-between py-1.5 text-sm font-semibold">
@@ -371,7 +411,7 @@ function AccountGroup() {
       >
         Esci
       </button>
-      {me.data && <DeleteAccountRow owner={me.data.isAdmin} />}
+      {me.data && <DeleteAccountRow owner={me.data.isAdmin} hasPassword={me.data.hasPassword} />}
     </Group>
   )
 }

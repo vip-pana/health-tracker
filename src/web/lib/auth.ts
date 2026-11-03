@@ -33,6 +33,22 @@ export const useLogin = () => useStart(async (json: Credentials) => unwrap(await
 export const useSetup = () => useStart(async (json: NewAccount) => unwrap(await a.setup.$post({ json })))
 export const useSignUp = () => useStart(async (json: NewAccount & { code: string }) => unwrap(await a.signup.$post({ json })))
 
+type GoogleToken = { idToken: string; nonce: string }
+
+export const useGoogleLogin = () => useStart(async (json: GoogleToken) => unwrap(await a.google.$post({ json })))
+export const useGoogleSignUp = () =>
+  useStart(async (json: GoogleToken & { code: string }) => unwrap(await a.google.signup.$post({ json: { ...json, consent: true, adult: true } })))
+
+// Link or unlink Google on the signed-in account (Impostazioni → Account).
+export function useGoogleLink() {
+  const qc = useQueryClient()
+  const done = (me: unknown) => qc.setQueryData(['auth', 'me'], me)
+  return {
+    link: useMutation({ mutationFn: async (json: GoogleToken) => unwrap(await a.google.link.$post({ json })), onSuccess: done }),
+    unlink: useMutation({ mutationFn: async () => unwrap(await a.google.link.$delete()), onSuccess: done }),
+  }
+}
+
 export const useInvites = (enabled: boolean) => useQuery({ queryKey: ['auth', 'invites'], queryFn: async () => unwrap(await a.invites.$get()), enabled })
 
 export function useCreateInvite() {

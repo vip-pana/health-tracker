@@ -14,7 +14,7 @@ import { invites, sessions, users } from '../db/schema'
 */
 
 /** Date of the privacy notice in force. Changing it asks every user for consent again. */
-export const PRIVACY_VERSION = '2026-11-04'
+export const PRIVACY_VERSION = '2026-11-04.2'
 
 // Account tables handled apart: the user row itself, its sessions (secrets, never exported) and the invites it created.
 const ACCOUNT_TABLES = new Set<unknown>([users, sessions, invites])

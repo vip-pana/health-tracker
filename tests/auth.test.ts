@@ -30,7 +30,7 @@ afterAll(() => {
 describe('signed out', () => {
   test('only health and the auth entry points answer; everything else is 401', async () => {
     expect((await call('/health', null)).status).toBe(200)
-    expect(await (await call('/auth/status', null)).json()).toEqual({ needsSetup: false })
+    expect(await (await call('/auth/status', null)).json()).toMatchObject({ needsSetup: false })
     expect((await call('/plans', null)).status).toBe(401)
     expect((await call('/coach/chat', null)).status).toBe(401)
     expect((await call('/plans', 'not-a-token')).status).toBe(401)

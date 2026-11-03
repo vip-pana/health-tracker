@@ -1,6 +1,7 @@
 import { and, count, eq, gt, isNull, ne, sql } from 'drizzle-orm'
 import { db } from '../db/client'
-import { invites, sessions, users } from '../db/schema'
+import { invites, sessions, userIdentities, users } from '../db/schema'
+import type { GoogleIdentity } from './google'
 import { seedExercises } from '../exercise-seed'
 import { PRIVACY_VERSION } from './privacy'
 
@@ -27,6 +28,9 @@ async function slot<T>(fn: () => Promise<T>): Promise<T> {
 }
 const hashPassword = (password: string) => slot(() => Bun.password.hash(password))
 const checkPassword = (password: string, hash: string) => slot(() => Bun.password.verify(password, hash))
+
+// Password of accounts made with Google only: not an argon2 hash, so no password ever matches it.
+const NO_PASSWORD = '!'
 
 // Accounts are created only with the consent boxes ticked (the routes require them): recorded with the notice version.
 const consented = () => ({ consentAt: new Date(), consentVersion: PRIVACY_VERSION })
@@ -88,9 +92,10 @@ export async function login(email: string, password: string) {
     .from(users)
     .where(eq(users.email, normalizeEmail(email)))
     .get()
-  // Verify against a dummy hash when the email is unknown, so both cases take the same time.
-  const ok = await checkPassword(password, user?.passwordHash ?? DUMMY_HASH)
-  return user && ok ? newSession(user.id) : null
+  // Verify against a dummy hash when the email is unknown (or the account has no password), so all cases take the same time.
+  const hashed = user && user.passwordHash !== NO_PASSWORD ? user.passwordHash : DUMMY_HASH
+  const ok = await checkPassword(password, hashed)
+  return user && ok && hashed !== DUMMY_HASH ? newSession(user.id) : null
 }
 const DUMMY_HASH = await Bun.password.hash('not-a-real-password')
 
@@ -138,21 +143,28 @@ export async function signUp(code: string, email: string, password: string): Pro
 }
 
 export function getUser(id: number) {
-  const user = db
-    .select({ id: users.id, email: users.email, isAdmin: users.isAdmin, consentVersion: users.consentVersion })
-    .from(users)
-    .where(eq(users.id, id))
-    .get()
+  const user = db.select().from(users).where(eq(users.id, id)).get()
   if (!user) return undefined
-  const { consentVersion, ...rest } = user
-  // No consent yet, or given for an older notice: the app asks before anything else.
-  return { ...rest, needsConsent: consentVersion !== PRIVACY_VERSION }
+  const google = db
+    .select({ email: userIdentities.email })
+    .from(userIdentities)
+    .where(and(eq(userIdentities.userId, id), eq(userIdentities.provider, 'google')))
+    .get()
+  return {
+    id: user.id,
+    email: user.email,
+    isAdmin: user.isAdmin,
+    // No consent yet, or given for an older notice: the app asks before anything else.
+    needsConsent: user.consentVersion !== PRIVACY_VERSION,
+    hasPassword: user.passwordHash !== NO_PASSWORD,
+    google: google ? google.email : null,
+  }
 }
 
 /** The user's password, checked again before something irreversible (deleting the account). */
 export async function passwordMatches(userId: number, password: string) {
   const user = db.select({ passwordHash: users.passwordHash }).from(users).where(eq(users.id, userId)).get()
-  return !!user && (await checkPassword(password, user.passwordHash))
+  return !!user && user.passwordHash !== NO_PASSWORD && (await checkPassword(password, user.passwordHash))
 }
 
 // Invites someone created, newest first (for "Invita un amico").
@@ -168,7 +180,9 @@ export const listInvites = (userId: number) =>
 /** Change the password (the current one is required) and sign out every other device. */
 export async function changePassword(userId: number, current: string, next: string, keepToken: string): Promise<'ok' | 'wrong_password'> {
   const user = db.select().from(users).where(eq(users.id, userId)).get()
-  if (!user || !(await checkPassword(current, user.passwordHash))) return 'wrong_password'
+  if (!user) return 'wrong_password'
+  // An account made with Google has no password yet: it sets one (needed, e.g., to delete the account).
+  if (user.passwordHash !== NO_PASSWORD && !(await checkPassword(current, user.passwordHash))) return 'wrong_password'
   db.update(users)
     .set({ passwordHash: await hashPassword(next) })
     .where(eq(users.id, userId))
@@ -184,3 +198,70 @@ export const endOtherSessions = (userId: number, keepToken: string) =>
     .where(and(eq(sessions.userId, userId), ne(sessions.tokenHash, hash(keepToken))))
     .returning({ id: sessions.id })
     .all().length
+
+// --- Google (see google.ts for the token check)
+
+const identityOwner = (g: GoogleIdentity) =>
+  db
+    .select({ userId: userIdentities.userId })
+    .from(userIdentities)
+    .where(and(eq(userIdentities.provider, 'google'), eq(userIdentities.subject, g.subject)))
+    .get()?.userId
+
+const linkIdentity = (userId: number, g: GoogleIdentity) =>
+  db.insert(userIdentities).values({ userId, provider: 'google', subject: g.subject, email: g.email }).run()
+
+/**
+ * Sign in with Google: the linked account, or the account with the same (Google-verified) email, which
+ * gets linked on the way. Null when no account matches: without an invite nobody new gets in.
+ */
+export function googleLogin(g: GoogleIdentity) {
+  const linked = identityOwner(g)
+  if (linked) return newSession(linked)
+  const user = db.select({ id: users.id }).from(users).where(eq(users.email, g.email)).get()
+  if (!user) return null
+  linkIdentity(user.id, g)
+  return newSession(user.id)
+}
+
+/** A new account from an invite, with Google instead of a password. */
+export function googleSignUp(code: string, g: GoogleIdentity): 'invalid' | 'taken' | { token: string } {
+  return db.transaction(() => {
+    const invite = openInvite(code)
+    if (!invite) return 'invalid'
+    if (identityOwner(g) || db.select({ id: users.id }).from(users).where(eq(users.email, g.email)).get()) return 'taken'
+    const user = db
+      .insert(users)
+      .values({ email: g.email, passwordHash: NO_PASSWORD, ...consented() })
+      .returning({ id: users.id })
+      .get()
+    linkIdentity(user.id, g)
+    db.update(invites)
+      .set({ usedBy: user.id, usedAt: sql`(unixepoch())` })
+      .where(eq(invites.id, invite.id))
+      .run()
+    seedExercises(user.id)
+    return { token: newSession(user.id) }
+  })
+}
+
+/** Link Google to a signed-in account (Impostazioni). 'taken' when that Google account is already someone else's. */
+export function linkGoogle(userId: number, g: GoogleIdentity): 'ok' | 'taken' {
+  const owner = identityOwner(g)
+  if (owner === userId) return 'ok'
+  if (owner) return 'taken'
+  db.delete(userIdentities)
+    .where(and(eq(userIdentities.userId, userId), eq(userIdentities.provider, 'google')))
+    .run()
+  linkIdentity(userId, g)
+  return 'ok'
+}
+
+/** Unlink Google; refused for accounts with no password, which would have no way to sign in. */
+export function unlinkGoogle(userId: number): 'ok' | 'no_password' {
+  if (!getUser(userId)?.hasPassword) return 'no_password'
+  db.delete(userIdentities)
+    .where(and(eq(userIdentities.userId, userId), eq(userIdentities.provider, 'google')))
+    .run()
+  return 'ok'
+}

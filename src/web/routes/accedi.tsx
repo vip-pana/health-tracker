@@ -1,7 +1,8 @@
 import { createFileRoute, useNavigate } from '@tanstack/react-router'
 import { AuthForm } from '@/web/components/AuthForm'
 import { Loading } from '@/web/components/ui'
-import { useAuthStatus, useLogin, useSetup } from '@/web/lib/auth'
+import { GoogleButton } from '@/web/components/GoogleButton'
+import { useAuthStatus, useGoogleLogin, useLogin, useSetup } from '@/web/lib/auth'
 
 export const Route = createFileRoute('/accedi')({ component: SignIn })
 
@@ -11,6 +12,7 @@ function SignIn() {
   const status = useAuthStatus()
   const login = useLogin()
   const setup = useSetup()
+  const google = useGoogleLogin()
   const done = () => navigate({ to: '/' })
 
   if (status.isPending) return <Loading />
@@ -33,9 +35,10 @@ function SignIn() {
       kicker="Bentornato"
       title="Accedi"
       submitLabel="Accedi"
-      pending={login.isPending}
-      error={login.error?.message ?? (status.error ? 'Server non raggiungibile: controlla la connessione' : null)}
+      pending={login.isPending || google.isPending}
+      error={(login.error ?? google.error)?.message ?? (status.error ? 'Server non raggiungibile: controlla la connessione' : null)}
       onSubmit={(v) => login.mutate(v, { onSuccess: done })}
+      alt={() => <GoogleButton purpose={{ kind: 'login' }} onToken={(t) => google.mutate(t, { onSuccess: done })} />}
       footer={<p className="text-center text-xs text-neutral-500">Non hai un account? Chiedi un invito a chi ti ha fatto conoscere l’app.</p>}
     />
   )

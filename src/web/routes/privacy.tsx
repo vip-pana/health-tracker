@@ -35,7 +35,8 @@ function Privacy() {
       <Section title="Quali dati">
         <ul className="list-disc space-y-1 pl-5">
           <li>
-            <b>Account</b>: email, password (salvata solo come impronta cifrata, nessuno può leggerla), data del consenso.
+            <b>Account</b>: email, password (salvata solo come impronta cifrata, nessuno può leggerla), data del consenso; se usi “Continua con Google”,
+            l’identificativo del tuo account Google.
           </li>
           <li>
             <b>Dati sulla salute e sul corpo</b>: sesso, data di nascita, altezza, peso, misure, livello di attività, obiettivo, preferenze ed esclusioni
@@ -71,14 +72,18 @@ function Privacy() {
 
       <Section title="Chi altro li vede">
         <p>
-          L’app gira su un server in Italia gestito dal titolare. Per farla funzionare ci si appoggia a due fornitori, che trattano i dati solo per conto del
-          titolare:
+          L’app gira su un server in Italia gestito dal titolare. Per farla funzionare ci si appoggia ad alcuni fornitori, che trattano i dati solo per conto
+          del titolare:
         </p>
         <ul className="list-disc space-y-1 pl-5">
           <li>
             <b>Cloudflare, Inc.</b> (USA): porta il traffico tra il tuo dispositivo e il server, con la connessione cifrata (HTTPS) e la protezione dagli
             attacchi; conserva anche le copie di sicurezza, cifrate prima dell’invio, che Cloudflare non può leggere. Il trasferimento verso gli USA è coperto
             dal Data Privacy Framework UE-USA e dalle clausole contrattuali standard.
+          </li>
+          <li>
+            <b>Google</b>, solo se scegli “Continua con Google”: Google ci conferma la tua email e un identificativo del tuo account Google (niente password,
+            contatti o altri dati). Google sa che hai usato questo accesso; vale anche la sua informativa. Puoi scollegarlo da Impostazioni.
           </li>
           <li>
             <b>Regolo.ai</b> (fornitore europeo, server nell’UE): il modello di intelligenza artificiale del coach. Quando usi il coach gli arrivano i dati che

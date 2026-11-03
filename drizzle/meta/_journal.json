@@ -183,6 +183,13 @@
       "when": 1793789386712,
       "tag": "0025_pink_slapstick",
       "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "6",
+      "when": 1793790031287,
+      "tag": "0026_cold_white_queen",
+      "breakpoints": true
     }
   ]
 }

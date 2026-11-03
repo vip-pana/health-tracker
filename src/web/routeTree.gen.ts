@@ -17,6 +17,7 @@ import { Route as ImpostazioniRouteImport } from './routes/impostazioni'
 import { Route as PrivacyRouteImport } from './routes/privacy'
 import { Route as SpesaRouteImport } from './routes/spesa'
 import { Route as StoricoRouteImport } from './routes/storico'
+import { Route as AccediGoogleRouteImport } from './routes/accedi_.google'
 import { Route as AllenamentoIndexRouteImport } from './routes/allenamento.index'
 import { Route as AllenamentoProgressiRouteImport } from './routes/allenamento.progressi'
 import { Route as CoachIndexRouteImport } from './routes/coach.index'
@@ -74,6 +75,11 @@ const SpesaRoute = SpesaRouteImport.update({
 const StoricoRoute = StoricoRouteImport.update({
   id: '/storico',
   path: '/storico',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AccediGoogleRoute = AccediGoogleRouteImport.update({
+  id: '/accedi_/google',
+  path: '/accedi/google',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AllenamentoIndexRoute = AllenamentoIndexRouteImport.update({
@@ -177,6 +183,7 @@ export interface FileRoutesByFullPath {
   '/privacy': typeof PrivacyRoute
   '/spesa': typeof SpesaRoute
   '/storico': typeof StoricoRoute
+  '/accedi/google': typeof AccediGoogleRoute
   '/allenamento/progressi': typeof AllenamentoProgressiRoute
   '/coach/$id': typeof CoachIdRoute
   '/coach/chat': typeof CoachChatRoute
@@ -205,6 +212,7 @@ export interface FileRoutesByTo {
   '/privacy': typeof PrivacyRoute
   '/spesa': typeof SpesaRoute
   '/storico': typeof StoricoRoute
+  '/accedi/google': typeof AccediGoogleRoute
   '/allenamento/progressi': typeof AllenamentoProgressiRoute
   '/coach/$id': typeof CoachIdRoute
   '/coach/chat': typeof CoachChatRoute
@@ -234,6 +242,7 @@ export interface FileRoutesById {
   '/privacy': typeof PrivacyRoute
   '/spesa': typeof SpesaRoute
   '/storico': typeof StoricoRoute
+  '/accedi_/google': typeof AccediGoogleRoute
   '/allenamento/progressi': typeof AllenamentoProgressiRoute
   '/coach/$id': typeof CoachIdRoute
   '/coach/chat': typeof CoachChatRoute
@@ -264,6 +273,7 @@ export interface FileRouteTypes {
     | '/privacy'
     | '/spesa'
     | '/storico'
+    | '/accedi/google'
     | '/allenamento/progressi'
     | '/coach/$id'
     | '/coach/chat'
@@ -292,6 +302,7 @@ export interface FileRouteTypes {
     | '/privacy'
     | '/spesa'
     | '/storico'
+    | '/accedi/google'
     | '/allenamento/progressi'
     | '/coach/$id'
     | '/coach/chat'
@@ -320,6 +331,7 @@ export interface FileRouteTypes {
     | '/privacy'
     | '/spesa'
     | '/storico'
+    | '/accedi_/google'
     | '/allenamento/progressi'
     | '/coach/$id'
     | '/coach/chat'
@@ -349,6 +361,7 @@ export interface RootRouteChildren {
   PrivacyRoute: typeof PrivacyRoute
   SpesaRoute: typeof SpesaRoute
   StoricoRoute: typeof StoricoRoute
+  AccediGoogleRoute: typeof AccediGoogleRoute
   AllenamentoProgressiRoute: typeof AllenamentoProgressiRoute
   CoachIdRoute: typeof CoachIdRoute
   CoachChatRoute: typeof CoachChatRoute
@@ -425,6 +438,13 @@ declare module '@tanstack/react-router' {
       path: '/storico'
       fullPath: '/storico'
       preLoaderRoute: typeof StoricoRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/accedi_/google': {
+      id: '/accedi_/google'
+      path: '/accedi/google'
+      fullPath: '/accedi/google'
+      preLoaderRoute: typeof AccediGoogleRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/allenamento/': {
@@ -565,6 +585,7 @@ const rootRouteChildren: RootRouteChildren = {
   PrivacyRoute: PrivacyRoute,
   SpesaRoute: SpesaRoute,
   StoricoRoute: StoricoRoute,
+  AccediGoogleRoute: AccediGoogleRoute,
   AllenamentoProgressiRoute: AllenamentoProgressiRoute,
   CoachIdRoute: CoachIdRoute,
   CoachChatRoute: CoachChatRoute,

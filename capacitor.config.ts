@@ -25,6 +25,9 @@ const config: CapacitorConfig = {
   plugins: {
     // The webview shrinks above the keyboard, so the chat's visualViewport sizing keeps working.
     Keyboard: { resize: 'native' },
+    // "Continua con Google" (lib/google.ts); only Google's SDK is bundled. Its URL scheme (the reversed iOS
+    // client id) is in Info.plist: scripts/ios-google.sh writes it.
+    SocialLogin: { providers: { google: true, apple: false, facebook: false, twitter: false } },
   },
 }
 

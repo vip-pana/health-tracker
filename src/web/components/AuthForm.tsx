@@ -13,6 +13,7 @@ export function AuthForm({
   submitLabel,
   newPassword,
   consent,
+  alt,
   pending,
   error,
   onSubmit,
@@ -26,6 +27,8 @@ export function AuthForm({
   newPassword?: boolean
   // New accounts: the two GDPR boxes (health data, 18+) must be ticked; they go along with the submit.
   consent?: boolean
+  // Another way in under the form (Continua con Google); `ready` = the consent boxes, when asked, are ticked.
+  alt?: (ready: boolean) => ReactNode
   pending: boolean
   error?: string | null
   onSubmit: (v: { email: string; password: string; consent: true; adult: true }) => void
@@ -73,6 +76,12 @@ export function AuthForm({
         <Button type="submit" disabled={pending || !agreed} className="w-full">
           {pending ? '…' : submitLabel}
         </Button>
+        {alt && (
+          <>
+            <p className="text-center text-xs tracking-wider text-neutral-400 uppercase">oppure</p>
+            {alt(agreed)}
+          </>
+        )}
         {footer}
       </form>
     </div>

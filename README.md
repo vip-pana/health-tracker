@@ -63,7 +63,12 @@ Protezioni per il sito pubblico: login obbligatorio su tutte le API, iscrizione 
 
 ### Account
 
-Si entra con email e password. Al primo avvio dopo l'aggiornamento che li ha introdotti, `/accedi` chiede di creare l'account principale: crealo subito, perché prende l'id 1 e quindi tutti i dati già salvati. Gli altri si iscrivono solo con un link d'invito (Impostazioni → Account → Invita un amico). Password dimenticata: per ora non c'è un reset; si può cambiare a mano l'hash nella tabella `users` (`bun -e "console.log(await Bun.password.hash('nuova'))"`).
+Si entra con email e password. Al primo avvio dopo l'aggiornamento che li ha introdotti, `/accedi` chiede di creare l'account principale: crealo subito, perché prende l'id 1 e quindi tutti i dati già salvati. Gli altri si iscrivono solo con un link d'invito (Impostazioni → Account → Invita un amico). **Continua con Google**: si attiva con due variabili nel `.env` del server (`GOOGLE_WEB_CLIENT_ID`, `GOOGLE_IOS_CLIENT_ID`), prese da Google Cloud → API e servizi → Credenziali:
+1. Schermata di consenso OAuth: tipo Esterno, nome NunMollapp; pubblicala (per email e profilo Google non chiede verifiche), altrimenti entrano solo gli utenti di test.
+2. ID client OAuth tipo **Applicazione web**: origini JavaScript `https://nunmollapp.com` e `http://localhost:5173`; URI di reindirizzamento le stesse con `/accedi/google` in fondo. Nel Branding: home page `https://nunmollapp.com`, norme sulla privacy `https://nunmollapp.com/privacy`, dominio autorizzato `nunmollapp.com`.
+3. ID client OAuth tipo **iOS**: bundle id `it.panacciulli.nunmollapp`. Poi `bash scripts/ios-google.sh <id client iOS>` (scrive lo schema URL in `Info.plist`) e reinstalla l'app da Xcode.
+
+Password dimenticata: per ora non c'è un reset; si può cambiare a mano l'hash nella tabella `users` (`bun -e "console.log(await Bun.password.hash('nuova'))"`).
 
 ### Rilasci
 

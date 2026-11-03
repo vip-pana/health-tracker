@@ -56,6 +56,10 @@ const ERRORS: Record<string, string> = {
   forbidden: 'Non hai i permessi per farlo',
   wrong_password: 'La password non è giusta',
   owner_cannot_delete: 'L’account principale non si può eliminare da qui',
+  google_invalid: 'Accesso con Google non valido: riprova',
+  google_not_registered: 'Nessun account con questo Google: iscriviti con un invito, oppure accedi con email e password e collega Google dalle Impostazioni',
+  google_taken: 'Questo account Google è già collegato a un altro utente',
+  google_no_password: 'Il tuo account non ha una password: senza Google non potresti più entrare. Impostane una prima di scollegare Google',
   setup_tailnet_only: 'L’account principale si crea solo dalla rete di casa (Tailscale)',
 }
 
