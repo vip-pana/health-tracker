@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.7.0](https://github.com/vip-pana/health-tracker/compare/v1.6.0...v1.7.0) (2026-11-03)
+
+
+### Features
+
+* the iOS app loads its pages from the server, so a release updates it without Xcode; bun run app:dev for live reload on the phone ([#14](https://github.com/vip-pana/health-tracker/issues/14)) ([b0c0e47](https://github.com/vip-pana/health-tracker/commit/b0c0e47c27a3b95c845bbf2a854fa28c8ac7299f))
+
 ## [1.6.0](https://github.com/vip-pana/health-tracker/compare/v1.5.1...v1.6.0) (2026-11-03)
 
 
