@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.10.1](https://github.com/vip-pana/health-tracker/compare/v1.10.0...v1.10.1) (2026-11-04)
+
+
+### Chores
+
+* Bun's own tools — bun fmt instead of Prettier, bun check instead of tsc; the gate is now bun run verify ([#28](https://github.com/vip-pana/health-tracker/issues/28)) ([3c3de02](https://github.com/vip-pana/health-tracker/commit/3c3de022d0c48205a35a75c8960acab1bd3c8080))
+
 ## [1.10.0](https://github.com/vip-pana/health-tracker/compare/v1.9.0...v1.10.0) (2026-11-04)
 
 
