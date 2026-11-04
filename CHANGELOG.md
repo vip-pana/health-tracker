@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.11.0](https://github.com/vip-pana/health-tracker/compare/v1.10.1...v1.11.0) (2026-11-04)
+
+
+### Features
+
+* Continua con Google — sign in, sign up from an invite and link Google in Impostazioni, on the web and in the iOS app ([#18](https://github.com/vip-pana/health-tracker/issues/18)) ([93300f3](https://github.com/vip-pana/health-tracker/commit/93300f389b0c090d5216df46162451c2ba493c87))
+
 ## [1.10.1](https://github.com/vip-pana/health-tracker/compare/v1.10.0...v1.10.1) (2026-11-04)
 
 
