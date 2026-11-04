@@ -119,11 +119,11 @@ export function MealCard({ date, slot, entries, options, suggestedId, fits, now,
                       disabled={skip.isPending}
                       onClick={() => skip.mutate({ mealSlot: slot, skipped: false })}
                     >
-                      Annulla
+                      Ripristina
                     </button>
                   </div>
                 ) : eating ? (
-                  <EatOption date={date} slot={slot} option={eating} scale={k} onClose={() => setEating(null)} onDone={close} />
+                  <EatOption date={date} slot={slot} option={eating} scale={k} onDone={close} />
                 ) : offPlan ? (
                   <OffPlan date={date} slot={slot} onClose={() => setOffPlan(false)} />
                 ) : (
@@ -237,21 +237,7 @@ function OptionLine({
 
 // Review the option's items (change quantities, drop or add products) before logging them.
 // Once logged the whole sheet closes: the meal's row on Oggi shows the ✓ and the option's name.
-function EatOption({
-  date,
-  slot,
-  option,
-  scale,
-  onClose,
-  onDone,
-}: {
-  date: string
-  slot: MealSlot
-  option: PlanOption
-  scale: number
-  onClose: () => void
-  onDone: () => void
-}) {
+function EatOption({ date, slot, option, scale, onDone }: { date: string; slot: MealSlot; option: PlanOption; scale: number; onDone: () => void }) {
   // Catching up a skipped meal: quantities start scaled, rounded to 5 g/ml.
   const [rows, setRows] = useState<ItemRow[]>(() =>
     rowsFromItems(option.items.map((i) => ({ ...i, quantity: scale === 1 ? i.quantity : Math.round((i.quantity * scale) / 5) * 5 }))),
@@ -268,9 +254,6 @@ function EatOption({
       <ItemsEditor rows={rows} onChange={setRows} />
       {add.error && <p className="text-sm text-red-600">{add.error.message}</p>}
       <div className="flex gap-2">
-        <Button variant="secondary" onClick={onClose}>
-          Annulla
-        </Button>
         <Button
           className="flex-1"
           disabled={!rowsValid(rows) || add.isPending}
@@ -336,9 +319,6 @@ function OffPlan({ date, slot, onClose }: { date: string; slot: MealSlot; onClos
       {mode !== 'describe' && add.error && <p className="text-sm text-red-600">{add.error.message}</p>}
       {mode !== 'describe' && (
         <div className="flex gap-2">
-          <Button variant="secondary" onClick={onClose}>
-            Annulla
-          </Button>
           <Button
             className="flex-1"
             disabled={!row || !rowsValid([row]) || add.isPending}
@@ -483,9 +463,6 @@ function EditEntry({ entry, onClose }: { entry: DiaryEntry; onClose: () => void 
       )}
       {update.error && <p className="text-sm text-red-600">{update.error.message}</p>}
       <div className="flex gap-2">
-        <Button type="button" variant="secondary" onClick={onClose}>
-          Annulla
-        </Button>
         {/* A real submit: "Invio" on the keyboard saves too. */}
         <Button type="submit" className="flex-1" disabled={update.isPending}>
           Salva

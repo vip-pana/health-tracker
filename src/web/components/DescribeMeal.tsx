@@ -48,9 +48,6 @@ export function DescribeMeal({ date, slot, onClose }: { date: string; slot: Meal
         {estimate.isPending && <Waiting {...WAITS.stima} compact />}
         {estimate.error && <p className="text-sm text-red-600">{estimate.error.message}</p>}
         <div className="flex gap-2">
-          <Button variant="secondary" onClick={onClose}>
-            Annulla
-          </Button>
           <Button className="flex-1" disabled={text.trim().length < 3 || estimate.isPending} onClick={() => estimate.mutate(text.trim())}>
             Stima
           </Button>

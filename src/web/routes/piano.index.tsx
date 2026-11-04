@@ -200,13 +200,7 @@ function ManagePlan({ full, onClose, onNew }: { full: FullPlan; onClose: () => v
 
   return (
     <div className="space-y-4">
-      <PlanForm
-        initial={plan}
-        submitting={save.isPending}
-        error={save.error?.message}
-        onCancel={onClose}
-        onSubmit={(input) => save.mutate(input, { onSuccess: onClose })}
-      />
+      <PlanForm initial={plan} submitting={save.isPending} error={save.error?.message} onSubmit={(input) => save.mutate(input, { onSuccess: onClose })} />
       {others.length > 0 && (
         <div>
           <p className="text-[11px] font-semibold tracking-wider text-neutral-500 uppercase">Altri piani</p>
