@@ -6,7 +6,7 @@ import { SLOT_LABELS, dailyRange, type MealSlot } from '@/shared/nutrition'
 import { CenterHeader, OneScreen, Row, Rows } from '@/web/components/OneScreen'
 import { Sheet } from '@/web/components/Sheet'
 import { useProfile } from '@/web/lib/profile'
-import { useActivatePlan, useActivePlan, useCreateOption, useDeletePlan, usePlans, useSavePlan, type FullPlan } from '@/web/lib/plans'
+import { useActivatePlan, useActivePlan, useCreateOption, useDeletePlan, usePlans, useSavePlan, WEEKDAYS, type FullPlan } from '@/web/lib/plans'
 import { ask } from '@/web/components/Confirm'
 
 export const Route = createFileRoute('/piano/')({ component: PlanPage })
@@ -109,6 +109,8 @@ function ActivePlan({ full, onNew }: { full: FullPlan; onNew: () => void }) {
         </div>
       </div>
 
+      {/* Not today's menu: every option of a meal can be eaten on any day (the week only suggests one). */}
+      <p className="-mb-1 shrink-0 px-1 text-[11px] font-semibold tracking-wider text-neutral-500 uppercase">Opzioni per ogni pasto · tutti i giorni</p>
       <Rows count={slots.length}>
         {slots.map((s) => {
           const kcal = s.options.map((o) => o.totals.kcal)
@@ -117,7 +119,11 @@ function ActivePlan({ full, onNew }: { full: FullPlan; onNew: () => void }) {
               key={s.slot}
               title={SLOT_LABELS[s.slot]}
               dim={s.options.length === 0}
-              detail={s.options.length ? s.options.map((o) => o.name).join(', ') : 'Nessuna opzione'}
+              detail={
+                s.options.length
+                  ? `${s.options.length === 1 ? '1 opzione' : `${s.options.length} opzioni`} · ${s.options.map((o) => o.name).join(', ')}`
+                  : 'Nessuna opzione'
+              }
               value={
                 kcal.length > 0 && (
                   <span className="shrink-0 text-xs text-neutral-500">
@@ -132,7 +138,7 @@ function ActivePlan({ full, onNew }: { full: FullPlan; onNew: () => void }) {
             >
               {openSlot === s.slot && (
                 <Sheet title={SLOT_LABELS[s.slot]} onClose={() => setOpenSlot(null)}>
-                  <SlotOptions planId={plan.id} slot={s.slot} options={s.options} />
+                  <SlotOptions planId={plan.id} slot={s.slot} options={s.options} schedule={full.schedule} />
                 </Sheet>
               )}
             </Row>
@@ -157,7 +163,24 @@ function ActivePlan({ full, onNew }: { full: FullPlan; onNew: () => void }) {
 }
 
 // A meal's options, each opening its editor, plus "+ Nuova opzione".
-function SlotOptions({ planId, slot, options }: { planId: number; slot: MealSlot; options: FullPlan['slots'][number]['options'] }) {
+function SlotOptions({
+  planId,
+  slot,
+  options,
+  schedule,
+}: {
+  planId: number
+  slot: MealSlot
+  options: FullPlan['slots'][number]['options']
+  schedule: FullPlan['schedule']
+}) {
+  // The days the week suggests each option on (weekday 1 = Monday).
+  const daysOf = (id: number) =>
+    schedule
+      .filter((c) => c.mealSlot === slot && c.mealOptionId === id)
+      .map((c) => c.weekday)
+      .sort((a, b) => a - b)
+      .map((d) => WEEKDAYS[d - 1]!.slice(0, 3).toLowerCase())
   const navigate = useNavigate()
   const create = useCreateOption(planId)
   // Next free letter: "Pranzo A", "Pranzo B", …
@@ -166,13 +189,24 @@ function SlotOptions({ planId, slot, options }: { planId: number; slot: MealSlot
 
   return (
     <div className="space-y-2">
-      {options.length === 0 && <p className="text-sm text-neutral-500">Nessuna opzione per questo pasto.</p>}
+      <p className="text-xs text-neutral-500">
+        {options.length === 0
+          ? 'Nessuna opzione per questo pasto.'
+          : `Le alternative tra cui scegliere a ${SLOT_LABELS[slot].toLowerCase()}, valide tutti i giorni. La settimana ne suggerisce una per giorno.`}
+      </p>
       {options.map((o) => (
         <button key={o.id} type="button" className="flex w-full items-center gap-3 rounded-2xl bg-neutral-100 p-3 text-left" onClick={() => open(o.id)}>
           <span className="min-w-0 flex-1">
             <span className="block truncate text-sm font-medium text-neutral-900">{o.name}</span>
             <Macros {...o.totals} />
             <span className="block truncate text-xs text-neutral-400">{o.items.map((i) => i.name).join(', ') || 'vuota'}</span>
+            <span className="mt-1 block truncate text-[11px] font-semibold text-accent-700">
+              {daysOf(o.id).length === 7
+                ? 'Suggerita tutti i giorni'
+                : daysOf(o.id).length
+                  ? `Suggerita: ${daysOf(o.id).join(' · ')}`
+                  : 'Mai suggerita in settimana'}
+            </span>
           </span>
           <span className="shrink-0 text-xs font-semibold text-accent-700">Modifica</span>
         </button>
