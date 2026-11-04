@@ -14,6 +14,7 @@ bun run dev        # API su :3000, web su :5173 (proxy /api → :3000)
 | Script | Cosa fa |
 | --- | --- |
 | `bun run verify` | tutti i controlli della CI: `bun fmt --check`, ESLint, build, `bun check`, Knip, test |
+| `bun run dev:seed` | riempie l'account locale (user 1) con dati finti credibili: profilo, 8 settimane di peso e misure, piano, diario, scheda e sessioni (`scripts/seed-dev.ts`; `scripts/import-export.ts` carica invece un tuo export "Scarica i miei dati") |
 | `bun run format` | formatta il codice (`bun fmt`, regole di Prettier) |
 | `bun run lint` | ESLint |
 | `bun run knip` | file, export e dipendenze non usati |
