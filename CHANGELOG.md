@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.10.0](https://github.com/vip-pana/health-tracker/compare/v1.9.0...v1.10.0) (2026-11-04)
+
+
+### Features
+
+* privacy and GDPR — notice, explicit consent to health data and 18+, data export, account deletion, medical disclaimer ([#25](https://github.com/vip-pana/health-tracker/issues/25)) ([bcd34df](https://github.com/vip-pana/health-tracker/commit/bcd34df388ab945b21a17fd0df75800ae064149a))
+
 ## [1.9.0](https://github.com/vip-pana/health-tracker/compare/v1.8.0...v1.9.0) (2026-11-04)
 
 
