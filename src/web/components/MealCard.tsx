@@ -3,6 +3,7 @@ import { useState, type FormEvent } from 'react'
 import { SLOT_LABELS, sumMacros, type MealSlot, type OptionFit } from '@/shared/nutrition'
 import { useAddEntries, useDeleteEntry, useSkipMeal, useUpdateEntry, type DiaryEntry } from '@/web/lib/diary'
 import { parseDecimal } from '@/web/lib/num'
+import { unitsFor } from '@/web/lib/units'
 import type { PlanOption } from '@/web/lib/plans'
 import { DescribeMeal } from './DescribeMeal'
 import { ItemsEditor, rowFromProduct, rowMacros, rowsFromItems, rowsValid, type ItemRow } from './ItemsEditor'
@@ -19,7 +20,6 @@ type Props = {
   suggestedId: number | null
   // Present only while the slot is still open (nothing eaten yet).
   fits: OptionFit[] | undefined
-  // Starts expanded (the meal most likely now); the others start as a one-line header.
   // The meal of the current hour: marked "adesso" in the list (it no longer opens by itself).
   now: boolean
   // Skipped today ("Salto").
@@ -39,6 +39,8 @@ export function MealCard({ date, slot, entries, options, suggestedId, fits, now,
   const [eating, setEating] = useState<PlanOption | null>(null)
   const [offPlan, setOffPlan] = useState(false)
   const [showOthers, setShowOthers] = useState(false)
+  // A logged food being changed: it takes the whole sheet (no inline form pushing the list around).
+  const [editing, setEditing] = useState<DiaryEntry | null>(null)
   const eaten = sumMacros(entries)
   const skip = useSkipMeal(date)
   const k = entries.length ? 1 : scale
@@ -54,6 +56,7 @@ export function MealCard({ date, slot, entries, options, suggestedId, fits, now,
     setEating(null)
     setOffPlan(false)
     setShowOthers(false)
+    setEditing(null)
   }
 
   // One compact row per meal (Oggi fits one screen); the meal itself opens in a sheet.
@@ -99,70 +102,76 @@ export function MealCard({ date, slot, entries, options, suggestedId, fits, now,
       {open && (
         <Sheet title={SLOT_LABELS[slot]} onClose={close}>
           <div className="space-y-2">
-            {entries.length > 0 && (
-              <ul className="divide-y divide-neutral-200">
-                {entries.map((e) => (
-                  <EntryRow key={e.id} entry={e} />
-                ))}
-              </ul>
-            )}
-
-            {skipped ? (
-              <div className="flex items-center justify-between gap-3 text-sm">
-                <p className="text-neutral-500">Saltato: le sue kcal vanno agli altri pasti.</p>
-                <button
-                  type="button"
-                  className="shrink-0 py-1 font-medium text-accent-700"
-                  disabled={skip.isPending}
-                  onClick={() => skip.mutate({ mealSlot: slot, skipped: false })}
-                >
-                  Annulla
-                </button>
-              </div>
-            ) : eating ? (
-              <EatOption date={date} slot={slot} option={eating} scale={k} onClose={() => setEating(null)} />
-            ) : offPlan ? (
-              <OffPlan date={date} slot={slot} onClose={() => setOffPlan(false)} />
+            {editing ? (
+              <EditEntry key={editing.id} entry={editing} onClose={() => setEditing(null)} />
             ) : (
               <>
-                {k > 1 && <p className="text-xs font-medium text-accent-700">Porzioni +{Math.round((k - 1) * 100)}%: recuperi quello che hai saltato</p>}
-                {featured && (
-                  <OptionLine
-                    option={featured}
-                    scale={k}
-                    fit={fitOf(featured.id)}
-                    suggested={featured.id === suggestedId}
-                    onEat={() => setEating(featured)}
-                    highlight
-                  />
+                {entries.length > 0 && (
+                  <ul className="divide-y divide-neutral-200">
+                    {entries.map((e) => (
+                      <EntryRow key={e.id} entry={e} onEdit={() => setEditing(e)} />
+                    ))}
+                  </ul>
                 )}
-                <div className="flex items-center gap-4 text-sm">
-                  {others.length > 0 && (
-                    <button type="button" className="py-1 text-neutral-500" onClick={() => setShowOthers((v) => !v)}>
-                      {showOthers ? '▾' : '▸'} {featured ? 'Altre' : 'Opzioni'} ({others.length})
-                    </button>
-                  )}
-                  <span className="flex-1" />
-                  {entries.length === 0 && (
+
+                {skipped ? (
+                  <div className="flex items-center justify-between gap-3 text-sm">
+                    <p className="text-neutral-500">Saltato: le sue kcal vanno agli altri pasti.</p>
                     <button
                       type="button"
-                      className="py-1 font-medium text-neutral-500"
+                      className="shrink-0 py-1 font-medium text-accent-700"
                       disabled={skip.isPending}
-                      onClick={() => skip.mutate({ mealSlot: slot, skipped: true })}
+                      onClick={() => skip.mutate({ mealSlot: slot, skipped: false })}
                     >
-                      Salto
+                      Annulla
                     </button>
-                  )}
-                  <button type="button" className="py-1 font-medium text-accent-700" onClick={() => setOffPlan(true)}>
-                    + Fuori piano
-                  </button>
-                </div>
-                {showOthers && (
-                  <div className="space-y-2">
-                    {others.map((o) => (
-                      <OptionLine key={o.id} option={o} scale={k} fit={fitOf(o.id)} suggested={o.id === suggestedId} onEat={() => setEating(o)} />
-                    ))}
                   </div>
+                ) : eating ? (
+                  <EatOption date={date} slot={slot} option={eating} scale={k} onClose={() => setEating(null)} />
+                ) : offPlan ? (
+                  <OffPlan date={date} slot={slot} onClose={() => setOffPlan(false)} />
+                ) : (
+                  <>
+                    {k > 1 && <p className="text-xs font-medium text-accent-700">Porzioni +{Math.round((k - 1) * 100)}%: recuperi quello che hai saltato</p>}
+                    {featured && (
+                      <OptionLine
+                        option={featured}
+                        scale={k}
+                        fit={fitOf(featured.id)}
+                        suggested={featured.id === suggestedId}
+                        onEat={() => setEating(featured)}
+                        highlight
+                      />
+                    )}
+                    <div className="flex items-center gap-4 text-sm">
+                      {others.length > 0 && (
+                        <button type="button" className="py-1 text-neutral-500" onClick={() => setShowOthers((v) => !v)}>
+                          {showOthers ? '▾' : '▸'} {featured ? 'Altre' : 'Opzioni'} ({others.length})
+                        </button>
+                      )}
+                      <span className="flex-1" />
+                      {entries.length === 0 && (
+                        <button
+                          type="button"
+                          className="py-1 font-medium text-neutral-500"
+                          disabled={skip.isPending}
+                          onClick={() => skip.mutate({ mealSlot: slot, skipped: true })}
+                        >
+                          Salto
+                        </button>
+                      )}
+                      <button type="button" className="py-1 font-medium text-accent-700" onClick={() => setOffPlan(true)}>
+                        + Fuori piano
+                      </button>
+                    </div>
+                    {showOthers && (
+                      <div className="space-y-2">
+                        {others.map((o) => (
+                          <OptionLine key={o.id} option={o} scale={k} fit={fitOf(o.id)} suggested={o.id === suggestedId} onEat={() => setEating(o)} />
+                        ))}
+                      </div>
+                    )}
+                  </>
                 )}
               </>
             )}
@@ -372,40 +381,43 @@ function OffPlan({ date, slot, onClose }: { date: string; slot: MealSlot; onClos
   )
 }
 
-function EntryRow({ entry }: { entry: DiaryEntry }) {
-  const [editing, setEditing] = useState(false)
+// A logged food: name and macros, then two 44 pt buttons (Modifica, ✕).
+function EntryRow({ entry, onEdit }: { entry: DiaryEntry; onEdit: () => void }) {
   const remove = useDeleteEntry()
 
   return (
-    <li className="py-2">
-      <div className="flex items-center justify-between gap-2">
-        <button type="button" className="min-w-0 flex-1 text-left" onClick={() => setEditing((v) => !v)}>
-          <p className="truncate text-sm">
-            {entry.estimated && (
-              <span className="mr-1.5 rounded-full bg-neutral-200 px-1.5 py-0.5 text-[10px] font-semibold text-neutral-600 uppercase">stima</span>
-            )}
-            {entry.label}
-            {entry.kind === 'product' && entry.quantity !== null && (
-              <span className="text-neutral-500">
-                {' '}
-                · {Math.round(entry.quantity)} {entry.product?.baseUnit ?? ''}
-              </span>
-            )}
-          </p>
-          <Macros {...entry} />
-        </button>
-        {/* 44 pt round target (Apple's minimum): the bare ✕ was hard to hit. */}
-        <button
-          type="button"
-          aria-label={`Togli ${entry.label}`}
-          className="-mr-1 grid size-11 shrink-0 place-items-center rounded-full bg-neutral-100 text-base text-red-600 active:bg-neutral-200 disabled:opacity-40"
-          disabled={remove.isPending}
-          onClick={() => ask(`Togliere "${entry.label}"?`, { confirmLabel: 'Togli' }).then((ok) => void (ok && remove.mutate(entry.id)))}
-        >
-          ✕
-        </button>
+    <li className="flex items-center gap-2 py-2">
+      <div className="min-w-0 flex-1">
+        <p className="truncate text-sm">
+          {entry.estimated && (
+            <span className="mr-1.5 rounded-full bg-neutral-200 px-1.5 py-0.5 text-[10px] font-semibold text-neutral-600 uppercase">stima</span>
+          )}
+          {entry.label}
+          {entry.kind === 'product' && entry.quantity !== null && (
+            <span className="text-neutral-500">
+              {' '}
+              · {Math.round(entry.quantity)} {entry.product?.baseUnit ?? ''}
+            </span>
+          )}
+        </p>
+        <Macros {...entry} />
       </div>
-      {editing && <EditEntry entry={entry} onClose={() => setEditing(false)} />}
+      <button
+        type="button"
+        className="h-11 shrink-0 rounded-full bg-neutral-100 px-4 text-xs font-bold text-neutral-800 uppercase active:bg-neutral-200"
+        onClick={onEdit}
+      >
+        Modifica
+      </button>
+      <button
+        type="button"
+        aria-label={`Togli ${entry.label}`}
+        className="-mr-1 grid size-11 shrink-0 place-items-center rounded-full bg-neutral-100 text-base text-red-600 active:bg-neutral-200 disabled:opacity-40"
+        disabled={remove.isPending}
+        onClick={() => ask(`Togliere "${entry.label}"?`, { confirmLabel: 'Togli' }).then((ok) => void (ok && remove.mutate(entry.id)))}
+      >
+        ✕
+      </button>
     </li>
   )
 }
@@ -442,35 +454,49 @@ function EditEntry({ entry, onClose }: { entry: DiaryEntry; onClose: () => void 
       { onSuccess: onClose },
     )
   }
+  const measured = entry.product ?? { baseUnit: 'g' as const, packageSize: null, pieceLabel: null, pieceSize: null }
+  const ratio = entry.quantity && quantity && quantity > 0 ? quantity / entry.quantity : null
+  const preview = ratio && {
+    kcal: Math.round(entry.kcal * ratio),
+    protein: Math.round(entry.protein * ratio * 10) / 10,
+    carbs: Math.round(entry.carbs * ratio * 10) / 10,
+    fat: Math.round(entry.fat * ratio * 10) / 10,
+  }
   const q = (k: keyof typeof quick) => ({
     value: quick[k],
     onChange: (e: { target: { value: string } }) => setQuick((p) => ({ ...p, [k]: e.target.value })),
   })
 
   return (
-    <div className="mt-2 space-y-2 rounded-2xl bg-neutral-100 p-3">
+    // No autofocus: the keyboard opens only when a field is tapped, so the sheet stays put.
+    <div className="space-y-3">
+      <p className="text-xs font-semibold tracking-wider text-neutral-500 uppercase">Modifica</p>
       {entry.kind === 'product' ? (
-        <QuantityInput
-          compact
-          product={entry.product ?? { baseUnit: 'g', packageSize: null, pieceLabel: null, pieceSize: null }}
-          initial={entry.quantity ? { amount: entry.quantity, unit: 'base' } : undefined}
-          onChange={setQuantity}
-          autoFocus
-        />
+        <>
+          <p className="text-base font-semibold text-neutral-900">{entry.label}</p>
+          {/* With only g/ml there is no unit picker under the field: the unit goes in the label. */}
+          <Field label={unitsFor(measured).length > 1 ? 'Quantità' : `Quantità (${measured.baseUnit})`}>
+            <QuantityInput product={measured} initial={entry.quantity ? { amount: entry.quantity, unit: 'base' } : undefined} onChange={setQuantity} />
+          </Field>
+          {/* Macros follow the quantity: the entry's snapshot is linear in it. */}
+          {preview && <Macros {...preview} />}
+        </>
       ) : (
         <>
-          <Input {...q('label')} />
-          <div className="grid grid-cols-4 gap-2">
-            <Field label="kcal">
+          <Field label="Nome">
+            <Input {...q('label')} />
+          </Field>
+          <div className="grid grid-cols-2 gap-2">
+            <Field label="Calorie (kcal)">
               <Input inputMode="decimal" {...q('kcal')} />
             </Field>
-            <Field label="P">
+            <Field label="Proteine (g)">
               <Input inputMode="decimal" {...q('protein')} />
             </Field>
-            <Field label="C">
+            <Field label="Carboidrati (g)">
               <Input inputMode="decimal" {...q('carbs')} />
             </Field>
-            <Field label="G">
+            <Field label="Grassi (g)">
               <Input inputMode="decimal" {...q('fat')} />
             </Field>
           </div>
