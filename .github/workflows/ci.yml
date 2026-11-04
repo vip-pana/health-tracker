@@ -14,7 +14,7 @@ concurrency:
 
 jobs:
   check:
-    name: Checks (Prettier, ESLint, tsc, Knip, bun test)
+    name: Checks (bun fmt, ESLint, bun check, Knip, bun test)
     # Release PRs only bump the version and the changelog; the release itself runs the checks.
     if: ${{ !startsWith(github.head_ref, 'release-please--') }}
     runs-on: ubuntu-latest
@@ -25,7 +25,7 @@ jobs:
           bun-version: 1.4.4
       - run: bun install --frozen-lockfile
 
-      - name: Format (Prettier)
+      - name: Format (bun fmt)
         run: bun run format:check
 
       - name: Lint (ESLint)
@@ -35,7 +35,7 @@ jobs:
       - name: Build (Vite)
         run: bun run build
 
-      - name: Typecheck (tsc)
+      - name: Typecheck (bun check)
         run: bun run typecheck
 
       - name: Unused code and dependencies (Knip)

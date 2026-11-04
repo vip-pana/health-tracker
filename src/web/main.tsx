@@ -5,6 +5,12 @@ import { RouterProvider, createRouter } from '@tanstack/react-router'
 import { registerSW } from 'virtual:pwa-register'
 import { routeTree } from './routeTree.gen'
 import { reloadOnStaleBuild } from './lib/stale-build'
+// Fonts here and not in styles.css: bun fmt's Tailwind class sorter reads styles.css and cannot follow
+// CSS imports from packages.
+import '@fontsource/barlow-condensed/700.css'
+import '@fontsource/barlow-condensed/800.css'
+import '@fontsource/barlow-condensed/800-italic.css'
+import '@fontsource-variable/inter'
 import './styles.css'
 import { applyTheme, watchSystemTheme } from './lib/theme'
 

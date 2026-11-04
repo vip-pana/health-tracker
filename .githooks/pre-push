@@ -12,4 +12,4 @@ while read -r _local_ref _local_sha remote_ref _remote_sha; do
   fi
 done
 
-bun run check
+bun run verify

@@ -1,8 +1,4 @@
 @import 'tailwindcss';
-@import '@fontsource/barlow-condensed/700.css';
-@import '@fontsource/barlow-condensed/800.css';
-@import '@fontsource/barlow-condensed/800-italic.css';
-@import '@fontsource-variable/inter';
 
 /*
   Dark, high-contrast theme. The stock palettes are redefined so existing utilities keep working:
