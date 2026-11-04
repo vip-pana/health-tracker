@@ -1,6 +1,8 @@
-import { Link, createFileRoute } from '@tanstack/react-router'
+import { createFileRoute, useNavigate } from '@tanstack/react-router'
 import { useState } from 'react'
-import { WeekPicker } from '@/web/components/WeekPicker'
+import { Arrow, CenterHeader, OneScreen, Row, Rows } from '@/web/components/OneScreen'
+import { Ring } from '@/web/components/ui'
+import { shortDate } from '@/web/components/WeekPicker'
 import { addDays, mondayOf } from '@/shared/nutrition'
 import { onTarget } from '@/shared/stats'
 import { todayISO } from '@/web/lib/diary'
@@ -9,81 +11,99 @@ import { WEEKDAYS } from '@/web/lib/plans'
 
 export const Route = createFileRoute('/storico')({ component: History })
 
+// One week of kcal vs target, laid out like Oggi: summary card, then a row per day (tap = that day's diary).
 function History() {
-  return (
-    <section className="space-y-6">
-      <h1>Storico</h1>
-      <Week />
-    </section>
-  )
-}
-
-// One week of kcal vs target: a bar per day with the target as a tick.
-function Week() {
+  const navigate = useNavigate()
   const [monday, setMonday] = useState(() => mondayOf(todayISO()))
   const sunday = addDays(monday, 6)
+  const today = todayISO()
   const { data } = useHistory(monday, sunday)
   const days = Array.from({ length: 7 }, (_, i) => addDays(monday, i))
   const byDate = new Map((data ?? []).map((d) => [d.date, d]))
   // Today is still in progress: it does not count towards adherence yet.
-  const logged = (data ?? []).filter((d) => d.kcalTarget && d.date < todayISO())
+  const logged = (data ?? []).filter((d) => d.kcalTarget && d.date < today)
   const hits = logged.filter((d) => onTarget(d.kcal, d.kcalTarget!)).length
   const avg = data?.length ? Math.round(data.reduce((s, d) => s + d.kcal, 0) / data.length) : null
-  const scale = Math.max(1, ...days.map((d) => Math.max(byDate.get(d)?.kcal ?? 0, byDate.get(d)?.kcalTarget ?? 0))) * 1.05
+  const targets = (data ?? []).filter((d) => d.kcalTarget)
+  const avgTarget = targets.length ? Math.round(targets.reduce((s, d) => s + d.kcalTarget!, 0) / targets.length) : null
+  const thisWeek = monday === mondayOf(today)
 
   return (
-    <div className="space-y-3">
-      <WeekPicker monday={monday} onChange={setMonday} />
+    <OneScreen>
+      <CenterHeader
+        title={thisWeek ? 'Settimana' : 'Storico'}
+        subtitle={`${shortDate(monday)} – ${shortDate(sunday)}`}
+        left={<Arrow dir="prev" label="Settimana precedente" onClick={() => setMonday(addDays(monday, -7))} />}
+        right={<Arrow dir="next" label="Settimana successiva" onClick={() => setMonday(addDays(monday, 7))} />}
+      />
 
-      <div className="grid grid-cols-2 gap-3 text-center">
-        <div className="rounded-2xl bg-neutral-50 p-3">
-          <p className="font-display text-4xl leading-none font-extrabold">{avg ?? '—'}</p>
-          <p className="text-xs text-neutral-500">kcal medie / giorno</p>
-        </div>
-        <div className="rounded-2xl bg-neutral-50 p-3">
-          <p className="font-display text-4xl leading-none font-extrabold">{logged.length ? `${hits}/${logged.length}` : '—'}</p>
-          <p className="text-xs text-neutral-500">giorni in target (±10%)</p>
+      <div className="flex shrink-0 items-center gap-4 rounded-3xl bg-neutral-50 p-4">
+        <Ring value={logged.length ? hits / logged.length : 0} size={92}>
+          <p className="font-display text-3xl leading-none font-extrabold">{logged.length ? `${hits}/${logged.length}` : '—'}</p>
+          <p className="mt-0.5 text-[9px] leading-tight font-semibold tracking-wider text-neutral-500 uppercase">
+            giorni
+            <br />
+            in target
+          </p>
+        </Ring>
+        <div className="min-w-0 flex-1 space-y-2">
+          <div>
+            <p className="text-[11px] font-semibold tracking-wider text-neutral-500 uppercase">Media al giorno</p>
+            <p className="text-sm text-neutral-500">
+              <b className="font-display text-3xl leading-none font-extrabold text-neutral-900">{avg ?? '—'}</b> kcal
+            </p>
+          </div>
+          {avgTarget && (
+            <p className="text-xs text-neutral-500">
+              Obiettivo <b className="font-semibold text-neutral-800">{avgTarget} kcal</b>
+            </p>
+          )}
+          <p className="text-[11px] text-neutral-400">In target = entro ±10%. Oggi conta da domani.</p>
         </div>
       </div>
 
-      <ul className="space-y-1.5">
+      <Rows count={7}>
         {days.map((date, i) => {
           const d = byDate.get(date)
-          const ok = d?.kcalTarget && date < todayISO() ? onTarget(d.kcal, d.kcalTarget) : null
+          const ok = d?.kcalTarget && date < today ? onTarget(d.kcal, d.kcalTarget) : null
+          const scale = Math.max(d?.kcal ?? 0, d?.kcalTarget ?? 0) * 1.1 || 1
           return (
-            <li key={date}>
-              <Link
-                to="/alimentazione"
-                search={date === todayISO() ? {} : { d: date }}
-                className="flex items-center gap-2 text-sm"
-                title={d ? `${Math.round(d.kcal)} kcal${d.kcalTarget ? ` su ${Math.round(d.kcalTarget)}` : ''}` : 'Niente registrato'}
-              >
-                <span className="w-8 shrink-0 text-neutral-500">{WEEKDAYS[i]!.slice(0, 3)}</span>
-                <span className="relative h-5 flex-1 rounded bg-neutral-50">
-                  {d && (
+            <Row
+              key={date}
+              link
+              title={WEEKDAYS[i]!.slice(0, 3)}
+              mark={date === today ? 'Oggi' : undefined}
+              dim={date > today}
+              detail={
+                d ? (
+                  // The day's kcal as a bar, the target as a dark tick.
+                  <span className="relative mt-1.5 block h-1.5 rounded-full bg-neutral-200 short:mt-0 short:w-full">
                     <span
-                      className={`absolute inset-y-0 left-0 rounded ${ok === false ? 'bg-amber-400' : 'bg-accent-600'}`}
-                      style={{ width: `${(d.kcal / scale) * 100}%` }}
+                      className={`absolute inset-y-0 left-0 rounded-full ${ok === false ? 'bg-amber-500' : 'bg-accent-600'}`}
+                      style={{ width: `${Math.min(100, (d.kcal / scale) * 100)}%` }}
                     />
-                  )}
-                  {d?.kcalTarget && <span className="absolute -inset-y-0.5 w-0.5 bg-neutral-800" style={{ left: `${(d.kcalTarget / scale) * 100}%` }} />}
-                </span>
-                <span className="w-20 shrink-0 text-right tabular-nums">
-                  {d ? (
-                    <>
-                      {Math.round(d.kcal)}
-                      {d.kcalTarget && <span className="text-neutral-400">/{Math.round(d.kcalTarget)}</span>}
-                    </>
-                  ) : (
-                    <span className="text-neutral-300">—</span>
-                  )}
-                </span>
-              </Link>
-            </li>
+                    {d.kcalTarget && <span className="absolute -inset-y-1 w-0.5 bg-neutral-800" style={{ left: `${(d.kcalTarget / scale) * 100}%` }} />}
+                  </span>
+                ) : date > today ? (
+                  shortDate(date)
+                ) : (
+                  `${shortDate(date)} · niente registrato`
+                )
+              }
+              value={
+                d ? (
+                  <span className="shrink-0 text-sm font-semibold tabular-nums">
+                    {ok === true && <span className="text-accent-700">✓ </span>}
+                    <span className={ok === false ? 'text-amber-600' : ''}>{Math.round(d.kcal)}</span>
+                    {d.kcalTarget && <span className="text-xs font-normal text-neutral-400"> / {Math.round(d.kcalTarget)}</span>}
+                  </span>
+                ) : undefined
+              }
+              onClick={() => navigate({ to: '/alimentazione', search: date === today ? {} : { d: date } })}
+            />
           )
         })}
-      </ul>
-      <p className="text-xs text-neutral-400">La tacca scura è il target del giorno. In ambra i giorni chiusi fuori del ±10%.</p>
-    </div>
+      </Rows>
+    </OneScreen>
   )
 }

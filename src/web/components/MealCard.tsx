@@ -1,3 +1,4 @@
+import { Row } from './OneScreen'
 import { Sheet } from './Sheet'
 import { useState } from 'react'
 import { SLOT_LABELS, sumMacros, type MealSlot, type OptionFit } from '@/shared/nutrition'
@@ -73,44 +74,22 @@ export function MealCard({ date, slot, entries, options, suggestedId, fits, now,
 
   // One compact row per meal (Oggi fits one screen); the meal itself opens in a sheet.
   return (
-    <div className={now ? 'flex min-w-0 rounded-2xl bg-neutral-50 ring-1 ring-accent-600/60' : 'flex min-w-0 rounded-2xl bg-neutral-50'}>
-      <button type="button" aria-haspopup="dialog" className="flex w-full min-w-0 items-center gap-3 px-3.5 py-2 text-left" onClick={() => setOpen(true)}>
-        <span className="min-w-0 flex-1 short:flex short:items-baseline short:gap-2">
-          <span
-            className={
-              skipped
-                ? 'block shrink-0 font-display text-xl leading-none font-extrabold text-neutral-400 uppercase short:text-lg'
-                : 'block shrink-0 font-display text-xl leading-none font-extrabold uppercase short:text-lg'
-            }
-          >
-            {SLOT_LABELS[slot]}
-            {now && <span className="ml-2 align-middle font-sans text-[10px] font-bold tracking-wider text-accent-700 short:hidden">ADESSO</span>}
-          </span>
-          <span className="mt-1 block truncate text-xs text-neutral-500 short:mt-0 short:min-w-0">
-            {entries.length > 0 ? summary.join(', ') : skipped ? 'Saltato' : featured ? `Suggerita: ${featured.name}` : 'Niente in piano'}
-          </span>
-        </span>
-        {entries.length > 0 ? (
+    <Row
+      title={SLOT_LABELS[slot]}
+      dim={skipped}
+      mark={now ? 'Adesso' : undefined}
+      detail={entries.length > 0 ? summary.join(', ') : skipped ? 'Saltato' : featured ? `Suggerita: ${featured.name}` : 'Niente in piano'}
+      value={
+        entries.length > 0 ? (
           <span className="shrink-0 text-sm font-semibold">
             <span className="text-accent-700">✓</span> {Math.round(eaten.kcal)} kcal
           </span>
         ) : (
           featured && !skipped && <span className="shrink-0 text-xs text-neutral-500">{Math.round(featured.totals.kcal * k)} kcal</span>
-        )}
-        <svg
-          aria-hidden
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="2.5"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          className="size-5 shrink-0 text-neutral-400"
-        >
-          <path d="m9 6 6 6-6 6" />
-        </svg>
-      </button>
-
+        )
+      }
+      onClick={() => setOpen(true)}
+    >
       {open && (
         <Sheet title={SLOT_LABELS[slot]} onClose={close}>
           <div className="space-y-2">
@@ -203,7 +182,7 @@ export function MealCard({ date, slot, entries, options, suggestedId, fits, now,
           </div>
         </Sheet>
       )}
-    </div>
+    </Row>
   )
 }
 

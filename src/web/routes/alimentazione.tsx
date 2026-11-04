@@ -1,6 +1,7 @@
 import { Link, createFileRoute, useNavigate } from '@tanstack/react-router'
 import { useState } from 'react'
 import { MealCard } from '@/web/components/MealCard'
+import { Arrow, CenterHeader, OneScreen, Rows } from '@/web/components/OneScreen'
 import { Loading, Metric, Ring } from '@/web/components/ui'
 import { MEAL_SLOTS, addDays, catchUpFactor, rankOptions, sumMacros, weekdayOf, type MealSlot } from '@/shared/nutrition'
 import { useCoachStatus } from '@/web/lib/coach'
@@ -22,23 +23,16 @@ function Today() {
   const { data, isLoading, error } = useDay(date)
 
   return (
-    // One screen, like Progressi: the meals share the height left under the kcal card; a meal opens in a sheet.
-    <section className="flex h-[calc(100dvh-max(0.75rem,env(safe-area-inset-top))-11.5rem-2px)] min-h-[26rem] flex-col gap-3">
-      <header className="flex shrink-0 items-center justify-between">
-        <button type="button" className="px-2 py-1 text-xl text-neutral-400" onClick={() => go(-1)} aria-label="Giorno precedente">
-          ‹
-        </button>
-        <div className="text-center">
-          <h1 className="text-4xl short:text-3xl">{date === todayISO() ? 'Oggi' : date === addDays(todayISO(), -1) ? 'Ieri' : 'Diario'}</h1>
-          <p className="text-sm text-neutral-500 capitalize">{formatDay(date)}</p>
-        </div>
-        <button type="button" className="px-2 py-1 text-xl text-neutral-400" onClick={() => go(1)} aria-label="Giorno successivo">
-          ›
-        </button>
-      </header>
+    <OneScreen>
+      <CenterHeader
+        title={date === todayISO() ? 'Oggi' : date === addDays(todayISO(), -1) ? 'Ieri' : 'Diario'}
+        subtitle={formatDay(date)}
+        left={<Arrow dir="prev" label="Giorno precedente" onClick={() => go(-1)} />}
+        right={<Arrow dir="next" label="Giorno successivo" onClick={() => go(1)} />}
+      />
 
       {isLoading ? <Loading /> : error || !data ? <p className="text-sm text-red-600">{error?.message ?? 'Errore'}</p> : <Day day={data} />}
-    </section>
+    </OneScreen>
   )
 }
 
@@ -144,7 +138,7 @@ function Day({ day }: { day: DayView }) {
 
       {day.date === todayISO() && weekdayOf(day.date) === 7 && <ReviewReminder />}
 
-      <div className="grid min-h-0 flex-1 grid-cols-1 grid-rows-5 gap-2 short:gap-1.5">
+      <Rows count={MEAL_SLOTS.length}>
         {MEAL_SLOTS.map((slot) => (
           <MealCard
             key={`${day.date}-${slot}`}
@@ -159,7 +153,7 @@ function Day({ day }: { day: DayView }) {
             scale={scale}
           />
         ))}
-      </div>
+      </Rows>
     </>
   )
 }

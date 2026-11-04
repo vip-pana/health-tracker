@@ -2,7 +2,9 @@ import { Link, createFileRoute, useNavigate } from '@tanstack/react-router'
 import { useState } from 'react'
 import { PlanForm } from '@/web/components/PlanForm'
 import { Button, Loading, Macros } from '@/web/components/ui'
-import { SLOT_LABELS, dailyRange } from '@/shared/nutrition'
+import { SLOT_LABELS, dailyRange, type MealSlot } from '@/shared/nutrition'
+import { CenterHeader, OneScreen, Row, Rows } from '@/web/components/OneScreen'
+import { Sheet } from '@/web/components/Sheet'
 import { useProfile } from '@/web/lib/profile'
 import { useActivatePlan, useActivePlan, useCreateOption, useDeletePlan, usePlans, useSavePlan, type FullPlan } from '@/web/lib/plans'
 import { ask } from '@/web/components/Confirm'
@@ -33,153 +35,214 @@ function PlanPage() {
   return <ActivePlan full={active.data} onNew={() => setCreating(true)} />
 }
 
+// Laid out like Oggi: summary card (daily range vs target, Settimana and Spesa), a row per meal; a meal's
+// options open in a sheet, and the plan itself (rename, delete, switch, new) in the "⋯" sheet.
 function ActivePlan({ full, onNew }: { full: FullPlan; onNew: () => void }) {
   const { plan, slots } = full
-  const [editing, setEditing] = useState(false)
-  const save = useSavePlan(plan.id)
-  const remove = useDeletePlan()
+  const [manage, setManage] = useState(false)
+  const [openSlot, setOpenSlot] = useState<MealSlot | null>(null)
   const targets = useProfile().data?.targets
   const range = dailyRange(slots.map((s) => ({ slot: s.slot, options: s.options.map((o) => ({ id: o.id, kcal: o.totals.kcal })) })))
   const inRange = !targets || (range.min <= targets.kcalTarget && targets.kcalTarget <= range.max)
 
   return (
-    <section className="space-y-5">
-      <header className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <h1 className="truncate">{plan.name}</h1>
+    <OneScreen>
+      <CenterHeader
+        title="Piano"
+        subtitle={plan.name}
+        right={
+          <button
+            type="button"
+            aria-label="Gestisci piano"
+            className="grid size-11 place-items-center rounded-full bg-neutral-100 text-xl leading-none font-bold text-neutral-700"
+            onClick={() => setManage(true)}
+          >
+            ⋯
+          </button>
+        }
+      />
+
+      <div className="shrink-0 space-y-3 rounded-3xl bg-neutral-50 p-4">
+        <div>
+          <p className="text-[11px] font-semibold tracking-wider text-neutral-500 uppercase">Al giorno, secondo le opzioni</p>
+          <p className="text-sm text-neutral-500">
+            <b className={`font-display text-3xl leading-none font-extrabold ${inRange ? 'text-neutral-900' : 'text-amber-500'}`}>
+              {Math.round(range.min)}–{Math.round(range.max)}
+            </b>{' '}
+            kcal
+          </p>
           {targets ? (
-            <p className="text-sm text-neutral-500">
-              Target {targets.kcalTarget} kcal · P {targets.protein} · C {targets.carbs} · G {targets.fat}{' '}
-              <Link to="/profilo" className="text-accent-700">
-                dal profilo
-              </Link>
+            <p className="text-xs text-neutral-500">
+              Obiettivo <b className="font-semibold text-neutral-800">{targets.kcalTarget} kcal</b>{' '}
+              {inRange ? <span className="text-accent-700">· ✓ ci rientra</span> : <span className="text-amber-600">· fuori range</span>}
             </p>
           ) : (
-            <Link to="/benvenuto" className="text-sm text-accent-700">
-              Completa il profilo per avere il target
+            <Link to="/benvenuto" className="text-xs text-accent-700">
+              Completa il profilo per avere l'obiettivo
             </Link>
           )}
         </div>
-        {!editing && (
-          <button type="button" className="shrink-0 text-sm text-accent-700" onClick={() => setEditing(true)}>
-            Modifica
-          </button>
+        {targets && (
+          <div className="grid grid-cols-3 gap-3 text-xs">
+            {(
+              [
+                ['Proteine', targets.protein],
+                ['Carboidrati', targets.carbs],
+                ['Grassi', targets.fat],
+              ] as const
+            ).map(([label, g]) => (
+              <p key={label} className="min-w-0">
+                <span className="block truncate text-[11px] font-semibold text-neutral-500">{label}</span>
+                <b className="font-semibold text-neutral-900">{Math.round(g)}</b> <span className="text-neutral-400">g</span>
+              </p>
+            ))}
+          </div>
         )}
-      </header>
-
-      {editing && (
-        <div className="space-y-3 rounded-2xl bg-neutral-50 p-4">
-          <PlanForm
-            initial={plan}
-            submitting={save.isPending}
-            error={save.error?.message}
-            onCancel={() => setEditing(false)}
-            onSubmit={(input) => save.mutate(input, { onSuccess: () => setEditing(false) })}
-          />
-          <Button
-            variant="danger"
-            className="w-full"
-            disabled={remove.isPending}
-            onClick={() =>
-              ask(`Eliminare il piano "${plan.name}"?`, { message: 'Con tutte le sue opzioni.' }).then((ok) => void (ok && remove.mutate(plan.id)))
-            }
-          >
-            Elimina piano
-          </Button>
-        </div>
-      )}
-
-      <div className="flex items-center justify-between rounded-2xl bg-neutral-50 p-4 text-sm">
-        <span>
-          Range giornaliero{' '}
-          <b className={inRange ? 'text-accent-700' : 'text-amber-600'}>
-            {Math.round(range.min)}–{Math.round(range.max)} kcal
-          </b>
-        </span>
-        <span className="flex gap-4">
-          <Link to="/piano/settimana" className="font-medium text-accent-700">
-            Settimana →
+        <div className="grid grid-cols-2 gap-2 text-xs">
+          <Link to="/piano/settimana" className="rounded-full bg-neutral-100 py-2 text-center font-semibold text-neutral-800">
+            Settimana
           </Link>
           {/* The shopping list comes from this plan: it lives here, not in the bottom bar. */}
-          <Link to="/spesa" className="font-medium text-accent-700">
-            Spesa →
+          <Link to="/spesa" className="rounded-full bg-neutral-100 py-2 text-center font-semibold text-neutral-800">
+            Lista della spesa
           </Link>
-        </span>
+        </div>
       </div>
 
-      {slots.map((s) => (
-        <SlotOptions key={s.slot} planId={plan.id} slot={s.slot} options={s.options} />
-      ))}
+      <Rows count={slots.length}>
+        {slots.map((s) => {
+          const kcal = s.options.map((o) => o.totals.kcal)
+          return (
+            <Row
+              key={s.slot}
+              title={SLOT_LABELS[s.slot]}
+              dim={s.options.length === 0}
+              detail={s.options.length ? s.options.map((o) => o.name).join(', ') : 'Nessuna opzione'}
+              value={
+                kcal.length > 0 && (
+                  <span className="shrink-0 text-xs text-neutral-500">
+                    {Math.round(Math.min(...kcal)) === Math.round(Math.max(...kcal))
+                      ? Math.round(kcal[0]!)
+                      : `${Math.round(Math.min(...kcal))}–${Math.round(Math.max(...kcal))}`}{' '}
+                    kcal
+                  </span>
+                )
+              }
+              onClick={() => setOpenSlot(s.slot)}
+            >
+              {openSlot === s.slot && (
+                <Sheet title={SLOT_LABELS[s.slot]} onClose={() => setOpenSlot(null)}>
+                  <SlotOptions planId={plan.id} slot={s.slot} options={s.options} />
+                </Sheet>
+              )}
+            </Row>
+          )
+        })}
+      </Rows>
 
-      <OtherPlans activeId={plan.id} onNew={onNew} />
-    </section>
+      {manage && (
+        <Sheet title="Gestisci piano" onClose={() => setManage(false)}>
+          <ManagePlan
+            full={full}
+            onClose={() => setManage(false)}
+            onNew={() => {
+              setManage(false)
+              onNew()
+            }}
+          />
+        </Sheet>
+      )}
+    </OneScreen>
   )
 }
 
-function SlotOptions({ planId, slot, options }: { planId: number; slot: FullPlan['slots'][number]['slot']; options: FullPlan['slots'][number]['options'] }) {
+// A meal's options, each opening its editor, plus "+ Nuova opzione".
+function SlotOptions({ planId, slot, options }: { planId: number; slot: MealSlot; options: FullPlan['slots'][number]['options'] }) {
   const navigate = useNavigate()
   const create = useCreateOption(planId)
   // Next free letter: "Pranzo A", "Pranzo B", …
   const name = `${SLOT_LABELS[slot]} ${String.fromCharCode(65 + options.length)}`
+  const open = (optionId: number) => navigate({ to: '/piano/$planId/opzioni/$optionId', params: { planId: String(planId), optionId: String(optionId) } })
 
   return (
-    <div>
-      <div className="flex items-center justify-between">
-        <h2 className="text-[11px] font-semibold tracking-wider text-neutral-500 uppercase">{SLOT_LABELS[slot]}</h2>
-        <button
-          type="button"
-          className="text-sm text-accent-700"
-          disabled={create.isPending}
-          onClick={() =>
-            create.mutate(
-              { mealSlot: slot, name },
-              { onSuccess: (o) => navigate({ to: '/piano/$planId/opzioni/$optionId', params: { planId: String(planId), optionId: String(o.id) } }) },
-            )
-          }
-        >
-          + Opzione
+    <div className="space-y-2">
+      {options.length === 0 && <p className="text-sm text-neutral-500">Nessuna opzione per questo pasto.</p>}
+      {options.map((o) => (
+        <button key={o.id} type="button" className="flex w-full items-center gap-3 rounded-2xl bg-neutral-100 p-3 text-left" onClick={() => open(o.id)}>
+          <span className="min-w-0 flex-1">
+            <span className="block truncate text-sm font-medium text-neutral-900">{o.name}</span>
+            <Macros {...o.totals} />
+            <span className="block truncate text-xs text-neutral-400">{o.items.map((i) => i.name).join(', ') || 'vuota'}</span>
+          </span>
+          <span className="shrink-0 text-xs font-semibold text-accent-700">Modifica</span>
         </button>
-      </div>
-      {options.length === 0 ? (
-        <p className="py-2 text-sm text-neutral-400">Nessuna opzione.</p>
-      ) : (
-        <ul className="divide-y divide-neutral-200">
-          {options.map((o) => (
-            <li key={o.id}>
-              <Link to="/piano/$planId/opzioni/$optionId" params={{ planId: String(planId), optionId: String(o.id) }} className="block py-2.5">
-                <p className="font-medium">{o.name}</p>
-                <Macros {...o.totals} />
-                <span className="text-xs text-neutral-400"> · {o.items.map((i) => i.name).join(', ') || 'vuota'}</span>
-              </Link>
-            </li>
-          ))}
-        </ul>
-      )}
+      ))}
+      <Button
+        variant="secondary"
+        className="w-full"
+        disabled={create.isPending}
+        onClick={() => create.mutate({ mealSlot: slot, name }, { onSuccess: (o) => open(o.id) })}
+      >
+        + Nuova opzione
+      </Button>
     </div>
   )
 }
 
-function OtherPlans({ activeId, onNew }: { activeId: number; onNew: () => void }) {
+// Rename or delete this plan, switch to another one, or start a new one.
+function ManagePlan({ full, onClose, onNew }: { full: FullPlan; onClose: () => void; onNew: () => void }) {
+  const { plan } = full
+  const save = useSavePlan(plan.id)
+  const remove = useDeletePlan()
   const { data } = usePlans()
   const activate = useActivatePlan()
-  const others = (data ?? []).filter((p) => p.id !== activeId)
+  const others = (data ?? []).filter((p) => p.id !== plan.id)
 
   return (
-    <div className="space-y-2 border-t border-neutral-100 pt-4">
+    <div className="space-y-4">
+      <PlanForm
+        initial={plan}
+        submitting={save.isPending}
+        error={save.error?.message}
+        onCancel={onClose}
+        onSubmit={(input) => save.mutate(input, { onSuccess: onClose })}
+      />
       {others.length > 0 && (
-        <ul className="divide-y divide-neutral-200 text-sm">
-          {others.map((p) => (
-            <li key={p.id} className="flex items-center justify-between py-2">
-              <span>{p.name}</span>
-              <button type="button" className="text-accent-700" disabled={activate.isPending} onClick={() => activate.mutate(p.id)}>
-                Attiva
-              </button>
-            </li>
-          ))}
-        </ul>
+        <div>
+          <p className="text-[11px] font-semibold tracking-wider text-neutral-500 uppercase">Altri piani</p>
+          <ul className="divide-y divide-neutral-200 text-sm">
+            {others.map((p) => (
+              <li key={p.id} className="flex items-center justify-between py-1.5">
+                <span className="truncate text-neutral-900">{p.name}</span>
+                <button
+                  type="button"
+                  className="h-11 shrink-0 rounded-full bg-neutral-100 px-4 text-xs font-bold text-neutral-800 uppercase"
+                  disabled={activate.isPending}
+                  onClick={() => activate.mutate(p.id, { onSuccess: onClose })}
+                >
+                  Attiva
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
       )}
       <Button variant="secondary" className="w-full" onClick={onNew}>
         + Nuovo piano
+      </Button>
+      <Button
+        variant="danger"
+        className="w-full"
+        disabled={remove.isPending}
+        onClick={() =>
+          ask(`Eliminare il piano "${plan.name}"?`, { message: 'Con tutte le sue opzioni.' }).then((ok) => {
+            if (!ok) return
+            onClose()
+            remove.mutate(plan.id)
+          })
+        }
+      >
+        Elimina piano
       </Button>
     </div>
   )
