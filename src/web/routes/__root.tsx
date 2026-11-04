@@ -5,6 +5,7 @@ import { SECTION_HOME, isAreaNeutral, lastSection, rememberSection, sectionOf, t
 import { IconChat, IconChart, IconCart, IconList, IconPlan, IconRuler, IconSettings, IconTarget, IconToday, IconTrend, IconUser } from '@/web/components/icons'
 import { ConfirmHost } from '@/web/components/Confirm'
 import { sessionToken } from '@/web/lib/session'
+import { ConsentGate } from '@/web/components/ConsentGate'
 
 type NavItem = { to: string; label: string; Icon: ComponentType<{ className?: string }>; exact?: boolean }
 
@@ -37,7 +38,7 @@ const SECTIONS: { value: Section; label: string }[] = [
 // Signed out: only the login and invite pages, alone on the screen; anything else goes to the login.
 function Layout() {
   const path = useRouterState({ select: (s) => s.location.pathname })
-  const open = path === '/accedi' || path.startsWith('/invito/')
+  const open = path === '/accedi' || path.startsWith('/invito/') || path === '/privacy'
   if (open)
     return (
       <div data-section="progressi">
@@ -45,7 +46,11 @@ function Layout() {
       </div>
     )
   if (!sessionToken()) return <Navigate to="/accedi" replace />
-  return <AppLayout />
+  return (
+    <ConsentGate>
+      <AppLayout />
+    </ConsentGate>
+  )
 }
 
 function AppLayout() {

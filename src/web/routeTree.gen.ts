@@ -14,6 +14,7 @@ import { Route as AccediRouteImport } from './routes/accedi'
 import { Route as AlimentazioneRouteImport } from './routes/alimentazione'
 import { Route as BenvenutoRouteImport } from './routes/benvenuto'
 import { Route as ImpostazioniRouteImport } from './routes/impostazioni'
+import { Route as PrivacyRouteImport } from './routes/privacy'
 import { Route as SpesaRouteImport } from './routes/spesa'
 import { Route as StoricoRouteImport } from './routes/storico'
 import { Route as AllenamentoIndexRouteImport } from './routes/allenamento.index'
@@ -58,6 +59,11 @@ const BenvenutoRoute = BenvenutoRouteImport.update({
 const ImpostazioniRoute = ImpostazioniRouteImport.update({
   id: '/impostazioni',
   path: '/impostazioni',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PrivacyRoute = PrivacyRouteImport.update({
+  id: '/privacy',
+  path: '/privacy',
   getParentRoute: () => rootRouteImport,
 } as any)
 const SpesaRoute = SpesaRouteImport.update({
@@ -168,6 +174,7 @@ export interface FileRoutesByFullPath {
   '/alimentazione': typeof AlimentazioneRoute
   '/benvenuto': typeof BenvenutoRoute
   '/impostazioni': typeof ImpostazioniRoute
+  '/privacy': typeof PrivacyRoute
   '/spesa': typeof SpesaRoute
   '/storico': typeof StoricoRoute
   '/allenamento/progressi': typeof AllenamentoProgressiRoute
@@ -195,6 +202,7 @@ export interface FileRoutesByTo {
   '/alimentazione': typeof AlimentazioneRoute
   '/benvenuto': typeof BenvenutoRoute
   '/impostazioni': typeof ImpostazioniRoute
+  '/privacy': typeof PrivacyRoute
   '/spesa': typeof SpesaRoute
   '/storico': typeof StoricoRoute
   '/allenamento/progressi': typeof AllenamentoProgressiRoute
@@ -223,6 +231,7 @@ export interface FileRoutesById {
   '/alimentazione': typeof AlimentazioneRoute
   '/benvenuto': typeof BenvenutoRoute
   '/impostazioni': typeof ImpostazioniRoute
+  '/privacy': typeof PrivacyRoute
   '/spesa': typeof SpesaRoute
   '/storico': typeof StoricoRoute
   '/allenamento/progressi': typeof AllenamentoProgressiRoute
@@ -252,6 +261,7 @@ export interface FileRouteTypes {
     | '/alimentazione'
     | '/benvenuto'
     | '/impostazioni'
+    | '/privacy'
     | '/spesa'
     | '/storico'
     | '/allenamento/progressi'
@@ -279,6 +289,7 @@ export interface FileRouteTypes {
     | '/alimentazione'
     | '/benvenuto'
     | '/impostazioni'
+    | '/privacy'
     | '/spesa'
     | '/storico'
     | '/allenamento/progressi'
@@ -306,6 +317,7 @@ export interface FileRouteTypes {
     | '/alimentazione'
     | '/benvenuto'
     | '/impostazioni'
+    | '/privacy'
     | '/spesa'
     | '/storico'
     | '/allenamento/progressi'
@@ -334,6 +346,7 @@ export interface RootRouteChildren {
   AlimentazioneRoute: typeof AlimentazioneRoute
   BenvenutoRoute: typeof BenvenutoRoute
   ImpostazioniRoute: typeof ImpostazioniRoute
+  PrivacyRoute: typeof PrivacyRoute
   SpesaRoute: typeof SpesaRoute
   StoricoRoute: typeof StoricoRoute
   AllenamentoProgressiRoute: typeof AllenamentoProgressiRoute
@@ -391,6 +404,13 @@ declare module '@tanstack/react-router' {
       path: '/impostazioni'
       fullPath: '/impostazioni'
       preLoaderRoute: typeof ImpostazioniRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/privacy': {
+      id: '/privacy'
+      path: '/privacy'
+      fullPath: '/privacy'
+      preLoaderRoute: typeof PrivacyRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/spesa': {
@@ -542,6 +562,7 @@ const rootRouteChildren: RootRouteChildren = {
   AlimentazioneRoute: AlimentazioneRoute,
   BenvenutoRoute: BenvenutoRoute,
   ImpostazioniRoute: ImpostazioniRoute,
+  PrivacyRoute: PrivacyRoute,
   SpesaRoute: SpesaRoute,
   StoricoRoute: StoricoRoute,
   AllenamentoProgressiRoute: AllenamentoProgressiRoute,

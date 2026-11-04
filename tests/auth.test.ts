@@ -37,7 +37,7 @@ describe('signed out', () => {
   })
 
   test('the first-account setup is closed once an account exists', async () => {
-    const res = await call('/auth/setup', null, { email: 'someone@example.com', password: 'abcdefgh' })
+    const res = await call('/auth/setup', null, { email: 'someone@example.com', password: 'abcdefgh', consent: true, adult: true })
     expect(res.status).toBe(409)
   })
 })
@@ -49,13 +49,15 @@ describe('invite → sign-up → login → logout', () => {
     const { code } = (await created.json()) as { code: string }
     expect(await (await call(`/auth/invite/${code}`, null)).json()).toEqual({ valid: true })
 
-    const signup = await call('/auth/signup', null, { code, email: ' Amico@Example.com ', password: 'password1' })
+    const signup = await call('/auth/signup', null, { code, email: ' Amico@Example.com ', password: 'password1', consent: true, adult: true })
     expect(signup.status).toBe(201)
     const { token } = (await signup.json()) as { token: string }
 
     // Used: neither the link nor a second sign-up work any more.
     expect(await (await call(`/auth/invite/${code}`, null)).json()).toEqual({ valid: false })
-    expect(await (await call('/auth/signup', null, { code, email: 'altro@example.com', password: 'password1' })).json()).toEqual({ error: 'invite_invalid' })
+    expect(await (await call('/auth/signup', null, { code, email: 'altro@example.com', password: 'password1', consent: true, adult: true })).json()).toEqual({
+      error: 'invite_invalid',
+    })
 
     const me = (await (await call('/auth/me', token)).json()) as { id: number; email: string; isAdmin: boolean }
     expect(me).toMatchObject({ email: 'amico@example.com', isAdmin: false })
@@ -84,8 +86,10 @@ describe('invite → sign-up → login → logout', () => {
 
   test('a password shorter than 8 characters or an email already used is refused', async () => {
     const { code } = (await (await owner('/auth/invites', {})).json()) as { code: string }
-    expect((await call('/auth/signup', null, { code, email: 'corta@example.com', password: 'corta' })).status).toBe(400)
-    expect(await (await call('/auth/signup', null, { code, email: 'owner@test.local', password: 'password1' })).json()).toEqual({ error: 'email_taken' })
+    expect((await call('/auth/signup', null, { code, email: 'corta@example.com', password: 'corta', consent: true, adult: true })).status).toBe(400)
+    expect(await (await call('/auth/signup', null, { code, email: 'owner@test.local', password: 'password1', consent: true, adult: true })).json()).toEqual({
+      error: 'email_taken',
+    })
   })
 
   test('after 10 wrong passwords for an email, logins wait', async () => {

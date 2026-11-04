@@ -482,6 +482,11 @@ export const users = sqliteTable(
     passwordHash: text('password_hash').notNull(),
     // Can create invites.
     isAdmin: integer('is_admin', { mode: 'boolean' }).notNull().default(false),
+    // GDPR: explicit consent to processing health data (art. 9.2.a) and the 18+ statement, with the
+    // version of the privacy notice it was given for (PRIVACY_VERSION). Null = not given yet: the app
+    // asks before anything else.
+    consentAt: integer('consent_at', { mode: 'timestamp' }),
+    consentVersion: text('consent_version'),
     createdAt: integer('created_at', { mode: 'timestamp' })
       .notNull()
       .default(sql`(unixepoch())`),

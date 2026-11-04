@@ -16,13 +16,13 @@ afterAll(() => {
 
 async function friend(email: string, password: string) {
   const { code } = (await (await app.request('/api/auth/invites', { method: 'POST' })).json()) as { code: string }
-  const { token } = (await (await post('/auth/signup', { code, email, password })).json()) as { token: string }
+  const { token } = (await (await post('/auth/signup', { code, email, password, consent: true, adult: true })).json()) as { token: string }
   return token
 }
 
 describe('auth hardening', () => {
   test('the first-account setup is refused from the internet even if it were open', async () => {
-    const res = await post('/auth/setup', { email: 'x@example.com', password: 'password1' }, { 'cf-connecting-ip': '192.0.2.1' })
+    const res = await post('/auth/setup', { email: 'x@example.com', password: 'password1', consent: true, adult: true }, { 'cf-connecting-ip': '192.0.2.1' })
     expect(await res.json()).toEqual({ error: 'setup_tailnet_only' })
   })
 

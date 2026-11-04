@@ -22,6 +22,7 @@ function SignIn() {
         intro="È l’account principale: tiene tutti i dati già salvati e può invitare altre persone."
         submitLabel="Crea account"
         newPassword
+        consent
         pending={setup.isPending}
         error={setup.error?.message}
         onSubmit={(v) => setup.mutate(v, { onSuccess: done })}

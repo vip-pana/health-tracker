@@ -26,10 +26,12 @@ function useStart<V>(fn: (v: V) => Promise<{ token: string }>) {
 }
 
 type Credentials = { email: string; password: string }
+// New accounts: the two boxes of the sign-up form (consent to health data, 18 or older).
+type NewAccount = Credentials & { consent: true; adult: true }
 
 export const useLogin = () => useStart(async (json: Credentials) => unwrap(await a.login.$post({ json })))
-export const useSetup = () => useStart(async (json: Credentials) => unwrap(await a.setup.$post({ json })))
-export const useSignUp = () => useStart(async (json: Credentials & { code: string }) => unwrap(await a.signup.$post({ json })))
+export const useSetup = () => useStart(async (json: NewAccount) => unwrap(await a.setup.$post({ json })))
+export const useSignUp = () => useStart(async (json: NewAccount & { code: string }) => unwrap(await a.signup.$post({ json })))
 
 export const useInvites = (enabled: boolean) => useQuery({ queryKey: ['auth', 'invites'], queryFn: async () => unwrap(await a.invites.$get()), enabled })
 
@@ -38,6 +40,28 @@ export function useCreateInvite() {
   return useMutation({
     mutationFn: async () => unwrap(await a.invites.$post()),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['auth', 'invites'] }),
+  })
+}
+
+export function useGiveConsent() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async () => unwrap(await a.consent.$post({ json: { consent: true, adult: true } })),
+    onSuccess: (me) => qc.setQueryData(['auth', 'me'], me),
+  })
+}
+
+// "Scarica i miei dati": the whole export, as a JSON string (saved or shared by lib/share.ts).
+export const exportMyData = async () => JSON.stringify(unwrap(await a.export.$get()) as unknown, null, 2)
+
+/** "Elimina account e dati": needs the password; on success the session is gone with the account. */
+export function useDeleteAccount() {
+  return useMutation({
+    mutationFn: async (password: string) => unwrap(await a['delete-account'].$post({ json: { password } })),
+    onSuccess: () => {
+      disablePush()
+      forgetSession()
+    },
   })
 }
 

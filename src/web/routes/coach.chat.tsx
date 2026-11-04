@@ -243,6 +243,11 @@ function Welcome({ onPick }: { onPick: (q: string) => void }) {
           Conosco il tuo profilo, il piano, la scheda e le ultime settimane. Chiedimi qualsiasi cosa, oppure tocca <b>+</b> per una revisione, un nuovo piano o
           una nuova scheda.
         </p>
+        {/* Visible where the advice is given, not only in the notice. */}
+        <p className="text-xs text-neutral-500">
+          Sono un’intelligenza artificiale e posso sbagliare: do indicazioni generali, non pareri medici. Per patologie, gravidanza, disturbi alimentari o
+          dolori che non passano, chiedi a un medico.
+        </p>
       </div>
       <div className="space-y-2">
         {EXAMPLES.map((q) => (

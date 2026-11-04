@@ -1,10 +1,10 @@
 import { Link, createFileRoute, useNavigate } from '@tanstack/react-router'
 import { useQueryClient } from '@tanstack/react-query'
 import { ask } from '@/web/components/Confirm'
-import { logout, useChangePassword, useCreateInvite, useInvites, useLogoutOthers, useMe } from '@/web/lib/auth'
+import { exportMyData, logout, useChangePassword, useCreateInvite, useDeleteAccount, useInvites, useLogoutOthers, useMe } from '@/web/lib/auth'
 import { Sheet } from '@/web/components/Sheet'
 import { webAppUrl } from '@/web/lib/api'
-import { shareText } from '@/web/lib/share'
+import { saveFile, shareText } from '@/web/lib/share'
 import { useState, type ReactNode } from 'react'
 import { Screen } from '@/web/components/Pager'
 import { Button, Field, Input, Segmented } from '@/web/components/ui'
@@ -241,6 +241,75 @@ function LogoutOthersRow() {
   )
 }
 
+// GDPR access and portability: everything the app holds about you, as a file.
+function ExportRow() {
+  const [state, setState] = useState<'idle' | 'busy' | 'error'>('idle')
+  const run = () => {
+    setState('busy')
+    exportMyData()
+      .then((json) => saveFile(`nunmollapp-dati-${new Date().toISOString().slice(0, 10)}.json`, json))
+      .then(() => setState('idle'))
+      .catch(() => setState('error'))
+  }
+  return (
+    <button type="button" disabled={state === 'busy'} onClick={run} className="flex w-full items-center justify-between py-1.5 text-left text-sm font-semibold">
+      <span>
+        Scarica i miei dati
+        <span className="block text-[11px] font-normal text-neutral-500">
+          {state === 'busy' ? 'Preparo il file…' : state === 'error' ? 'Non riuscito: riprova' : 'Un file con tutto quello che l’app sa di te'}
+        </span>
+      </span>
+      <span className="text-neutral-400">›</span>
+    </button>
+  )
+}
+
+// GDPR erasure (and withdrawing consent): the account and all its data, after the password. Not for the owner.
+function DeleteAccountRow({ owner }: { owner: boolean }) {
+  const navigate = useNavigate()
+  const qc = useQueryClient()
+  const [open, setOpen] = useState(false)
+  const [password, setPassword] = useState('')
+  const del = useDeleteAccount()
+  if (owner)
+    return <p className="py-1.5 text-[11px] text-neutral-500">L’account principale non si elimina da qui: contiene i dati originali dell’app e gli inviti.</p>
+  return (
+    <>
+      <button type="button" onClick={() => setOpen(true)} className="py-1.5 text-left text-sm font-semibold text-red-600">
+        Elimina account e dati
+      </button>
+      {open && (
+        <Sheet title="Elimina account" onClose={() => setOpen(false)}>
+          <form
+            className="space-y-4"
+            onSubmit={(e) => {
+              e.preventDefault()
+              del.mutate(password, {
+                onSuccess: () => {
+                  qc.clear()
+                  navigate({ to: '/accedi' })
+                },
+              })
+            }}
+          >
+            <p className="text-sm text-neutral-700">
+              Spariscono subito profilo, pesate, misure, diario, piani, schede, allenamenti e chat con il coach; dalle copie di sicurezza entro 30 giorni. Non
+              si può annullare. Se vuoi tenerne una copia, prima usa “Scarica i miei dati”.
+            </p>
+            <Field label="Password, per conferma">
+              <Input type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} required />
+            </Field>
+            {del.error && <p className="text-sm text-red-600">{del.error.message}</p>}
+            <Button type="submit" variant="danger" disabled={del.isPending || !password} className="w-full">
+              {del.isPending ? '…' : 'Elimina tutto'}
+            </Button>
+          </form>
+        </Sheet>
+      )}
+    </>
+  )
+}
+
 // Who is signed in, invites (owner only) and sign-out.
 function AccountGroup() {
   const navigate = useNavigate()
@@ -283,6 +352,11 @@ function AccountGroup() {
       )}
       <PasswordRow />
       <LogoutOthersRow />
+      <ExportRow />
+      <Link to="/privacy" className="flex items-center justify-between py-1.5 text-sm font-semibold">
+        Informativa privacy
+        <span className="text-neutral-400">›</span>
+      </Link>
       <button
         type="button"
         onClick={() =>
@@ -297,6 +371,7 @@ function AccountGroup() {
       >
         Esci
       </button>
+      {me.data && <DeleteAccountRow owner={me.data.isAdmin} />}
     </Group>
   )
 }

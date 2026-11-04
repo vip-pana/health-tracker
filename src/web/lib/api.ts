@@ -54,7 +54,8 @@ const ERRORS: Record<string, string> = {
   email_taken: 'Esiste già un account con questa email',
   already_set_up: 'L’account principale esiste già: accedi',
   forbidden: 'Non hai i permessi per farlo',
-  wrong_password: 'La password attuale non è giusta',
+  wrong_password: 'La password non è giusta',
+  owner_cannot_delete: 'L’account principale non si può eliminare da qui',
   setup_tailnet_only: 'L’account principale si crea solo dalla rete di casa (Tailscale)',
 }
 

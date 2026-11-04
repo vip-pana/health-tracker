@@ -2,6 +2,7 @@ import { and, count, eq, gt, isNull, ne, sql } from 'drizzle-orm'
 import { db } from '../db/client'
 import { invites, sessions, users } from '../db/schema'
 import { seedExercises } from '../exercise-seed'
+import { PRIVACY_VERSION } from './privacy'
 
 const DAY = 86_400_000
 const SESSION_DAYS = 180
@@ -26,6 +27,9 @@ async function slot<T>(fn: () => Promise<T>): Promise<T> {
 }
 const hashPassword = (password: string) => slot(() => Bun.password.hash(password))
 const checkPassword = (password: string, hash: string) => slot(() => Bun.password.verify(password, hash))
+
+// Accounts are created only with the consent boxes ticked (the routes require them): recorded with the notice version.
+const consented = () => ({ consentAt: new Date(), consentVersion: PRIVACY_VERSION })
 
 export const normalizeEmail = (email: string) => email.trim().toLowerCase()
 
@@ -73,7 +77,7 @@ export const endSession = (token: string) =>
 export async function setupOwner(email: string, password: string) {
   if (!needsSetup()) return null
   db.insert(users)
-    .values({ id: 1, email: normalizeEmail(email), passwordHash: await hashPassword(password), isAdmin: true })
+    .values({ id: 1, email: normalizeEmail(email), passwordHash: await hashPassword(password), isAdmin: true, ...consented() })
     .run()
   return newSession(1)
 }
@@ -118,7 +122,11 @@ export async function signUp(code: string, email: string, password: string): Pro
     const invite = openInvite(code)
     if (!invite) return 'invalid'
     if (tx.select({ id: users.id }).from(users).where(eq(users.email, address)).get()) return 'taken'
-    const user = tx.insert(users).values({ email: address, passwordHash }).returning({ id: users.id }).get()
+    const user = tx
+      .insert(users)
+      .values({ email: address, passwordHash, ...consented() })
+      .returning({ id: users.id })
+      .get()
     tx.update(invites)
       .set({ usedBy: user.id, usedAt: sql`(unixepoch())` })
       .where(eq(invites.id, invite.id))
@@ -129,7 +137,23 @@ export async function signUp(code: string, email: string, password: string): Pro
   })
 }
 
-export const getUser = (id: number) => db.select({ id: users.id, email: users.email, isAdmin: users.isAdmin }).from(users).where(eq(users.id, id)).get()
+export function getUser(id: number) {
+  const user = db
+    .select({ id: users.id, email: users.email, isAdmin: users.isAdmin, consentVersion: users.consentVersion })
+    .from(users)
+    .where(eq(users.id, id))
+    .get()
+  if (!user) return undefined
+  const { consentVersion, ...rest } = user
+  // No consent yet, or given for an older notice: the app asks before anything else.
+  return { ...rest, needsConsent: consentVersion !== PRIVACY_VERSION }
+}
+
+/** The user's password, checked again before something irreversible (deleting the account). */
+export async function passwordMatches(userId: number, password: string) {
+  const user = db.select({ passwordHash: users.passwordHash }).from(users).where(eq(users.id, userId)).get()
+  return !!user && (await checkPassword(password, user.passwordHash))
+}
 
 // Invites someone created, newest first (for "Invita un amico").
 export const listInvites = (userId: number) =>

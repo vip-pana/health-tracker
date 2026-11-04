@@ -1,4 +1,5 @@
 import { useState, type FormEvent, type ReactNode } from 'react'
+import { ConsentBoxes } from '@/web/components/ConsentBoxes'
 import { Button, Field, Input, Kicker } from '@/web/components/ui'
 
 /*
@@ -11,6 +12,7 @@ export function AuthForm({
   intro,
   submitLabel,
   newPassword,
+  consent,
   pending,
   error,
   onSubmit,
@@ -22,16 +24,19 @@ export function AuthForm({
   submitLabel: string
   // Sign-up and setup: ask for a new password (8+ characters) and let the phone suggest one.
   newPassword?: boolean
+  // New accounts: the two GDPR boxes (health data, 18+) must be ticked; they go along with the submit.
+  consent?: boolean
   pending: boolean
   error?: string | null
-  onSubmit: (v: { email: string; password: string }) => void
+  onSubmit: (v: { email: string; password: string; consent: true; adult: true }) => void
   footer?: ReactNode
 }) {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
+  const [agreed, setAgreed] = useState(!consent)
   const submit = (e: FormEvent) => {
     e.preventDefault()
-    if (email.trim() && password) onSubmit({ email: email.trim(), password })
+    if (email.trim() && password && agreed) onSubmit({ email: email.trim(), password, consent: true, adult: true })
   }
   return (
     <div className="mx-auto flex min-h-dvh max-w-md flex-col bg-white px-5 pt-[max(2.5rem,env(safe-area-inset-top))] pb-[max(1.5rem,env(safe-area-inset-bottom))] text-neutral-900">
@@ -63,8 +68,9 @@ export function AuthForm({
             required
           />
         </Field>
+        {consent && <ConsentBoxes onChange={setAgreed} />}
         {error && <p className="text-sm text-red-600">{error}</p>}
-        <Button type="submit" disabled={pending} className="w-full">
+        <Button type="submit" disabled={pending || !agreed} className="w-full">
           {pending ? '…' : submitLabel}
         </Button>
         {footer}

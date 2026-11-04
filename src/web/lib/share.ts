@@ -21,3 +21,17 @@ export async function shareText(title: string, text: string): Promise<'done' | '
   await navigator.clipboard?.writeText(text)
   return 'copied'
 }
+
+/** A file for the user to keep (the data export): a download on the web, the share sheet in the iOS app. */
+export async function saveFile(name: string, text: string, type = 'application/json') {
+  if (isNative) {
+    await Share.share({ title: name, text }).catch(() => {})
+    return
+  }
+  const url = URL.createObjectURL(new Blob([text], { type }))
+  const a = Object.assign(document.createElement('a'), { href: url, download: name })
+  document.body.append(a)
+  a.click()
+  a.remove()
+  setTimeout(() => URL.revokeObjectURL(url), 10_000)
+}

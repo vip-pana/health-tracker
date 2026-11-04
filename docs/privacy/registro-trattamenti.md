@@ -1,0 +1,56 @@
+# Registro dei trattamenti — NunMollapp
+
+Registro delle attività di trattamento (art. 30 GDPR), tenuto dal titolare. Aggiornarlo quando cambia qualcosa di sostanziale (nuovi dati, nuovi fornitori, nuove finalità) insieme all'informativa (`src/web/routes/privacy.tsx`) e a `PRIVACY_VERSION` (`src/server/auth/privacy.ts`).
+
+Ultimo aggiornamento: 4 novembre 2026.
+
+## Titolare
+
+Vincenzo Ivan Panacciulli, Italia — privacy@nunmollapp.com (alias Cloudflare Email Routing verso la casella personale).
+
+Progetto personale, gratuito, per persone invitate. Nessun responsabile della protezione dei dati (DPO): non obbligatorio (nessun trattamento su larga scala né monitoraggio sistematico).
+
+## Trattamento: uso dell'app
+
+| Voce | Contenuto |
+|---|---|
+| Finalità | Fornire l'app: calcolo dei target, diario alimentare, piani, lista della spesa, schede e sessioni di allenamento, coach AI. |
+| Base giuridica | Art. 6.1.b (servizio richiesto). Dati sulla salute: consenso esplicito, art. 9.2.a (dato all'iscrizione, con data e versione dell'informativa in `users.consent_at` / `consent_version`). |
+| Interessati | Il titolare e le persone che invita (maggiorenni). |
+| Dati | Account (email, impronta argon2 della password). Salute e corpo: sesso, data di nascita, altezza, peso, misure, livello di attività, obiettivo, preferenze ed esclusioni alimentari, esperienza, attrezzatura, infortuni, note. Diario, piani, schede, sessioni, fatica, note, chat con il coach e proposte. Endpoint delle notifiche push. |
+| Destinatari (responsabili) | Cloudflare, Inc. — rete, HTTPS, protezione, tunnel, DNS; backup cifrati su R2 (cifrati prima dell'invio: Cloudflare non li legge). Regolo.ai — modello AI del coach, server UE, nessuna conservazione dopo la risposta. |
+| Trasferimenti extra-UE | Cloudflare (USA): EU-US Data Privacy Framework e clausole contrattuali standard (DPA incluso nei termini Cloudflare). |
+| Conservazione | Finché l'account esiste. Eliminazione: subito dal database; dai backup entro 30 giorni (R2 30 giorni, locali 14). Sessioni: 180 giorni dall'ultimo uso. |
+| Dove | Server domestico del titolare in Italia (`victus`, Docker), raggiungibile tramite Cloudflare Tunnel; amministrazione solo via Tailscale. |
+
+## Trattamento: sicurezza
+
+| Voce | Contenuto |
+|---|---|
+| Finalità | Limitare gli accessi abusivi, proteggere il servizio. |
+| Base giuridica | Legittimo interesse, art. 6.1.f. |
+| Dati | Indirizzo IP (da `CF-Connecting-IP`) ed email tentata, solo in memoria per 15 minuti. |
+
+## Misure di sicurezza (art. 32)
+
+HTTPS ovunque (HSTS, TLS ≥ 1.2); password con argon2; token di sessione e codici d'invito salvati solo come SHA-256; ogni query filtra per utente (test `tests/isolation.test.ts`); iscrizione solo su invito; limiti ai tentativi (per indirizzo, per email+indirizzo, regola di rate limiting Cloudflare su `/api/auth/`); nessuna porta aperta sul router (tunnel in uscita); backup notturni cifrati (chiave nel password manager); segreti solo nel `.env` di victus.
+
+## Diritti degli interessati
+
+Accesso e portabilità: Impostazioni → Account → Scarica i miei dati (`GET /api/auth/export`). Cancellazione e revoca del consenso: Elimina account e dati (`POST /api/auth/delete-account`). Rettifica: dalle pagine dell'app. Altre richieste (limitazione, opposizione): email a privacy@nunmollapp.com, risposta entro 30 giorni. L'account del titolare non si elimina dall'app.
+
+## Valutazione d'impatto (DPIA)
+
+Non svolta: dati sulla salute ma di poche persone invitate, nessun trattamento su larga scala, nessuna decisione automatizzata con effetti giuridici. Da rivalutare se l'app si apre a un pubblico ampio.
+
+## Violazione dei dati (data breach)
+
+1. **Contenere**: spegnere il sito (`COMPOSE_PROFILES` senza `tunnel` e `docker compose -f docker-compose.prod.yml stop cloudflared`), revocare le sessioni (svuotare la tabella `sessions`), ruotare i segreti coinvolti (token del tunnel, chiave Regolo, chiave dei backup, chiavi VAPID).
+2. **Valutare**: quali dati, di chi, da quando; rischio per le persone.
+3. **Annotare** qui sotto la violazione (anche se non va notificata).
+4. **Notificare al Garante entro 72 ore** dalla scoperta, se c'è un rischio per le persone: servizio online del Garante (garanteprivacy.it → Data breach).
+5. **Avvisare gli interessati** senza ritardo se il rischio è elevato (dati sulla salute esposti: quasi sempre sì), dicendo cosa è successo e cosa fare (es. cambiare la password).
+
+### Registro delle violazioni
+
+Nessuna.

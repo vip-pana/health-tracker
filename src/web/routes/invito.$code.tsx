@@ -30,6 +30,7 @@ function Invite() {
       intro="I tuoi dati restano tuoi: nessun altro li vede."
       submitLabel="Crea account"
       newPassword
+      consent
       pending={signUp.isPending}
       error={signUp.error?.message}
       onSubmit={(v) => signUp.mutate({ ...v, code }, { onSuccess: () => navigate({ to: '/benvenuto' }) })}

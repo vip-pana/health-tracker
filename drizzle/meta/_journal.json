@@ -176,6 +176,13 @@
       "when": 1793731729359,
       "tag": "0024_chubby_argent",
       "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "6",
+      "when": 1793789386712,
+      "tag": "0025_pink_slapstick",
+      "breakpoints": true
     }
   ]
 }
