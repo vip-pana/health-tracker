@@ -1,6 +1,7 @@
 import { Link, createFileRoute } from '@tanstack/react-router'
 import { Pager, Screen } from '@/web/components/Pager'
 import { WeightSection } from '@/web/components/WeightSection'
+import { TodayWeight } from '@/web/components/TodayWeight'
 import { Kicker, Loading, Metric, Ring } from '@/web/components/ui'
 import { GOAL_LABELS } from '@/shared/energy'
 import { MEASURE_LABELS, signed, useProgress, type MeasureKey, type ProgressSummary } from '@/web/lib/progress'
@@ -15,7 +16,7 @@ function Progress() {
   if (isLoading || !data) return <Loading />
 
   return (
-    <Screen title="Andamento">
+    <Screen title="Andamento" action={<TodayWeight />}>
       <Pager
         pages={[
           {
@@ -65,11 +66,7 @@ function Goal({ p }: { p: ProgressSummary }) {
   if (!current)
     return (
       <div className="rounded-3xl bg-neutral-50 p-5 text-sm text-neutral-600">
-        Registra il peso in{' '}
-        <Link to="/alimentazione" className="font-semibold text-accent-700">
-          Alimentazione → Oggi
-        </Link>{' '}
-        per vedere il tuo andamento.
+        Registra il peso con <b className="text-neutral-800">+ Peso di oggi</b>, qui in alto, per vedere il tuo andamento.
       </div>
     )
 
