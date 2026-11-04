@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.13.0](https://github.com/vip-pana/health-tracker/compare/v1.12.0...v1.13.0) (2026-11-04)
+
+
+### Features
+
+* sign in without passwords — a 6-digit code (and a link) by email, or Google ([#34](https://github.com/vip-pana/health-tracker/issues/34)) ([0c41cef](https://github.com/vip-pana/health-tracker/commit/0c41cef6b35fef4f1665c5f8493c064def6d5ef0))
+
 ## [1.12.0](https://github.com/vip-pana/health-tracker/compare/v1.11.0...v1.12.0) (2026-11-04)
 
 
