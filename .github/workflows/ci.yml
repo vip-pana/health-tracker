@@ -1,9 +1,13 @@
 name: CI
 
+# Not for documentation-only changes (README, SPEC, CLAUDE.md, docs/): none of the checks look at them,
+# and the private repo's Actions minutes are counted (2,000 a month across all repos on GitHub Free).
 on:
   push:
     branches: [main]
+    paths-ignore: ['**.md', 'docs/**']
   pull_request:
+    paths-ignore: ['**.md', 'docs/**']
 
 concurrency:
   group: ci-${{ github.ref }}

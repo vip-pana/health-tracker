@@ -83,6 +83,18 @@ jobs:
             APP_VERSION=${{ steps.meta.outputs.version }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
+          # One package version per release (no attestation manifests next to it), so the cleanup below can
+          # drop whole old releases without ever touching a piece of one that is kept.
+          provenance: false
+          sbom: false
+
+      # Keep the last 10 releases on ghcr.io (rollback is a few versions back at most); older ones count
+      # against the account's 500 MB of Packages storage.
+      - uses: actions/delete-package-versions@v5
+        with:
+          package-name: health-tracker
+          package-type: container
+          min-versions-to-keep: 10
 
   deploy:
     needs: build
