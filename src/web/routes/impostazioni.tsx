@@ -1,25 +1,14 @@
 import { Link, createFileRoute, useNavigate } from '@tanstack/react-router'
 import { useQueryClient } from '@tanstack/react-query'
 import { ask } from '@/web/components/Confirm'
-import {
-  exportMyData,
-  logout,
-  useChangePassword,
-  useCreateInvite,
-  useDeleteAccount,
-  useGoogleLink,
-  useInvites,
-  useLogoutOthers,
-  useMe,
-  useResendVerification,
-} from '@/web/lib/auth'
+import { exportMyData, logout, useCreateInvite, useDeleteAccount, useGoogleLink, useInvites, useLogoutOthers, useMe, useSendDeleteCode } from '@/web/lib/auth'
 import { GoogleButton } from '@/web/components/GoogleButton'
 import { Sheet } from '@/web/components/Sheet'
 import { webAppUrl } from '@/web/lib/api'
 import { saveFile, shareText } from '@/web/lib/share'
 import { useState, type ReactNode } from 'react'
 import { Screen } from '@/web/components/Pager'
-import { Button, Field, PasswordInput, Segmented } from '@/web/components/ui'
+import { Button, Field, Input, Segmented } from '@/web/components/ui'
 import { hapticsOn, setHaptics } from '@/web/lib/haptics'
 import { isMuted, setMuted } from '@/web/lib/sound'
 import { holdOverrun, setHoldOverrun } from '@/web/lib/workout-prefs'
@@ -172,66 +161,6 @@ async function forceUpdate() {
   }
 }
 
-// Change the password: the current one is needed; every other device is signed out.
-function PasswordRow({ hasPassword }: { hasPassword: boolean }) {
-  const [open, setOpen] = useState(false)
-  const [current, setCurrent] = useState('')
-  const [next, setNext] = useState('')
-  const [done, setDone] = useState(false)
-  const change = useChangePassword()
-  const close = () => {
-    setOpen(false)
-    setCurrent('')
-    setNext('')
-    change.reset()
-  }
-  return (
-    <>
-      <button type="button" onClick={() => setOpen(true)} className="flex w-full items-center justify-between py-1.5 text-left text-sm font-semibold">
-        <span>
-          {hasPassword ? 'Cambia password' : 'Imposta una password'}
-          {done && <span className="block text-[11px] font-normal text-neutral-500">Password salvata: gli altri dispositivi sono stati disconnessi</span>}
-          {!hasPassword && !done && <span className="block text-[11px] font-normal text-neutral-500">Ora entri solo con Google</span>}
-        </span>
-        <span className="text-neutral-400">›</span>
-      </button>
-      {open && (
-        <Sheet title={hasPassword ? 'Cambia password' : 'Imposta una password'} onClose={close}>
-          <form
-            className="space-y-4"
-            onSubmit={(e) => {
-              e.preventDefault()
-              change.mutate(
-                { current, next },
-                {
-                  onSuccess: () => {
-                    setDone(true)
-                    close()
-                  },
-                },
-              )
-            }}
-          >
-            {hasPassword && (
-              <Field label="Password attuale">
-                <PasswordInput autoComplete="current-password" value={current} onChange={(e) => setCurrent(e.target.value)} required />
-              </Field>
-            )}
-            <Field label="Nuova password" hint="almeno 8 caratteri">
-              <PasswordInput autoComplete="new-password" minLength={8} value={next} onChange={(e) => setNext(e.target.value)} required />
-            </Field>
-            <p className="text-xs text-neutral-500">Gli altri dispositivi verranno disconnessi; questo resta connesso.</p>
-            {change.error && <p className="text-sm text-red-600">{change.error.message}</p>}
-            <Button type="submit" disabled={change.isPending} className="w-full">
-              {change.isPending ? '…' : 'Cambia password'}
-            </Button>
-          </form>
-        </Sheet>
-      )}
-    </>
-  )
-}
-
 // Sign out every device but this one (a lost phone, a shared computer).
 function LogoutOthersRow() {
   const logoutOthers = useLogoutOthers()
@@ -256,8 +185,8 @@ function LogoutOthersRow() {
   )
 }
 
-// Google linked to this account: sign in with one tap. Unlinking needs a password to fall back on.
-function GoogleRow({ google, hasPassword }: { google: string | null; hasPassword: boolean }) {
+// Google linked to this account: sign in with one tap (the email code always works too).
+function GoogleRow({ google }: { google: string | null }) {
   const { link, unlink } = useGoogleLink()
   const error = (link.error ?? unlink.error)?.message
   if (!google)
@@ -273,18 +202,16 @@ function GoogleRow({ google, hasPassword }: { google: string | null; hasPassword
         <span className="block font-semibold">Google collegato</span>
         <span className="block truncate text-[11px] text-neutral-500">{error ?? google}</span>
       </span>
-      {hasPassword && (
-        <button
-          type="button"
-          disabled={unlink.isPending}
-          onClick={() =>
-            ask('Scollegare Google?', { message: 'Potrai sempre entrare con email e password.', confirmLabel: 'Scollega' }).then((ok) => ok && unlink.mutate())
-          }
-          className="shrink-0 text-xs font-semibold text-neutral-500"
-        >
-          Scollega
-        </button>
-      )}
+      <button
+        type="button"
+        disabled={unlink.isPending}
+        onClick={() =>
+          ask('Scollegare Google?', { message: 'Potrai sempre entrare con un codice via email.', confirmLabel: 'Scollega' }).then((ok) => ok && unlink.mutate())
+        }
+        className="shrink-0 text-xs font-semibold text-neutral-500"
+      >
+        Scollega
+      </button>
     </div>
   )
 }
@@ -312,15 +239,14 @@ function ExportRow() {
   )
 }
 
-// GDPR erasure (and withdrawing consent): the account and all its data, after the password. Not for the owner.
-function DeleteAccountRow({ owner, hasPassword }: { owner: boolean; hasPassword: boolean }) {
+// GDPR erasure (and withdrawing consent): the account and all its data, after a code sent by email. Not for the owner.
+function DeleteAccountRow({ owner }: { owner: boolean }) {
   const navigate = useNavigate()
   const qc = useQueryClient()
   const [open, setOpen] = useState(false)
-  const [password, setPassword] = useState('')
+  const [code, setCode] = useState('')
+  const sendCode = useSendDeleteCode()
   const del = useDeleteAccount()
-  if (!owner && !hasPassword)
-    return <p className="py-1.5 text-[11px] text-neutral-500">Per eliminare l’account imposta prima una password (serve a confermare che sei tu).</p>
   if (owner)
     return <p className="py-1.5 text-[11px] text-neutral-500">L’account principale non si elimina da qui: contiene i dati originali dell’app e gli inviti.</p>
   return (
@@ -330,56 +256,52 @@ function DeleteAccountRow({ owner, hasPassword }: { owner: boolean; hasPassword:
       </button>
       {open && (
         <Sheet title="Elimina account" onClose={() => setOpen(false)}>
-          <form
-            className="space-y-4"
-            onSubmit={(e) => {
-              e.preventDefault()
-              del.mutate(password, {
-                onSuccess: () => {
-                  qc.clear()
-                  navigate({ to: '/accedi' })
-                },
-              })
-            }}
-          >
+          <div className="space-y-4">
             <p className="text-sm text-neutral-700">
               Spariscono subito profilo, pesate, misure, diario, piani, schede, allenamenti e chat con il coach; dalle copie di sicurezza entro 30 giorni. Non
               si può annullare. Se vuoi tenerne una copia, prima usa “Scarica i miei dati”.
             </p>
-            <Field label="Password, per conferma">
-              <PasswordInput autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} required />
-            </Field>
-            {del.error && <p className="text-sm text-red-600">{del.error.message}</p>}
-            <Button type="submit" variant="danger" disabled={del.isPending || !password} className="w-full">
-              {del.isPending ? '…' : 'Elimina tutto'}
-            </Button>
-          </form>
+            {!sendCode.isSuccess ? (
+              <>
+                {sendCode.error && <p className="text-sm text-red-600">{sendCode.error.message}</p>}
+                <Button type="button" variant="danger" disabled={sendCode.isPending} onClick={() => sendCode.mutate()} className="w-full">
+                  {sendCode.isPending ? '…' : 'Mandami il codice per confermare'}
+                </Button>
+              </>
+            ) : (
+              <form
+                className="space-y-4"
+                onSubmit={(e) => {
+                  e.preventDefault()
+                  del.mutate(code, {
+                    onSuccess: () => {
+                      qc.clear()
+                      navigate({ to: '/accedi' })
+                    },
+                  })
+                }}
+              >
+                <Field label="Codice ricevuto via email">
+                  <Input
+                    inputMode="numeric"
+                    autoComplete="one-time-code"
+                    maxLength={6}
+                    value={code}
+                    onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                    className="text-center font-display text-2xl tracking-[0.4em]"
+                    required
+                  />
+                </Field>
+                {del.error && <p className="text-sm text-red-600">{del.error.message}</p>}
+                <Button type="submit" variant="danger" disabled={del.isPending || code.length < 6} className="w-full">
+                  {del.isPending ? '…' : 'Elimina tutto'}
+                </Button>
+              </form>
+            )}
+          </div>
         </Sheet>
       )}
     </>
-  )
-}
-
-// The address is not confirmed yet: without it a forgotten password cannot be recovered.
-function VerifyEmailRow() {
-  const resend = useResendVerification()
-  return (
-    <button
-      type="button"
-      disabled={resend.isPending || resend.isSuccess}
-      onClick={() => resend.mutate()}
-      className="flex w-full items-center justify-between py-1.5 text-left text-sm font-semibold"
-    >
-      <span>
-        Email non confermata
-        <span className="block text-[11px] font-normal text-neutral-500">
-          {resend.isSuccess
-            ? 'Link inviato: controlla la posta (vale 24 ore)'
-            : (resend.error?.message ?? 'Serve per recuperare la password. Tocca per ricevere di nuovo il link')}
-        </span>
-      </span>
-      <span className="text-neutral-400">›</span>
-    </button>
   )
 }
 
@@ -407,8 +329,7 @@ function AccountGroup() {
   return (
     <Group title="Account">
       <p className="truncate py-1 text-sm text-neutral-600">{me.data?.email ?? '…'}</p>
-      {me.data && !me.data.emailVerified && <VerifyEmailRow />}
-      {me.data && <GoogleRow google={me.data.google} hasPassword={me.data.hasPassword} />}
+      {me.data && <GoogleRow google={me.data.google} />}
       {me.data?.isAdmin && (
         <button
           type="button"
@@ -425,7 +346,6 @@ function AccountGroup() {
           <span className="text-neutral-400">›</span>
         </button>
       )}
-      {me.data && <PasswordRow hasPassword={me.data.hasPassword} />}
       <LogoutOthersRow />
       <ExportRow />
       <Link to="/privacy" className="flex items-center justify-between py-1.5 text-sm font-semibold">
@@ -446,7 +366,7 @@ function AccountGroup() {
       >
         Esci
       </button>
-      {me.data && <DeleteAccountRow owner={me.data.isAdmin} hasPassword={me.data.hasPassword} />}
+      {me.data && <DeleteAccountRow owner={me.data.isAdmin} />}
     </Group>
   )
 }

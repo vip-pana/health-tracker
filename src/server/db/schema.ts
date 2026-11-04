@@ -478,7 +478,8 @@ export const users = sqliteTable(
     id: integer('id').primaryKey({ autoIncrement: true }),
     // Lowercased and trimmed before saving: the login is case-insensitive.
     email: text('email').notNull(),
-    // Bun.password (argon2id); NO_PASSWORD for accounts made with Google only.
+    // Not used any more (sign-in is by email code or Google since 2026-11-04); always '!' and kept only
+    // so the column does not need a table rebuild.
     passwordHash: text('password_hash').notNull(),
     // Can create invites.
     isAdmin: integer('is_admin', { mode: 'boolean' }).notNull().default(false),
@@ -487,7 +488,7 @@ export const users = sqliteTable(
     // asks before anything else.
     consentAt: integer('consent_at', { mode: 'timestamp' }),
     consentVersion: text('consent_version'),
-    // The user proved the address is theirs (link in the confirmation email, a password reset, or Google).
+    // The user proved the address is theirs (an email code or Google): always, since accounts are made that way.
     emailVerifiedAt: integer('email_verified_at', { mode: 'timestamp' }),
     createdAt: integer('created_at', { mode: 'timestamp' })
       .notNull()
@@ -558,22 +559,29 @@ export const userIdentities = sqliteTable(
   (t) => [uniqueIndex('user_identities_subject').on(t.provider, t.subject), index('user_identities_user').on(t.userId)],
 )
 
-// One-time links sent by email: password reset (30 minutes) and email confirmation (24 hours). Only the
-// SHA-256 of the token is stored; a used or expired link does nothing.
+// Sign-in by email: one message carries a 6-digit code (typed in the app, which on an iPhone Home screen
+// cannot receive the link) and a link (one tap from a computer). Both end in the same row. Only SHA-256
+// hashes are stored; 10 minutes, one use, 5 wrong codes and it is gone.
+// - login: an existing account signs in;
+// - signup: an invite in progress; the account is created only when the code is confirmed (so a mistyped
+//   email does not burn the invite), hence no user yet: email and invite are kept here;
+// - delete: confirms deleting the account.
 export const emailTokens = sqliteTable(
   'email_tokens',
   {
     id: integer('id').primaryKey({ autoIncrement: true }),
-    userId: integer('user_id')
-      .notNull()
-      .references(() => users.id, { onDelete: 'cascade' }),
-    kind: text('kind', { enum: ['reset', 'verify'] }).notNull(),
+    userId: integer('user_id').references(() => users.id, { onDelete: 'cascade' }),
+    kind: text('kind', { enum: ['login', 'signup', 'delete'] }).notNull(),
+    email: text('email').notNull(),
+    inviteId: integer('invite_id').references(() => invites.id, { onDelete: 'cascade' }),
     tokenHash: text('token_hash').notNull(),
+    codeHash: text('code_hash').notNull(),
+    attempts: integer('attempts').notNull().default(0),
     expiresAt: integer('expires_at', { mode: 'timestamp' }).notNull(),
     usedAt: integer('used_at', { mode: 'timestamp' }),
     createdAt: integer('created_at', { mode: 'timestamp' })
       .notNull()
       .default(sql`(unixepoch())`),
   },
-  (t) => [uniqueIndex('email_tokens_hash').on(t.tokenHash), index('email_tokens_user').on(t.userId, t.kind)],
+  (t) => [uniqueIndex('email_tokens_hash').on(t.tokenHash), index('email_tokens_email').on(t.email, t.kind)],
 )

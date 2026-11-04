@@ -5,6 +5,7 @@ import { app } from '@/server/app'
 import { db } from '@/server/db/client'
 import { exercises, invites, userIdentities, users } from '@/server/db/schema'
 import { useGoogleKeysForTests } from '@/server/auth/google'
+import { lastCode, loginWithCode, settle } from './helpers'
 
 // Tokens signed with a key of ours, accepted in place of Google's for these tests.
 const WEB = 'web-client.apps.googleusercontent.com'
@@ -63,33 +64,32 @@ describe('Continua con Google', () => {
     expect(await (await call('/auth/google', { idToken }, null)).json()).toEqual({ error: 'google_not_registered' })
   })
 
-  test('sign-up from an invite with Google, then sign in with it; no password works for that account', async () => {
+  test('sign-up from an invite with Google, then sign in with it; unlinking leaves the email code', async () => {
     const { code } = (await (await call('/auth/invites', {})).json()) as { code: string }
     const idToken = await sign({ sub: 'friend-1', email: 'Friend@Gmail.com' })
     const signup = await call('/auth/google/signup', { idToken, code, consent: true, adult: true }, null)
     expect(signup.status).toBe(201)
     const { token } = (await signup.json()) as { token: string }
     const me = (await (await app.request('/api/auth/me', { headers: { authorization: `Bearer ${token}` } })).json()) as Record<string, unknown>
-    expect(me).toMatchObject({ email: 'friend@gmail.com', isAdmin: false, hasPassword: false, google: 'friend@gmail.com' })
+    expect(me).toMatchObject({ email: 'friend@gmail.com', isAdmin: false, google: 'friend@gmail.com' })
 
     // The iOS app's token (other audience) signs in too.
     const fromIos = await sign({ sub: 'friend-1', email: 'friend@gmail.com', aud: 'ios-client.apps.googleusercontent.com' })
     expect((await call('/auth/google', { idToken: fromIos }, null)).status).toBe(200)
-    // No password to guess, and Google cannot be unlinked (it would lock them out).
-    expect((await call('/auth/login', { email: 'friend@gmail.com', password: '!' }, null)).status).toBe(401)
-    expect(await (await call('/auth/google/link', {}, token, 'DELETE')).json()).toEqual({ error: 'google_no_password' })
+    // Unlinking is always allowed: the emailed code still gets them in.
+    expect(await (await call('/auth/google/link', {}, token, 'DELETE')).json()).toMatchObject({ google: null })
+    expect(await loginWithCode('friend@gmail.com')).toBeTruthy()
   })
 
   test('the owner links Google from Impostazioni; the same Google account cannot be linked twice', async () => {
     const idToken = await sign({ sub: 'owner-google', email: 'owner@gmail.com' })
     const linked = await call('/auth/google/link', { idToken })
-    expect(await linked.json()).toMatchObject({ id: 1, google: 'owner@gmail.com', hasPassword: true })
+    expect(await linked.json()).toMatchObject({ id: 1, google: 'owner@gmail.com' })
     expect((await call('/auth/google', { idToken }, null)).status).toBe(200)
 
     const { code } = (await (await call('/auth/invites', {})).json()) as { code: string }
     expect(await (await call('/auth/google/signup', { idToken, code, consent: true, adult: true }, null)).json()).toEqual({ error: 'email_taken' })
 
-    // Unlinking works for an account that still has a password.
     expect(await (await call('/auth/google/link', {}, undefined, 'DELETE')).json()).toMatchObject({ google: null })
   })
 
@@ -113,19 +113,19 @@ describe('Continua con Google', () => {
     expect((await call('/auth/google/signup', { idToken, code, consent: true }, null)).status).toBe(400)
   })
 
-  test('an account made with Google sets its first password without a current one, then can delete itself', async () => {
+  test('an account made with Google deletes itself with an emailed code, Google link included', async () => {
     const { code } = (await (await call('/auth/invites', {})).json()) as { code: string }
-    const idToken = await sign({ sub: 'sets-password', email: 'setspw@gmail.com' })
+    const idToken = await sign({ sub: 'deletes-itself', email: 'deletes@gmail.com' })
     const { token } = (await (await call('/auth/google/signup', { idToken, code, consent: true, adult: true }, null)).json()) as { token: string }
-    expect(await (await call('/auth/delete-account', { password: '' }, token)).json()).toEqual({ error: 'wrong_password' })
-    expect((await call('/auth/password', { next: 'una-password' }, token)).status).toBe(200)
-    expect(await (await call('/auth/delete-account', { password: 'una-password' }, token)).json()).toEqual({ ok: true })
+    await call('/auth/delete-account/start', {}, token)
+    await settle()
+    expect(await (await call('/auth/delete-account', { code: lastCode('deletes@gmail.com').code }, token)).json()).toEqual({ ok: true })
     expect(
       db
         .select()
         .from(userIdentities)
         .all()
-        .some((i) => i.subject === 'sets-password'),
+        .some((i) => i.subject === 'deletes-itself'),
     ).toBe(false)
   })
 })

@@ -18,20 +18,18 @@ import { Route as PrivacyRouteImport } from './routes/privacy'
 import { Route as SpesaRouteImport } from './routes/spesa'
 import { Route as StoricoRouteImport } from './routes/storico'
 import { Route as AccediGoogleRouteImport } from './routes/accedi_.google'
-import { Route as AccediRecuperoRouteImport } from './routes/accedi_.recupero'
 import { Route as AllenamentoIndexRouteImport } from './routes/allenamento.index'
 import { Route as AllenamentoProgressiRouteImport } from './routes/allenamento.progressi'
 import { Route as CoachIndexRouteImport } from './routes/coach.index'
 import { Route as CoachIdRouteImport } from './routes/coach.$id'
 import { Route as CoachChatRouteImport } from './routes/coach.chat'
+import { Route as EntraTokenRouteImport } from './routes/entra.$token'
 import { Route as InvitoCodeRouteImport } from './routes/invito.$code'
 import { Route as PianoIndexRouteImport } from './routes/piano.index'
 import { Route as PianoSettimanaRouteImport } from './routes/piano.settimana'
 import { Route as ProfiloIndexRouteImport } from './routes/profilo.index'
 import { Route as ProfiloModificaRouteImport } from './routes/profilo.modifica'
 import { Route as ProgressiIndexRouteImport } from './routes/progressi.index'
-import { Route as ReimpostaTokenRouteImport } from './routes/reimposta.$token'
-import { Route as VerificaTokenRouteImport } from './routes/verifica.$token'
 import { Route as AllenamentoFaticaIdRouteImport } from './routes/allenamento.fatica.$id'
 import { Route as AllenamentoSchedeIndexRouteImport } from './routes/allenamento.schede.index'
 import { Route as AllenamentoSchedeIdRouteImport } from './routes/allenamento.schede.$id'
@@ -85,11 +83,6 @@ const AccediGoogleRoute = AccediGoogleRouteImport.update({
   path: '/accedi/google',
   getParentRoute: () => rootRouteImport,
 } as any)
-const AccediRecuperoRoute = AccediRecuperoRouteImport.update({
-  id: '/accedi_/recupero',
-  path: '/accedi/recupero',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const AllenamentoIndexRoute = AllenamentoIndexRouteImport.update({
   id: '/allenamento/',
   path: '/allenamento/',
@@ -113,6 +106,11 @@ const CoachIdRoute = CoachIdRouteImport.update({
 const CoachChatRoute = CoachChatRouteImport.update({
   id: '/coach/chat',
   path: '/coach/chat',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const EntraTokenRoute = EntraTokenRouteImport.update({
+  id: '/entra/$token',
+  path: '/entra/$token',
   getParentRoute: () => rootRouteImport,
 } as any)
 const InvitoCodeRoute = InvitoCodeRouteImport.update({
@@ -143,16 +141,6 @@ const ProfiloModificaRoute = ProfiloModificaRouteImport.update({
 const ProgressiIndexRoute = ProgressiIndexRouteImport.update({
   id: '/progressi/',
   path: '/progressi/',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ReimpostaTokenRoute = ReimpostaTokenRouteImport.update({
-  id: '/reimposta/$token',
-  path: '/reimposta/$token',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const VerificaTokenRoute = VerificaTokenRouteImport.update({
-  id: '/verifica/$token',
-  path: '/verifica/$token',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AllenamentoFaticaIdRoute = AllenamentoFaticaIdRouteImport.update({
@@ -202,15 +190,13 @@ export interface FileRoutesByFullPath {
   '/spesa': typeof SpesaRoute
   '/storico': typeof StoricoRoute
   '/accedi/google': typeof AccediGoogleRoute
-  '/accedi/recupero': typeof AccediRecuperoRoute
   '/allenamento/progressi': typeof AllenamentoProgressiRoute
   '/coach/$id': typeof CoachIdRoute
   '/coach/chat': typeof CoachChatRoute
+  '/entra/$token': typeof EntraTokenRoute
   '/invito/$code': typeof InvitoCodeRoute
   '/piano/settimana': typeof PianoSettimanaRoute
   '/profilo/modifica': typeof ProfiloModificaRoute
-  '/reimposta/$token': typeof ReimpostaTokenRoute
-  '/verifica/$token': typeof VerificaTokenRoute
   '/allenamento/': typeof AllenamentoIndexRoute
   '/coach/': typeof CoachIndexRoute
   '/piano/': typeof PianoIndexRoute
@@ -234,15 +220,13 @@ export interface FileRoutesByTo {
   '/spesa': typeof SpesaRoute
   '/storico': typeof StoricoRoute
   '/accedi/google': typeof AccediGoogleRoute
-  '/accedi/recupero': typeof AccediRecuperoRoute
   '/allenamento/progressi': typeof AllenamentoProgressiRoute
   '/coach/$id': typeof CoachIdRoute
   '/coach/chat': typeof CoachChatRoute
+  '/entra/$token': typeof EntraTokenRoute
   '/invito/$code': typeof InvitoCodeRoute
   '/piano/settimana': typeof PianoSettimanaRoute
   '/profilo/modifica': typeof ProfiloModificaRoute
-  '/reimposta/$token': typeof ReimpostaTokenRoute
-  '/verifica/$token': typeof VerificaTokenRoute
   '/allenamento': typeof AllenamentoIndexRoute
   '/coach': typeof CoachIndexRoute
   '/piano': typeof PianoIndexRoute
@@ -267,15 +251,13 @@ export interface FileRoutesById {
   '/spesa': typeof SpesaRoute
   '/storico': typeof StoricoRoute
   '/accedi_/google': typeof AccediGoogleRoute
-  '/accedi_/recupero': typeof AccediRecuperoRoute
   '/allenamento/progressi': typeof AllenamentoProgressiRoute
   '/coach/$id': typeof CoachIdRoute
   '/coach/chat': typeof CoachChatRoute
+  '/entra/$token': typeof EntraTokenRoute
   '/invito/$code': typeof InvitoCodeRoute
   '/piano/settimana': typeof PianoSettimanaRoute
   '/profilo/modifica': typeof ProfiloModificaRoute
-  '/reimposta/$token': typeof ReimpostaTokenRoute
-  '/verifica/$token': typeof VerificaTokenRoute
   '/allenamento/': typeof AllenamentoIndexRoute
   '/coach/': typeof CoachIndexRoute
   '/piano/': typeof PianoIndexRoute
@@ -301,15 +283,13 @@ export interface FileRouteTypes {
     | '/spesa'
     | '/storico'
     | '/accedi/google'
-    | '/accedi/recupero'
     | '/allenamento/progressi'
     | '/coach/$id'
     | '/coach/chat'
+    | '/entra/$token'
     | '/invito/$code'
     | '/piano/settimana'
     | '/profilo/modifica'
-    | '/reimposta/$token'
-    | '/verifica/$token'
     | '/allenamento/'
     | '/coach/'
     | '/piano/'
@@ -333,15 +313,13 @@ export interface FileRouteTypes {
     | '/spesa'
     | '/storico'
     | '/accedi/google'
-    | '/accedi/recupero'
     | '/allenamento/progressi'
     | '/coach/$id'
     | '/coach/chat'
+    | '/entra/$token'
     | '/invito/$code'
     | '/piano/settimana'
     | '/profilo/modifica'
-    | '/reimposta/$token'
-    | '/verifica/$token'
     | '/allenamento'
     | '/coach'
     | '/piano'
@@ -365,15 +343,13 @@ export interface FileRouteTypes {
     | '/spesa'
     | '/storico'
     | '/accedi_/google'
-    | '/accedi_/recupero'
     | '/allenamento/progressi'
     | '/coach/$id'
     | '/coach/chat'
+    | '/entra/$token'
     | '/invito/$code'
     | '/piano/settimana'
     | '/profilo/modifica'
-    | '/reimposta/$token'
-    | '/verifica/$token'
     | '/allenamento/'
     | '/coach/'
     | '/piano/'
@@ -398,15 +374,13 @@ export interface RootRouteChildren {
   SpesaRoute: typeof SpesaRoute
   StoricoRoute: typeof StoricoRoute
   AccediGoogleRoute: typeof AccediGoogleRoute
-  AccediRecuperoRoute: typeof AccediRecuperoRoute
   AllenamentoProgressiRoute: typeof AllenamentoProgressiRoute
   CoachIdRoute: typeof CoachIdRoute
   CoachChatRoute: typeof CoachChatRoute
+  EntraTokenRoute: typeof EntraTokenRoute
   InvitoCodeRoute: typeof InvitoCodeRoute
   PianoSettimanaRoute: typeof PianoSettimanaRoute
   ProfiloModificaRoute: typeof ProfiloModificaRoute
-  ReimpostaTokenRoute: typeof ReimpostaTokenRoute
-  VerificaTokenRoute: typeof VerificaTokenRoute
   AllenamentoIndexRoute: typeof AllenamentoIndexRoute
   CoachIndexRoute: typeof CoachIndexRoute
   PianoIndexRoute: typeof PianoIndexRoute
@@ -486,13 +460,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AccediGoogleRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/accedi_/recupero': {
-      id: '/accedi_/recupero'
-      path: '/accedi/recupero'
-      fullPath: '/accedi/recupero'
-      preLoaderRoute: typeof AccediRecuperoRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/allenamento/': {
       id: '/allenamento/'
       path: '/allenamento'
@@ -526,6 +493,13 @@ declare module '@tanstack/react-router' {
       path: '/coach/chat'
       fullPath: '/coach/chat'
       preLoaderRoute: typeof CoachChatRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/entra/$token': {
+      id: '/entra/$token'
+      path: '/entra/$token'
+      fullPath: '/entra/$token'
+      preLoaderRoute: typeof EntraTokenRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/invito/$code': {
@@ -568,20 +542,6 @@ declare module '@tanstack/react-router' {
       path: '/progressi'
       fullPath: '/progressi/'
       preLoaderRoute: typeof ProgressiIndexRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/reimposta/$token': {
-      id: '/reimposta/$token'
-      path: '/reimposta/$token'
-      fullPath: '/reimposta/$token'
-      preLoaderRoute: typeof ReimpostaTokenRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/verifica/$token': {
-      id: '/verifica/$token'
-      path: '/verifica/$token'
-      fullPath: '/verifica/$token'
-      preLoaderRoute: typeof VerificaTokenRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/allenamento/fatica/$id': {
@@ -646,15 +606,13 @@ const rootRouteChildren: RootRouteChildren = {
   SpesaRoute: SpesaRoute,
   StoricoRoute: StoricoRoute,
   AccediGoogleRoute: AccediGoogleRoute,
-  AccediRecuperoRoute: AccediRecuperoRoute,
   AllenamentoProgressiRoute: AllenamentoProgressiRoute,
   CoachIdRoute: CoachIdRoute,
   CoachChatRoute: CoachChatRoute,
+  EntraTokenRoute: EntraTokenRoute,
   InvitoCodeRoute: InvitoCodeRoute,
   PianoSettimanaRoute: PianoSettimanaRoute,
   ProfiloModificaRoute: ProfiloModificaRoute,
-  ReimpostaTokenRoute: ReimpostaTokenRoute,
-  VerificaTokenRoute: VerificaTokenRoute,
   AllenamentoIndexRoute: AllenamentoIndexRoute,
   CoachIndexRoute: CoachIndexRoute,
   PianoIndexRoute: PianoIndexRoute,

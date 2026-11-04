@@ -2,7 +2,7 @@ import { Link, createFileRoute, useNavigate } from '@tanstack/react-router'
 import { AuthForm } from '@/web/components/AuthForm'
 import { Loading } from '@/web/components/ui'
 import { GoogleButton } from '@/web/components/GoogleButton'
-import { useGoogleSignUp, useInviteCheck, useSignUp } from '@/web/lib/auth'
+import { useGoogleSignUp, useInviteCheck, useSendSignUpCode, useSignUpWithCode } from '@/web/lib/auth'
 
 export const Route = createFileRoute('/invito/$code')({ component: Invite })
 
@@ -11,7 +11,8 @@ function Invite() {
   const { code } = Route.useParams()
   const navigate = useNavigate()
   const check = useInviteCheck(code)
-  const signUp = useSignUp()
+  const send = useSendSignUpCode()
+  const verify = useSignUpWithCode()
   const google = useGoogleSignUp()
   const done = () => navigate({ to: '/benvenuto' })
 
@@ -30,13 +31,15 @@ function Invite() {
     <AuthForm
       kicker="Sei stato invitato"
       title="Crea il tuo account"
-      intro="I tuoi dati restano tuoi: nessun altro li vede."
-      submitLabel="Crea account"
-      newPassword
+      intro="Niente password: ti mandiamo un codice via email. I tuoi dati restano tuoi, nessun altro li vede."
+      submitLabel="Mandami il codice"
       consent
-      pending={signUp.isPending || google.isPending}
-      error={(signUp.error ?? google.error)?.message}
-      onSubmit={(v) => signUp.mutate({ ...v, code }, { onSuccess: done })}
+      sendCode={{
+        run: (email, next) => send.mutate({ code, email }, { onSuccess: next }),
+        pending: send.isPending,
+        error: (send.error ?? google.error)?.message,
+      }}
+      verifyCode={{ run: (email, c) => verify.mutate({ email, code: c }, { onSuccess: done }), pending: verify.isPending, error: verify.error?.message }}
       alt={(ready) => <GoogleButton purpose={{ kind: 'signup', code }} disabled={!ready} onToken={(t) => google.mutate({ ...t, code }, { onSuccess: done })} />}
     />
   )

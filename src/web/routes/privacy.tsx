@@ -35,8 +35,7 @@ function Privacy() {
       <Section title="Quali dati">
         <ul className="list-disc space-y-1 pl-5">
           <li>
-            <b>Account</b>: email (e se l’hai confermata), password (salvata solo come impronta cifrata, nessuno può leggerla), data del consenso; se usi
-            “Continua con Google”, l’identificativo del tuo account Google.
+            <b>Account</b>: email, data del consenso; se usi “Continua con Google”, l’identificativo del tuo account Google.
           </li>
           <li>
             <b>Dati sulla salute e sul corpo</b>: sesso, data di nascita, altezza, peso, misure, livello di attività, obiettivo, preferenze ed esclusioni
@@ -86,8 +85,8 @@ function Privacy() {
             contatti o altri dati). Google sa che hai usato questo accesso; vale anche la sua informativa. Puoi scollegarlo da Impostazioni.
           </li>
           <li>
-            <b>Resend, Inc.</b> (USA): invia le email dell’app (link per reimpostare la password e per confermare l’indirizzo). Riceve solo il tuo indirizzo
-            email e il testo del messaggio. Trasferimento coperto dalle clausole contrattuali standard.
+            <b>Resend, Inc.</b> (USA): invia le email dell’app (i codici per entrare, iscriversi o eliminare l’account). Riceve solo il tuo indirizzo email e il
+            testo del messaggio. Trasferimento coperto dalle clausole contrattuali standard.
           </li>
           <li>
             <b>Regolo.ai</b> (fornitore europeo, server nell’UE): il modello di intelligenza artificiale del coach. Quando usi il coach gli arrivano i dati che
@@ -129,9 +128,9 @@ function Privacy() {
 
       <Section title="Sicurezza">
         <p>
-          Connessione sempre cifrata, password salvate con argon2, sessioni e inviti salvati solo come impronte, copie di sicurezza cifrate, iscrizione solo su
-          invito e limiti ai tentativi di accesso. In caso di violazione dei dati che ti riguardi, te lo comunico e, quando serve, lo segnalo al Garante entro
-          72 ore.
+          Connessione sempre cifrata, nessuna password (si entra con un codice via email o con Google), sessioni, inviti e codici salvati solo come impronte,
+          copie di sicurezza cifrate, iscrizione solo su invito e limiti ai tentativi di accesso. In caso di violazione dei dati che ti riguardi, te lo comunico
+          e, quando serve, lo segnalo al Garante entro 72 ore.
         </p>
       </Section>
 

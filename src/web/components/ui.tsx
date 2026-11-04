@@ -1,4 +1,4 @@
-import { useState, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type TextareaHTMLAttributes } from 'react'
+import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode, TextareaHTMLAttributes } from 'react'
 
 const cx = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(' ')
 
@@ -28,29 +28,6 @@ export function Input({ className, ...props }: InputHTMLAttributes<HTMLInputElem
       )}
       {...props}
     />
-  )
-}
-
-// A password field with an eye to show what was typed (on a phone a typo is easy and invisible).
-export function PasswordInput({ className, ...props }: Omit<InputHTMLAttributes<HTMLInputElement>, 'type'>) {
-  const [shown, setShown] = useState(false)
-  return (
-    <div className="relative">
-      <Input {...props} type={shown ? 'text' : 'password'} autoCapitalize="none" autoCorrect="off" spellCheck={false} className={cx('pr-12', className)} />
-      <button
-        type="button"
-        onClick={() => setShown((v) => !v)}
-        aria-label={shown ? 'Nascondi password' : 'Mostra password'}
-        aria-pressed={shown}
-        className="absolute inset-y-0 right-0 flex w-12 items-center justify-center text-neutral-500"
-      >
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden className="size-5">
-          <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z" />
-          <circle cx="12" cy="12" r="3" />
-          {shown && <path d="M3 3l18 18" />}
-        </svg>
-      </button>
-    </div>
   )
 }
 

@@ -38,7 +38,7 @@ const SECTIONS: { value: Section; label: string }[] = [
 // Signed out: only the login and invite pages, alone on the screen; anything else goes to the login.
 function Layout() {
   const path = useRouterState({ select: (s) => s.location.pathname })
-  const open = path === '/accedi' || ['/accedi/', '/invito/', '/reimposta/', '/verifica/'].some((p) => path.startsWith(p)) || path === '/privacy'
+  const open = path === '/accedi' || ['/accedi/', '/invito/', '/entra/'].some((p) => path.startsWith(p)) || path === '/privacy'
   if (open)
     return (
       <div data-section="progressi">

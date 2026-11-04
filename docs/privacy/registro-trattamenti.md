@@ -17,8 +17,8 @@ Progetto personale, gratuito, per persone invitate. Nessun responsabile della pr
 | Finalità | Fornire l'app: calcolo dei target, diario alimentare, piani, lista della spesa, schede e sessioni di allenamento, coach AI. |
 | Base giuridica | Art. 6.1.b (servizio richiesto). Dati sulla salute: consenso esplicito, art. 9.2.a (dato all'iscrizione, con data e versione dell'informativa in `users.consent_at` / `consent_version`). |
 | Interessati | Il titolare e le persone che invita (maggiorenni). |
-| Dati | Account (email, impronta argon2 della password). Salute e corpo: sesso, data di nascita, altezza, peso, misure, livello di attività, obiettivo, preferenze ed esclusioni alimentari, esperienza, attrezzatura, infortuni, note. Diario, piani, schede, sessioni, fatica, note, chat con il coach e proposte. Endpoint delle notifiche push. |
-| Destinatari (responsabili) | Resend, Inc. (USA) — invio delle email dell'app (reimpostazione password, conferma dell'indirizzo): riceve indirizzo e testo; clausole contrattuali standard. Google (solo per chi sceglie "Continua con Google": verifica dell'identità, riceviamo email e identificativo dell'account, tabella `user_identities`). Cloudflare, Inc. — rete, HTTPS, protezione, tunnel, DNS; backup cifrati su R2 (cifrati prima dell'invio: Cloudflare non li legge). Regolo.ai — modello AI del coach, server UE, nessuna conservazione dopo la risposta. |
+| Dati | Account (email; nessuna password dal 2026-11-04: si entra con un codice via email o con Google). Salute e corpo: sesso, data di nascita, altezza, peso, misure, livello di attività, obiettivo, preferenze ed esclusioni alimentari, esperienza, attrezzatura, infortuni, note. Diario, piani, schede, sessioni, fatica, note, chat con il coach e proposte. Endpoint delle notifiche push. |
+| Destinatari (responsabili) | Resend, Inc. (USA) — invio delle email dell'app (codici per entrare, iscriversi, eliminare l'account): riceve indirizzo e testo; clausole contrattuali standard. Google (solo per chi sceglie "Continua con Google": verifica dell'identità, riceviamo email e identificativo dell'account, tabella `user_identities`). Cloudflare, Inc. — rete, HTTPS, protezione, tunnel, DNS; backup cifrati su R2 (cifrati prima dell'invio: Cloudflare non li legge). Regolo.ai — modello AI del coach, server UE, nessuna conservazione dopo la risposta. |
 | Trasferimenti extra-UE | Cloudflare (USA): EU-US Data Privacy Framework e clausole contrattuali standard (DPA incluso nei termini Cloudflare). |
 | Conservazione | Finché l'account esiste. Eliminazione: subito dal database; dai backup entro 30 giorni (R2 30 giorni, locali 14). Sessioni: 180 giorni dall'ultimo uso. |
 | Dove | Server domestico del titolare in Italia (`victus`, Docker), raggiungibile tramite Cloudflare Tunnel; amministrazione solo via Tailscale. |
@@ -33,7 +33,7 @@ Progetto personale, gratuito, per persone invitate. Nessun responsabile della pr
 
 ## Misure di sicurezza (art. 32)
 
-HTTPS ovunque (HSTS, TLS ≥ 1.2); password con argon2; token di sessione e codici d'invito salvati solo come SHA-256; ogni query filtra per utente (test `tests/isolation.test.ts`); iscrizione solo su invito; limiti ai tentativi (per indirizzo, per email+indirizzo, regola di rate limiting Cloudflare su `/api/auth/`); nessuna porta aperta sul router (tunnel in uscita); backup notturni cifrati (chiave nel password manager); segreti solo nel `.env` di victus.
+HTTPS ovunque (HSTS, TLS ≥ 1.2); nessuna password (codici via email da 6 cifre, 10 minuti, 5 tentativi); token di sessione, codici d'invito e codici via email salvati solo come SHA-256; ogni query filtra per utente (test `tests/isolation.test.ts`); iscrizione solo su invito; limiti ai tentativi (per indirizzo, per email+indirizzo, regola di rate limiting Cloudflare su `/api/auth/`); nessuna porta aperta sul router (tunnel in uscita); backup notturni cifrati (chiave nel password manager); segreti solo nel `.env` di victus.
 
 ## Diritti degli interessati
 
@@ -49,7 +49,7 @@ Non svolta: dati sulla salute ma di poche persone invitate, nessun trattamento s
 2. **Valutare**: quali dati, di chi, da quando; rischio per le persone.
 3. **Annotare** qui sotto la violazione (anche se non va notificata).
 4. **Notificare al Garante entro 72 ore** dalla scoperta, se c'è un rischio per le persone: servizio online del Garante (garanteprivacy.it → Data breach).
-5. **Avvisare gli interessati** senza ritardo se il rischio è elevato (dati sulla salute esposti: quasi sempre sì), dicendo cosa è successo e cosa fare (es. cambiare la password).
+5. **Avvisare gli interessati** senza ritardo se il rischio è elevato (dati sulla salute esposti: quasi sempre sì), dicendo cosa è successo e cosa fare (es. uscire da tutti i dispositivi).
 
 ### Registro delle violazioni
 

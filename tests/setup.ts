@@ -20,3 +20,8 @@ app.request = ((input: string | Request | URL, init?: RequestInit, ...rest: unkn
   if (!headers.has('authorization')) headers.set('authorization', `Bearer ${TOKEN}`)
   return (request as (...a: unknown[]) => Response | Promise<Response>)(input, { ...init, headers }, ...rest)
 }) as typeof app.request
+
+// No test ever sends a real email: they all land in this outbox (codes and links are read back from it).
+const { useEmailSenderForTests } = await import('@/server/email')
+const { outbox } = await import('./helpers')
+useEmailSenderForTests(async (e) => void outbox.push(e))

@@ -27,15 +27,15 @@ describe('public site', () => {
     expect((await from('203.0.113.8')).status).toBe(200)
   })
 
-  test('wrong passwords from one address across many emails are stopped too', async () => {
-    const login = (email: string) =>
-      app.request('/api/auth/login', {
+  test('wrong codes from one address across many emails are stopped too', async () => {
+    const verify = (email: string) =>
+      app.request('/api/auth/email/verify', {
         method: 'POST',
         headers: { authorization: '', 'cf-connecting-ip': '198.51.100.9', 'content-type': 'application/json' },
-        body: JSON.stringify({ email, password: 'sbagliata' }),
+        body: JSON.stringify({ email, code: '123456' }),
       })
-    for (let i = 0; i < 30; i++) expect((await login(`utente${i}@example.com`)).status).toBe(401)
-    expect((await login('ancora@example.com')).status).toBe(429)
+    for (let i = 0; i < 30; i++) expect((await verify(`utente${i}@example.com`)).status).toBe(400)
+    expect((await verify('ancora@example.com')).status).toBe(429)
   })
 
   test('health is public, the backup details only for the signed-in owner', async () => {

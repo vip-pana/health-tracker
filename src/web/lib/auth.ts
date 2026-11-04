@@ -25,19 +25,23 @@ function useStart<V>(fn: (v: V) => Promise<{ token: string }>) {
   })
 }
 
-type Credentials = { email: string; password: string }
-// New accounts: the two boxes of the sign-up form (consent to health data, 18 or older).
-type NewAccount = Credentials & { consent: true; adult: true }
+// The two boxes of every new account (consent to health data, 18 or older).
+const boxes = { consent: true, adult: true } as const
 
-export const useLogin = () => useStart(async (json: Credentials) => unwrap(await a.login.$post({ json })))
-export const useSetup = () => useStart(async (json: NewAccount) => unwrap(await a.setup.$post({ json })))
-export const useSignUp = () => useStart(async (json: NewAccount & { code: string }) => unwrap(await a.signup.$post({ json })))
+// Sign-in and sign-up by email: step 1 sends the code, step 2 (the code, or the link) starts the session.
+export const useSetup = () => useStart(async (email: string) => unwrap(await a.setup.$post({ json: { email, ...boxes } })))
+export const useSendLoginCode = () => useMutation({ mutationFn: async (email: string) => unwrap(await a.email.start.$post({ json: { email } })) })
+export const useLoginWithCode = () => useStart(async (json: { email: string; code: string }) => unwrap(await a.email.verify.$post({ json })))
+export const useSendSignUpCode = () =>
+  useMutation({ mutationFn: async (json: { code: string; email: string }) => unwrap(await a.signup.start.$post({ json: { ...json, ...boxes } })) })
+export const useSignUpWithCode = () => useStart(async (json: { email: string; code: string }) => unwrap(await a.signup.verify.$post({ json })))
+export const useSignInWithLink = () => useStart(async (token: string) => unwrap(await a.email.link.$post({ json: { token } })))
 
 type GoogleToken = { idToken: string; nonce: string }
 
 export const useGoogleLogin = () => useStart(async (json: GoogleToken) => unwrap(await a.google.$post({ json })))
 export const useGoogleSignUp = () =>
-  useStart(async (json: GoogleToken & { code: string }) => unwrap(await a.google.signup.$post({ json: { ...json, consent: true, adult: true } })))
+  useStart(async (json: GoogleToken & { code: string }) => unwrap(await a.google.signup.$post({ json: { ...json, ...boxes } })))
 
 // Link or unlink Google on the signed-in account (Impostazioni → Account).
 export function useGoogleLink() {
@@ -48,20 +52,6 @@ export function useGoogleLink() {
     unlink: useMutation({ mutationFn: async () => unwrap(await a.google.link.$delete()), onSuccess: done }),
   }
 }
-
-// "Password dimenticata?" and the emailed links.
-export const useForgotPassword = () => useMutation({ mutationFn: async (email: string) => unwrap(await a.forgot.$post({ json: { email } })) })
-export const useResetCheck = (token: string) =>
-  useQuery({ queryKey: ['auth', 'reset', token], queryFn: async () => unwrap(await a.reset[':token'].$get({ param: { token } })), retry: false })
-export const useResetPassword = () => useStart(async (json: { token: string; password: string }) => unwrap(await a.reset.$post({ json })))
-export function useConfirmEmail() {
-  const qc = useQueryClient()
-  return useMutation({
-    mutationFn: async (token: string) => unwrap(await a['verify-email'].$post({ json: { token } })),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['auth', 'me'] }),
-  })
-}
-export const useResendVerification = () => useMutation({ mutationFn: async () => unwrap(await a['verify-email'].send.$post()) })
 
 export const useInvites = (enabled: boolean) => useQuery({ queryKey: ['auth', 'invites'], queryFn: async () => unwrap(await a.invites.$get()), enabled })
 
@@ -84,10 +74,11 @@ export function useGiveConsent() {
 // "Scarica i miei dati": the whole export, as a JSON string (saved or shared by lib/share.ts).
 export const exportMyData = async () => JSON.stringify(unwrap(await a.export.$get()) as unknown, null, 2)
 
-/** "Elimina account e dati": needs the password; on success the session is gone with the account. */
+// "Elimina account e dati": a confirmation code by email, then the code; on success the session is gone with the account.
+export const useSendDeleteCode = () => useMutation({ mutationFn: async () => unwrap(await a['delete-account'].start.$post()) })
 export function useDeleteAccount() {
   return useMutation({
-    mutationFn: async (password: string) => unwrap(await a['delete-account'].$post({ json: { password } })),
+    mutationFn: async (code: string) => unwrap(await a['delete-account'].$post({ json: { code } })),
     onSuccess: () => {
       disablePush()
       forgetSession()
@@ -95,7 +86,6 @@ export function useDeleteAccount() {
   })
 }
 
-export const useChangePassword = () => useMutation({ mutationFn: async (json: { current: string; next: string }) => unwrap(await a.password.$post({ json })) })
 export const useLogoutOthers = () => useMutation({ mutationFn: async () => unwrap(await a['logout-others'].$post()) })
 
 /** Ends the session on the server and forgets it here; the caller then goes to /accedi. */
