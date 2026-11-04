@@ -14,6 +14,7 @@ import { progressRoutes } from './routes/progress'
 import { seedExercises } from './exercise-seed'
 import { lastBackup } from './backup'
 import { authRoutes, publicAuthRoutes } from './routes/auth'
+import { cspReportRoute, cspReportsRoute } from './csp'
 import { asUser } from './auth/user'
 import { getUser, userForToken } from './auth/accounts'
 import { users } from './db/schema'
@@ -55,6 +56,8 @@ const api = new Hono()
   })
   // Login, sign-up from an invite and first setup work without a session…
   .route('/auth', publicAuthRoutes)
+  // CSP violation reports, posted by browsers without a session (see csp.ts).
+  .route('/', cspReportRoute)
   // …everything after this needs one: "Authorization: Bearer <token>" (the app keeps it in localStorage;
   // a header and not a cookie, because the iOS app calls from another origin). The request then runs
   // as that user (see auth/user.ts).
@@ -65,6 +68,7 @@ const api = new Hono()
     return asUser(userId, next)
   })
   .route('/auth', authRoutes)
+  .route('/', cspReportsRoute)
   .route('/foods', foodRoutes)
   .route('/push', pushRoutes)
   .route('/plans', planRoutes)

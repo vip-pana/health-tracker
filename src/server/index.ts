@@ -1,6 +1,8 @@
 import { serveStatic } from 'hono/bun'
 import { app } from './app'
 import { startBackups } from './backup'
+import { readFileSync } from 'node:fs'
+import { cspHeaderName, cspPolicy } from './csp'
 
 const port = Number(process.env.PORT ?? 3000)
 
@@ -11,6 +13,12 @@ if (process.env.NODE_ENV === 'production') {
     await next()
     if (c.req.path.startsWith('/api/')) return
     c.header('Cache-Control', c.req.path.startsWith('/assets/') ? 'public, max-age=31536000, immutable' : 'no-cache')
+  })
+  // Pages carry the Content Security Policy (see csp.ts), computed once from the built index.html.
+  const policy = cspPolicy(readFileSync('./dist/index.html', 'utf8'))
+  app.use('/*', async (c, next) => {
+    await next()
+    if (!c.req.path.startsWith('/api/')) c.header(cspHeaderName(), policy)
   })
   // Serve the built SPA; unknown page paths fall back to index.html for client routing.
   app.use('/*', serveStatic({ root: './dist' }))
