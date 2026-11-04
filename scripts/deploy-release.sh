@@ -79,6 +79,11 @@ log "Recreating the app on $VERSION"
 env_set APP_VERSION "$VERSION"
 # Only the app: recreating the tailscale sidecar could change the node and the phone's address.
 "${COMPOSE[@]}" up -d app || rollback
+# The public site's tunnel, when enabled in .env (COMPOSE_PROFILES=tunnel): started if missing, left
+# alone if it is already running. Named explicitly it would start even without the profile, hence the check.
+if grep -qE '^COMPOSE_PROFILES=.*\btunnel\b' "$ENV_FILE"; then
+  "${COMPOSE[@]}" up -d cloudflared || printf '\033[33m%s\033[0m\n' "warning: the Cloudflare tunnel did not start (the site is down, the tailnet address still works)" >&2
+fi
 
 log "Waiting for /api/health to report $VERSION (max ${HEALTH_TIMEOUT}s)"
 deadline=$((SECONDS + HEALTH_TIMEOUT))

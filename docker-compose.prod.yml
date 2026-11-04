@@ -1,4 +1,5 @@
-# Production on victus (the box at home): https://health-tracker.<tailnet>.ts.net
+# Production on victus (the box at home): the public site through a Cloudflare Tunnel (profile
+# "tunnel", see below and README), plus https://health-tracker.<tailnet>.ts.net on the tailnet.
 #
 #   ./scripts/deploy-release.sh 1.2.0     # what the Release workflow runs after a release
 #
@@ -47,6 +48,22 @@ services:
     volumes:
       # The SQLite file, vapid.json and backups/ (nightly copies) live here on the host.
       - ${HEALTH_TRACKER_DATA_DIR:-~/health-tracker-data}:/data
+
+  # The public site: an outbound tunnel to Cloudflare, which serves the domain with HTTPS. No port is
+  # opened on the router; Cloudflare sends the requests down the tunnel to the app on localhost:3000
+  # (the public hostname → http://localhost:3000 mapping lives in the Cloudflare dashboard).
+  # Off until COMPOSE_PROFILES=tunnel and CLOUDFLARE_TUNNEL_TOKEN are in .env.
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    profiles: [tunnel]
+    restart: unless-stopped
+    command: tunnel --no-autoupdate run
+    network_mode: service:tailscale
+    depends_on:
+      tailscale:
+        condition: service_healthy
+    environment:
+      TUNNEL_TOKEN: ${CLOUDFLARE_TUNNEL_TOKEN:-}
 
 volumes:
   tailscale-state:

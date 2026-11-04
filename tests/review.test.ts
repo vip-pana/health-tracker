@@ -159,8 +159,10 @@ describe('chat', () => {
     const after = (await ok.json()) as Msg[]
     expect(after.map((m) => `${m.role}:${m.kind}`)).toEqual(['user:text', 'assistant:text', 'assistant:proposal'])
     expect(after[2]!.proposal).toMatchObject({ kind: 'scheda', origin: 'chat' })
-    // Accepting twice does not start a second draft.
-    expect((await app.request(`/api/coach/chat/${all[2]!.id}/accept`, { method: 'POST' })).status).toBe(429)
+    // Accepting twice does not start a second draft: 429 while the first runs, 404 once it has become the
+    // draft's card (which one depends on how fast the mocked draft fails).
+    expect([404, 429]).toContain((await app.request(`/api/coach/chat/${all[2]!.id}/accept`, { method: 'POST' })).status)
+    expect(db.select().from(aiProposals).all()).toHaveLength(1)
     await Bun.sleep(20)
     fetchSpy.mockRestore()
   })

@@ -1,4 +1,4 @@
-import { Hono } from 'hono'
+import { Hono, type Context } from 'hono'
 import { zValidator } from '@hono/zod-validator'
 import { z } from 'zod'
 import {
@@ -19,11 +19,20 @@ import { uid } from '../auth/user'
 // Phones' autocomplete may add spaces around the email: trimmed before it is checked.
 const credentials = z.object({ email: z.string().trim().pipe(z.email().max(200)), password: z.string().min(MIN_PASSWORD).max(200) })
 
-// Failed logins per email in the last 15 minutes (in memory: a restart only resets the count).
+/*
+  Wrong guesses, counted in memory for 15 minutes (a restart only resets them). Two counters, so neither
+  a slow guess at one account from many places nor a fast guess at many accounts from one place gets far:
+  - per email: 10 wrong passwords;
+  - per address: 30 wrong passwords or invite codes. Behind the Cloudflare tunnel every request reaches
+    the app from localhost: the visitor's address is in CF-Connecting-IP (set by Cloudflare).
+*/
 const WINDOW = 15 * 60_000
-const MAX_FAILS = 10
-const fails = new Map<string, number[]>()
-const recentFails = (email: string) => (fails.get(email) ?? []).filter((t) => Date.now() - t < WINDOW)
+const LIMITS = { email: 10, ip: 30 }
+const misses = new Map<string, number[]>()
+const recent = (key: string) => (misses.get(key) ?? []).filter((t) => Date.now() - t < WINDOW)
+const miss = (...keys: string[]) => keys.forEach((k) => misses.set(k, [...recent(k), Date.now()]))
+const clientIp = (c: Context) => `ip:${c.req.header('cf-connecting-ip') ?? 'direct'}`
+const blocked = (c: Context, email?: string) => recent(clientIp(c)).length >= LIMITS.ip || (!!email && recent(email).length >= LIMITS.email)
 
 const bearer = (header: string | undefined) => header?.match(/^Bearer (.+)$/)?.[1] ?? null
 
@@ -39,20 +48,29 @@ export const publicAuthRoutes = new Hono()
   .post('/login', zValidator('json', z.object({ email: z.string().max(200), password: z.string().max(200) })), async (c) => {
     const { email, password } = c.req.valid('json')
     const key = normalizeEmail(email)
-    if (recentFails(key).length >= MAX_FAILS) return c.json({ error: 'too_many_attempts' }, 429)
+    if (blocked(c, key)) return c.json({ error: 'too_many_attempts' }, 429)
     const token = await login(email, password)
     if (!token) {
-      fails.set(key, [...recentFails(key), Date.now()])
+      miss(key, clientIp(c))
       return c.json({ error: 'wrong_credentials' }, 401)
     }
-    fails.delete(key)
+    misses.delete(key)
     return c.json({ token }, 200)
   })
-  .get('/invite/:code', (c) => c.json({ valid: inviteValid(c.req.param('code')) }))
+  .get('/invite/:code', (c) => {
+    if (blocked(c)) return c.json({ error: 'too_many_attempts' }, 429)
+    const valid = inviteValid(c.req.param('code'))
+    if (!valid) miss(clientIp(c))
+    return c.json({ valid })
+  })
   .post('/signup', zValidator('json', credentials.extend({ code: z.string().min(1).max(100) })), async (c) => {
     const { code, email, password } = c.req.valid('json')
+    if (blocked(c)) return c.json({ error: 'too_many_attempts' }, 429)
     const r = await signUp(code, email, password)
-    if (r === 'invalid') return c.json({ error: 'invite_invalid' }, 400)
+    if (r === 'invalid') {
+      miss(clientIp(c))
+      return c.json({ error: 'invite_invalid' }, 400)
+    }
     if (r === 'taken') return c.json({ error: 'email_taken' }, 409)
     return c.json(r, 201)
   })

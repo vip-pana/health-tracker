@@ -1,5 +1,7 @@
 import { Hono } from 'hono'
 import { cors } from 'hono/cors'
+import { bodyLimit } from 'hono/body-limit'
+import { secureHeaders } from 'hono/secure-headers'
 import { db, sqlite } from './db/client'
 import { foodRoutes } from './routes/foods'
 import { pushRoutes } from './routes/push'
@@ -39,6 +41,9 @@ export const corsOrigins = (value = process.env.CORS_ORIGINS) =>
 
 const api = new Hono()
   .use(cors({ origin: corsOrigins() }))
+  // The site is public: no request body bigger than 1 MB (the largest real ones, a plan or a chat
+  // message, are a few kB).
+  .use(bodyLimit({ maxSize: 1024 * 1024, onError: (c) => c.json({ error: 'too_large' }, 413) }))
   .get('/health', (c) => {
     const row = sqlite.query('select 1 as ok').get() as { ok: number }
     return c.json({ status: 'ok', db: row.ok === 1, version: process.env.APP_VERSION ?? 'dev', backup: lastBackup })
@@ -65,7 +70,10 @@ const api = new Hono()
   .route('/coach', coachRoutes)
   .route('/progress', progressRoutes)
 
-export const app = new Hono().route('/api', api)
+// Every response, pages included (index.ts serves them on this same app): no framing by other sites,
+// HTTPS only from the first visit on (HSTS), no MIME sniffing, no referrer to other sites. No CSP: the
+// theme script in index.html is inline.
+export const app = new Hono().use(secureHeaders({ contentSecurityPolicy: undefined, crossOriginEmbedderPolicy: false })).route('/api', api)
 
 // Imported by the web client for end-to-end types (Hono RPC).
 export type AppType = typeof app

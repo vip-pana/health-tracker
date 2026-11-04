@@ -40,9 +40,26 @@ bun run app:open    # apre Xcode: scegli il telefono o un simulatore e premi Run
 - Firma: in Xcode, target App → Signing & Capabilities, scegli il tuo team. Con un account Apple gratuito l'app installata scade dopo 7 giorni; con l'Apple Developer Program (99 $/anno) dura un anno e si può usare TestFlight.
 - Icona e schermata di avvio si rigenerano da `public/icon*.svg` con `scripts/icons.sh`.
 
-## Produzione (victus, via Tailscale)
+## Produzione (victus)
 
-L'app gira su `victus` in `~/health-tracker`, all'indirizzo `https://health-tracker.tail134f9a.ts.net`. Il compose di produzione (`docker-compose.prod.yml`) affianca all'app un container Tailscale che le dà un nodo e un certificato propri. Sull'host non è pubblicata nessuna porta. Dati in `~/health-tracker-data` (`health.sqlite`, `vapid.json`, `backups/`).
+L'app gira su `victus` in `~/health-tracker`. Il compose di produzione (`docker-compose.prod.yml`) affianca all'app:
+- un container **Tailscale**, che le dà un nodo e un certificato propri: `https://health-tracker.tail134f9a.ts.net`, solo dalla tailnet;
+- un container **Cloudflare Tunnel** (`cloudflared`, profilo `tunnel`), per il **sito pubblico** sul tuo dominio.
+
+Sull'host non è pubblicata nessuna porta e sul router non se ne apre nessuna: il tunnel esce verso Cloudflare, che serve il dominio in HTTPS e passa le richieste all'app. Dati in `~/health-tracker-data` (`health.sqlite`, `vapid.json`, `backups/`).
+
+### Sito pubblico (Cloudflare Tunnel)
+
+Una volta sola:
+1. Su Cloudflare: il dominio (Domain Registration, oppure un dominio comprato altrove aggiunto a Cloudflare), poi **Zero Trust → Networks → Tunnels → Create a tunnel** (Cloudflared). Copia il token, non installare niente. **Public hostname**: il dominio → `HTTP` `localhost:3000`.
+2. Su victus, in `~/health-tracker/.env`:
+   ```
+   COMPOSE_PROFILES=tunnel
+   CLOUDFLARE_TUNNEL_TOKEN=<token>
+   ```
+3. Avvia il tunnel: `docker compose -f docker-compose.prod.yml up -d cloudflared` (da lì lo riavvia ogni deploy). In Cloudflare il tunnel passa a **Healthy** e il dominio risponde.
+
+Protezioni per il sito pubblico: login obbligatorio su tutte le API, iscrizione solo su invito, tentativi sbagliati limitati per email (10) e per indirizzo (30 tra password e codici d'invito, in 15 minuti; l'indirizzo vero arriva da Cloudflare in `CF-Connecting-IP`), richieste fino a 1 MB, header di sicurezza (HSTS, niente iframe da altri siti). Spegnere il sito: togli `tunnel` da `COMPOSE_PROFILES` e `docker compose -f docker-compose.prod.yml stop cloudflared`.
 
 ### Account
 
