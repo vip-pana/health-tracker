@@ -253,7 +253,7 @@ function EatOption({ date, slot, option, scale, onDone }: { date: string; slot: 
       </div>
       <ItemsEditor rows={rows} onChange={setRows} />
       {add.error && <p className="text-sm text-red-600">{add.error.message}</p>}
-      <div className="flex gap-2">
+      <div className="flex gap-2 pt-3">
         <Button
           className="flex-1"
           disabled={!rowsValid(rows) || add.isPending}
@@ -318,7 +318,7 @@ function OffPlan({ date, slot, onClose }: { date: string; slot: MealSlot; onClos
       )}
       {mode !== 'describe' && add.error && <p className="text-sm text-red-600">{add.error.message}</p>}
       {mode !== 'describe' && (
-        <div className="flex gap-2">
+        <div className="flex gap-2 pt-3">
           <Button
             className="flex-1"
             disabled={!row || !rowsValid([row]) || add.isPending}
@@ -462,7 +462,7 @@ function EditEntry({ entry, onClose }: { entry: DiaryEntry; onClose: () => void 
         </>
       )}
       {update.error && <p className="text-sm text-red-600">{update.error.message}</p>}
-      <div className="flex gap-2">
+      <div className="flex gap-2 pt-3">
         {/* A real submit: "Invio" on the keyboard saves too. */}
         <Button type="submit" className="flex-1" disabled={update.isPending}>
           Salva

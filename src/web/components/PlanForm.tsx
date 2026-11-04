@@ -28,7 +28,7 @@ export function PlanForm({
       </Field>
       <p className="text-xs text-neutral-500">Calorie e macro arrivano dal tuo profilo: il piano raccoglie le opzioni dei pasti.</p>
       {error && <p className="text-sm text-red-600">{error}</p>}
-      <div className="flex gap-2">
+      <div className="flex gap-2 pt-3">
         {onCancel && (
           <Button type="button" variant="secondary" onClick={onCancel}>
             Annulla

@@ -48,7 +48,7 @@ export function TodayWeight() {
               <Input inputMode="decimal" placeholder="Es. 76,3" value={value} onChange={(e) => setValue(e.target.value)} autoFocus required />
             </Field>
             {save.error && <p className="text-sm text-red-600">{save.error.message}</p>}
-            <Button type="submit" disabled={save.isPending || !parseDecimal(value)} className="w-full">
+            <Button type="submit" disabled={save.isPending || !parseDecimal(value)} className="mt-3 w-full">
               {save.isPending ? '…' : 'Salva'}
             </Button>
           </form>

@@ -47,7 +47,7 @@ export function DescribeMeal({ date, slot, onClose }: { date: string; slot: Meal
         <p className="text-xs text-neutral-500">L'AI stima porzioni da ristorante, olio compreso: poi controlli ogni piatto.</p>
         {estimate.isPending && <Waiting {...WAITS.stima} compact />}
         {estimate.error && <p className="text-sm text-red-600">{estimate.error.message}</p>}
-        <div className="flex gap-2">
+        <div className="flex gap-2 pt-3">
           <Button className="flex-1" disabled={text.trim().length < 3 || estimate.isPending} onClick={() => estimate.mutate(text.trim())}>
             Stima
           </Button>
@@ -92,7 +92,7 @@ export function DescribeMeal({ date, slot, onClose }: { date: string; slot: Meal
       {note && lines.length > 0 && <p className="text-xs text-neutral-500">{note}</p>}
       <p className="text-xs text-neutral-500">È una stima dell'AI: al ristorante può sbagliare del 20–30%.</p>
       {add.error && <p className="text-sm text-red-600">{add.error.message}</p>}
-      <div className="flex gap-2">
+      <div className="flex gap-2 pt-3">
         <Button variant="secondary" onClick={() => setLines(null)}>
           Riscrivi
         </Button>
