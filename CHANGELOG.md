@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.8.0](https://github.com/vip-pana/health-tracker/compare/v1.7.1...v1.8.0) (2026-11-04)
+
+
+### Features
+
+* Allenamento → Oggi shows the whole week, with the program's training days highlighted ([#19](https://github.com/vip-pana/health-tracker/issues/19)) ([68c9fcb](https://github.com/vip-pana/health-tracker/commit/68c9fcb1c8a0148fc3d7c5328c3f28326fc035f2))
+* ready to run as a public site — Cloudflare Tunnel on victus, limits per address, 1 MB bodies, security headers ([#21](https://github.com/vip-pana/health-tracker/issues/21)) ([93ab3ba](https://github.com/vip-pana/health-tracker/commit/93ab3ba2bb70a9562b87b2da60aec7be425459b3))
+
 ## [1.7.1](https://github.com/vip-pana/health-tracker/compare/v1.7.0...v1.7.1) (2026-11-03)
 
 
