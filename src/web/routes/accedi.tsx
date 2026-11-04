@@ -33,7 +33,7 @@ function SignIn() {
       title="Accedi"
       submitLabel="Accedi"
       pending={login.isPending}
-      error={login.error?.message ?? (status.error ? 'Server non raggiungibile: controlla la connessione (e Tailscale)' : null)}
+      error={login.error?.message ?? (status.error ? 'Server non raggiungibile: controlla la connessione' : null)}
       onSubmit={(v) => login.mutate(v, { onSuccess: done })}
       footer={<p className="text-center text-xs text-neutral-500">Non hai un account? Chiedi un invito a chi ti ha fatto conoscere l’app.</p>}
     />

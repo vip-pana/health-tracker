@@ -28,7 +28,7 @@ Configurazione in `.env` (vedi `.env.example`, Bun lo carica da solo). `REGOLO_A
 
 ## App iOS (NunMollapp)
 
-La stessa SPA dentro un'app nativa con [Capacitor](https://capacitorjs.com) (progetto Xcode in `ios/`, plugin con CocoaPods presi da `node_modules`: con Swift Package Manager il download dei framework di Capacitor si bloccava). **L'app carica le pagine dal server**, come la PWA: un rilascio aggiorna anche l'app (chiudila e riaprila, o Impostazioni → Aggiorna l'app). Da Xcode si reinstalla solo quando cambiano le parti native (plugin, icona, permessi, `capacitor.config.ts`). Sul telefono serve Tailscale attivo; se il server non risponde l'app mostra "Server non raggiungibile" con Riprova (`public/offline.html`).
+La stessa SPA dentro un'app nativa con [Capacitor](https://capacitorjs.com) (progetto Xcode in `ios/`, plugin con CocoaPods presi da `node_modules`: con Swift Package Manager il download dei framework di Capacitor si bloccava). **L'app carica le pagine dal server**, come la PWA: un rilascio aggiorna anche l'app (chiudila e riaprila, o Impostazioni → Aggiorna l'app). Da Xcode si reinstalla solo quando cambiano le parti native (plugin, icona, permessi, `capacitor.config.ts`). Carica da `https://nunmollapp.com` (il sito pubblico), quindi non serve Tailscale; se il server non risponde l'app mostra "Server non raggiungibile" con Riprova (`public/offline.html`).
 
 ```bash
 bun run app:build   # app normale: pagine dal server di produzione (+ cap sync ios)

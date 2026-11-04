@@ -15,7 +15,7 @@ export const pushRoutes = new Hono()
     zValidator('json', z.object({ endpoint: z.string().url(), keys: z.object({ p256dh: z.string().min(1), auth: z.string().min(1) }) })),
     (c) => {
       const { endpoint, keys } = c.req.valid('json')
-      // The page's own origin (browsers send it on POST): the https Tailscale address.
+      // The page's own origin (browsers send it on POST): the site's https address.
       vapidKeys(c.req.header('origin'))
       // An endpoint is one browser: if another account registered it before, it now belongs to whoever subscribes.
       db.insert(pushSubscriptions)

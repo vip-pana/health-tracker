@@ -9,7 +9,7 @@ import type { CapacitorConfig } from '@capacitor/cli'
   The bundled copy (webDir, `vite build --mode native`) only provides offline.html, shown when the
   server cannot be reached.
 */
-const PRODUCTION = 'https://health-tracker.tail134f9a.ts.net'
+const PRODUCTION = 'https://nunmollapp.com'
 const devUrl = process.env.CAP_DEV_URL
 
 const config: CapacitorConfig = {
