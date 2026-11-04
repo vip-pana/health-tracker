@@ -1,5 +1,17 @@
 # Changelog
 
+## [1.9.0](https://github.com/vip-pana/health-tracker/compare/v1.8.0...v1.9.0) (2026-11-04)
+
+
+### Features
+
+* the iOS app loads from https://nunmollapp.com, so the phone no longer needs Tailscale ([#22](https://github.com/vip-pana/health-tracker/issues/22)) ([d93efa5](https://github.com/vip-pana/health-tracker/commit/d93efa5674de4995fa76f24fd567c89d555fa8ca))
+
+
+### Bug Fixes
+
+* security review after going public — AI cap no longer resettable, safer login throttling, setup tailnet-only, push endpoints restricted, password change ([#24](https://github.com/vip-pana/health-tracker/issues/24)) ([391818b](https://github.com/vip-pana/health-tracker/commit/391818bd2a1bd3f7ce6e7568751836eb11dc00c6))
+
 ## [1.8.0](https://github.com/vip-pana/health-tracker/compare/v1.7.1...v1.8.0) (2026-11-04)
 
 
