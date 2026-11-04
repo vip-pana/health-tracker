@@ -1,5 +1,5 @@
 import { Sheet } from './Sheet'
-import { useState, type FormEvent } from 'react'
+import { useState } from 'react'
 import { SLOT_LABELS, sumMacros, type MealSlot, type OptionFit } from '@/shared/nutrition'
 import { useAddEntries, useDeleteEntry, useSkipMeal, useUpdateEntry, type DiaryEntry } from '@/web/lib/diary'
 import { buzz } from '@/web/lib/haptics'
@@ -320,36 +320,9 @@ function EatOption({
 
 // Off-plan: an everyday food or a quick entry (name + kcal).
 function OffPlan({ date, slot, onClose }: { date: string; slot: MealSlot; onClose: () => void }) {
-  const [mode, setMode] = useState<'product' | 'describe' | 'quick'>('product')
+  const [mode, setMode] = useState<'product' | 'describe'>('product')
   const [row, setRow] = useState<ItemRow | null>(null)
-  const [quick, setQuick] = useState({ label: '', kcal: '', protein: '', carbs: '', fat: '' })
   const add = useAddEntries(date)
-
-  const submitQuick = (e: FormEvent) => {
-    e.preventDefault()
-    const kcal = parseDecimal(quick.kcal)
-    if (!quick.label.trim() || kcal === null) return
-    add.mutate(
-      {
-        mealSlot: slot,
-        items: [
-          {
-            kind: 'quick',
-            label: quick.label.trim(),
-            kcal,
-            protein: parseDecimal(quick.protein) ?? 0,
-            carbs: parseDecimal(quick.carbs) ?? 0,
-            fat: parseDecimal(quick.fat) ?? 0,
-          },
-        ],
-      },
-      { onSuccess: onClose },
-    )
-  }
-  const q = (k: keyof typeof quick) => ({
-    value: quick[k],
-    onChange: (e: { target: { value: string } }) => setQuick((p) => ({ ...p, [k]: e.target.value })),
-  })
 
   return (
     <div className="space-y-3 rounded-2xl bg-neutral-100 p-3">
@@ -358,51 +331,28 @@ function OffPlan({ date, slot, onClose }: { date: string; slot: MealSlot; onClos
         options={[
           { value: 'product', label: 'Alimento' },
           { value: 'describe', label: 'Descrivi' },
-          { value: 'quick', label: 'Veloce' },
         ]}
         onChange={setMode}
       />
       {/* A restaurant meal or anything without a label: the AI estimates it dish by dish. */}
       {mode === 'describe' ? (
         <DescribeMeal date={date} slot={slot} onClose={onClose} />
-      ) : mode === 'product' ? (
-        row ? (
-          <div className="space-y-2">
-            <p className="truncate text-sm font-medium">{row.name}</p>
-            <Macros {...rowMacros(row)} />
-            <div>
-              <QuantityInput
-                compact
-                key={row.key}
-                product={row}
-                initial={row.quantity ? { amount: row.quantity, unit: 'base' } : undefined}
-                onChange={(quantity) => setRow((r) => r && { ...r, quantity })}
-              />
-            </div>
+      ) : row ? (
+        <div className="space-y-2">
+          <p className="truncate text-sm font-medium">{row.name}</p>
+          <Macros {...rowMacros(row)} />
+          <div>
+            <QuantityInput
+              compact
+              key={row.key}
+              product={row}
+              initial={row.quantity ? { amount: row.quantity, unit: 'base' } : undefined}
+              onChange={(quantity) => setRow((r) => r && { ...r, quantity })}
+            />
           </div>
-        ) : (
-          <ProductPicker onPick={(p) => setRow(rowFromProduct(p))} placeholder="Cerca un alimento (pane, pollo, yogurt…)" />
-        )
+        </div>
       ) : (
-        <form id={`quick-${slot}`} onSubmit={submitQuick} className="space-y-2">
-          <Field label="Cosa">
-            <Input required placeholder="es. Pizza margherita fuori" {...q('label')} />
-          </Field>
-          <div className="grid grid-cols-2 gap-2">
-            <Field label="Calorie (kcal)">
-              <Input required inputMode="decimal" {...q('kcal')} />
-            </Field>
-            <Field label="Proteine (g)">
-              <Input inputMode="decimal" {...q('protein')} />
-            </Field>
-            <Field label="Carboidrati (g)">
-              <Input inputMode="decimal" {...q('carbs')} />
-            </Field>
-            <Field label="Grassi (g)">
-              <Input inputMode="decimal" {...q('fat')} />
-            </Field>
-          </div>
-        </form>
+        <ProductPicker onPick={(p) => setRow(rowFromProduct(p))} placeholder="Cerca un alimento (pane, pollo, yogurt…)" />
       )}
       {mode !== 'describe' && add.error && <p className="text-sm text-red-600">{add.error.message}</p>}
       {mode !== 'describe' && (
@@ -410,21 +360,15 @@ function OffPlan({ date, slot, onClose }: { date: string; slot: MealSlot; onClos
           <Button variant="secondary" onClick={onClose}>
             Annulla
           </Button>
-          {mode === 'product' ? (
-            <Button
-              className="flex-1"
-              disabled={!row || !rowsValid([row]) || add.isPending}
-              onClick={() =>
-                row && add.mutate({ mealSlot: slot, items: [{ kind: 'product', productId: row.productId, quantity: row.quantity! }] }, { onSuccess: onClose })
-              }
-            >
-              Aggiungi
-            </Button>
-          ) : (
-            <Button type="submit" form={`quick-${slot}`} className="flex-1" disabled={add.isPending}>
-              Aggiungi
-            </Button>
-          )}
+          <Button
+            className="flex-1"
+            disabled={!row || !rowsValid([row]) || add.isPending}
+            onClick={() =>
+              row && add.mutate({ mealSlot: slot, items: [{ kind: 'product', productId: row.productId, quantity: row.quantity! }] }, { onSuccess: onClose })
+            }
+          >
+            Aggiungi
+          </Button>
         </div>
       )}
     </div>

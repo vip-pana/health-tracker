@@ -39,7 +39,7 @@ export function ProductPicker({ onPick, placeholder = 'Aggiungi un alimento' }: 
               </button>
             </li>
           ))}
-          {hits.length === 0 && <li className="px-3 py-2.5 text-sm text-neutral-500">Nessun alimento: usa "Veloce" con nome e kcal.</li>}
+          {hits.length === 0 && <li className="px-3 py-2.5 text-sm text-neutral-500">Nessun alimento: prova con "Descrivi", stima l'AI.</li>}
         </ul>
       )}
     </div>
