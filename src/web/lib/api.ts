@@ -40,6 +40,8 @@ const ERRORS: Record<string, string> = {
   coach_disabled: 'Coach non configurato (manca REGOLO_API_KEY)',
   coach_busy: 'Il coach sta già preparando una proposta: aspetta che finisca',
   coach_daily_limit: 'Limite di proposte del coach raggiunto per oggi: riprova domani',
+  coach_app_limit: 'Il coach ha raggiunto il limite giornaliero dell’app: riprova domani',
+  too_large: 'Richiesta troppo grande',
   coach_chat_limit: 'Limite di messaggi al coach raggiunto per oggi: riprova domani',
   not_a_draft: 'La proposta non è più una bozza',
   not_failed: 'Questa proposta non è in errore',
@@ -52,6 +54,8 @@ const ERRORS: Record<string, string> = {
   email_taken: 'Esiste già un account con questa email',
   already_set_up: 'L’account principale esiste già: accedi',
   forbidden: 'Non hai i permessi per farlo',
+  wrong_password: 'La password attuale non è giusta',
+  setup_tailnet_only: 'L’account principale si crea solo dalla rete di casa (Tailscale)',
 }
 
 // Hono RPC types every status a route can return; keep only the 2xx body and throw on the rest.

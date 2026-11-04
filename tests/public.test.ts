@@ -37,4 +37,11 @@ describe('public site', () => {
     for (let i = 0; i < 30; i++) expect((await login(`utente${i}@example.com`)).status).toBe(401)
     expect((await login('ancora@example.com')).status).toBe(429)
   })
+
+  test('health is public, the backup details only for the signed-in owner', async () => {
+    const anon = (await (await app.request('/api/health', { headers: { authorization: '' } })).json()) as Record<string, unknown>
+    expect(Object.keys(anon).sort()).toEqual(['db', 'status', 'version'])
+    const owner = (await (await app.request('/api/health')).json()) as Record<string, unknown>
+    expect('backup' in owner).toBe(true)
+  })
 })

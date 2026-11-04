@@ -439,14 +439,14 @@ export const bodyMeasurements = sqliteTable(
 
 export type BodyMeasurement = typeof bodyMeasurements.$inferSelect
 
-// One row per paid AI call that is not a coach message or proposal (meal estimates), so the
-// daily cap survives restarts.
+// One row per short paid AI call (a chat message, a meal estimate), for the daily caps. Never deleted
+// by the user: clearing the chat must not reset the count.
 export const aiCalls = sqliteTable(
   'ai_calls',
   {
     id: integer('id').primaryKey({ autoIncrement: true }),
     userId: userId(),
-    kind: text('kind', { enum: ['stima_pasto'] }).notNull(),
+    kind: text('kind', { enum: ['stima_pasto', 'chat'] }).notNull(),
     createdAt: integer('created_at', { mode: 'timestamp' })
       .notNull()
       .default(sql`(unixepoch())`),

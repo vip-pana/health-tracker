@@ -15,7 +15,7 @@ import { seedExercises } from './exercise-seed'
 import { lastBackup } from './backup'
 import { authRoutes, publicAuthRoutes } from './routes/auth'
 import { asUser } from './auth/user'
-import { userForToken } from './auth/accounts'
+import { getUser, userForToken } from './auth/accounts'
 import { users } from './db/schema'
 
 // Keep every account's exercise catalog current (user 1 also before the owner has signed up).
@@ -44,9 +44,14 @@ const api = new Hono()
   // The site is public: no request body bigger than 1 MB (the largest real ones, a plan or a chat
   // message, are a few kB).
   .use(bodyLimit({ maxSize: 1024 * 1024, onError: (c) => c.json({ error: 'too_large' }, 413) }))
+  // Public: is it up, which version (the deploy waits for it). The last backup (file names, storage
+  // errors) only for the owner, signed in.
   .get('/health', (c) => {
     const row = sqlite.query('select 1 as ok').get() as { ok: number }
-    return c.json({ status: 'ok', db: row.ok === 1, version: process.env.APP_VERSION ?? 'dev', backup: lastBackup })
+    const token = c.req.header('authorization')?.match(/^Bearer (.+)$/)?.[1]
+    const userId = token ? userForToken(token) : null
+    const owner = userId ? !!getUser(userId)?.isAdmin : false
+    return c.json({ status: 'ok', db: row.ok === 1, version: process.env.APP_VERSION ?? 'dev', ...(owner && { backup: lastBackup }) })
   })
   // Login, sign-up from an invite and first setup work without a session…
   .route('/auth', publicAuthRoutes)

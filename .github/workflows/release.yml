@@ -45,8 +45,11 @@ jobs:
       version: ${{ steps.meta.outputs.version }}
     steps:
       - id: meta
+        # Through env, never pasted into the script: a dispatch input with a quote would otherwise run as code.
+        env:
+          TAG: ${{ inputs.tag || needs.release-please.outputs.tag }}
         run: |
-          tag='${{ inputs.tag || needs.release-please.outputs.tag }}'
+          tag="$TAG"
           [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::bad tag $tag"; exit 1; }
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
           echo "version=${tag#v}" >> "$GITHUB_OUTPUT"

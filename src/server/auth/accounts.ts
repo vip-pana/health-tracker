@@ -1,4 +1,4 @@
-import { and, count, eq, gt, isNull, sql } from 'drizzle-orm'
+import { and, count, eq, gt, isNull, ne, sql } from 'drizzle-orm'
 import { db } from '../db/client'
 import { invites, sessions, users } from '../db/schema'
 import { seedExercises } from '../exercise-seed'
@@ -7,6 +7,25 @@ const DAY = 86_400_000
 const SESSION_DAYS = 180
 const INVITE_DAYS = 14
 export const MIN_PASSWORD = 8
+
+/*
+  argon2 is slow and takes ~64 MB on purpose, and login/sign-up can be called by anyone: at most a few
+  hashes at a time, the rest is refused (HashBusy → 429) instead of piling up and starving the box.
+*/
+export class HashBusy extends Error {}
+const MAX_HASHES = 4
+let hashing = 0
+async function slot<T>(fn: () => Promise<T>): Promise<T> {
+  if (hashing >= MAX_HASHES) throw new HashBusy('busy')
+  hashing++
+  try {
+    return await fn()
+  } finally {
+    hashing--
+  }
+}
+const hashPassword = (password: string) => slot(() => Bun.password.hash(password))
+const checkPassword = (password: string, hash: string) => slot(() => Bun.password.verify(password, hash))
 
 export const normalizeEmail = (email: string) => email.trim().toLowerCase()
 
@@ -54,7 +73,7 @@ export const endSession = (token: string) =>
 export async function setupOwner(email: string, password: string) {
   if (!needsSetup()) return null
   db.insert(users)
-    .values({ id: 1, email: normalizeEmail(email), passwordHash: await Bun.password.hash(password), isAdmin: true })
+    .values({ id: 1, email: normalizeEmail(email), passwordHash: await hashPassword(password), isAdmin: true })
     .run()
   return newSession(1)
 }
@@ -66,7 +85,7 @@ export async function login(email: string, password: string) {
     .where(eq(users.email, normalizeEmail(email)))
     .get()
   // Verify against a dummy hash when the email is unknown, so both cases take the same time.
-  const ok = await Bun.password.verify(password, user?.passwordHash ?? DUMMY_HASH)
+  const ok = await checkPassword(password, user?.passwordHash ?? DUMMY_HASH)
   return user && ok ? newSession(user.id) : null
 }
 const DUMMY_HASH = await Bun.password.hash('not-a-real-password')
@@ -91,7 +110,9 @@ export const inviteValid = (code: string) => !!openInvite(code)
 
 /** A new account from an invite: 'invalid' (used, expired, unknown), 'taken' (email exists) or the session token. */
 export async function signUp(code: string, email: string, password: string): Promise<'invalid' | 'taken' | { token: string }> {
-  const passwordHash = await Bun.password.hash(password)
+  // A wrong code costs nothing: checked before the (slow) hash, and again inside the transaction.
+  if (!openInvite(code)) return 'invalid'
+  const passwordHash = await hashPassword(password)
   const address = normalizeEmail(email)
   return db.transaction((tx) => {
     const invite = openInvite(code)
@@ -119,3 +140,23 @@ export const listInvites = (userId: number) =>
     .where(eq(invites.userId, userId))
     .orderBy(sql`${invites.id} desc`)
     .all()
+
+/** Change the password (the current one is required) and sign out every other device. */
+export async function changePassword(userId: number, current: string, next: string, keepToken: string): Promise<'ok' | 'wrong_password'> {
+  const user = db.select().from(users).where(eq(users.id, userId)).get()
+  if (!user || !(await checkPassword(current, user.passwordHash))) return 'wrong_password'
+  db.update(users)
+    .set({ passwordHash: await hashPassword(next) })
+    .where(eq(users.id, userId))
+    .run()
+  endOtherSessions(userId, keepToken)
+  return 'ok'
+}
+
+/** Sign out every device but this one ("Esci da tutti gli altri dispositivi"). */
+export const endOtherSessions = (userId: number, keepToken: string) =>
+  db
+    .delete(sessions)
+    .where(and(eq(sessions.userId, userId), ne(sessions.tokenHash, hash(keepToken))))
+    .returning({ id: sessions.id })
+    .all().length

@@ -14,7 +14,8 @@ export const asUser = <T>(userId: number, fn: () => T): T => store.run({ userId 
 export function uid(): number {
   const ctx = store.getStore()
   if (ctx) return ctx.userId
-  // Only tests/setup.ts sets this, so tests can call server functions directly; never set in production.
-  if (process.env.HT_TEST_USER) return Number(process.env.HT_TEST_USER)
+  // Only tests/setup.ts sets this, so tests can call server functions directly. Ignored in production,
+  // where a stray line in .env must never make background work run as some user.
+  if (process.env.HT_TEST_USER && process.env.NODE_ENV !== 'production') return Number(process.env.HT_TEST_USER)
   throw new Error('uid() called outside a signed-in request')
 }

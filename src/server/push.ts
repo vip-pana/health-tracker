@@ -72,6 +72,8 @@ export function scheduleRest(tag: string, at: number, message: PushMessage) {
   cancelRest(tag)
   const delay = at - Date.now()
   if (delay <= 0 || delay > MAX_DELAY) return false
+  // A handful of pending timers per user is plenty (one rest at a time in practice).
+  if (pendingRests().length >= 10) return false
   const key = keyOf(tag)
   timers.set(
     key,

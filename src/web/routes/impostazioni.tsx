@@ -1,12 +1,13 @@
 import { Link, createFileRoute, useNavigate } from '@tanstack/react-router'
 import { useQueryClient } from '@tanstack/react-query'
 import { ask } from '@/web/components/Confirm'
-import { logout, useCreateInvite, useInvites, useMe } from '@/web/lib/auth'
+import { logout, useChangePassword, useCreateInvite, useInvites, useLogoutOthers, useMe } from '@/web/lib/auth'
+import { Sheet } from '@/web/components/Sheet'
 import { webAppUrl } from '@/web/lib/api'
 import { shareText } from '@/web/lib/share'
 import { useState, type ReactNode } from 'react'
 import { Screen } from '@/web/components/Pager'
-import { Segmented } from '@/web/components/ui'
+import { Button, Field, Input, Segmented } from '@/web/components/ui'
 import { hapticsOn, setHaptics } from '@/web/lib/haptics'
 import { isMuted, setMuted } from '@/web/lib/sound'
 import { holdOverrun, setHoldOverrun } from '@/web/lib/workout-prefs'
@@ -159,6 +160,87 @@ async function forceUpdate() {
   }
 }
 
+// Change the password: the current one is needed; every other device is signed out.
+function PasswordRow() {
+  const [open, setOpen] = useState(false)
+  const [current, setCurrent] = useState('')
+  const [next, setNext] = useState('')
+  const [done, setDone] = useState(false)
+  const change = useChangePassword()
+  const close = () => {
+    setOpen(false)
+    setCurrent('')
+    setNext('')
+    change.reset()
+  }
+  return (
+    <>
+      <button type="button" onClick={() => setOpen(true)} className="flex w-full items-center justify-between py-1.5 text-left text-sm font-semibold">
+        <span>
+          Cambia password
+          {done && <span className="block text-[11px] font-normal text-neutral-500">Password cambiata: gli altri dispositivi sono stati disconnessi</span>}
+        </span>
+        <span className="text-neutral-400">›</span>
+      </button>
+      {open && (
+        <Sheet title="Cambia password" onClose={close}>
+          <form
+            className="space-y-4"
+            onSubmit={(e) => {
+              e.preventDefault()
+              change.mutate(
+                { current, next },
+                {
+                  onSuccess: () => {
+                    setDone(true)
+                    close()
+                  },
+                },
+              )
+            }}
+          >
+            <Field label="Password attuale">
+              <Input type="password" autoComplete="current-password" value={current} onChange={(e) => setCurrent(e.target.value)} required />
+            </Field>
+            <Field label="Nuova password" hint="almeno 8 caratteri">
+              <Input type="password" autoComplete="new-password" minLength={8} value={next} onChange={(e) => setNext(e.target.value)} required />
+            </Field>
+            <p className="text-xs text-neutral-500">Gli altri dispositivi verranno disconnessi; questo resta connesso.</p>
+            {change.error && <p className="text-sm text-red-600">{change.error.message}</p>}
+            <Button type="submit" disabled={change.isPending} className="w-full">
+              {change.isPending ? '…' : 'Cambia password'}
+            </Button>
+          </form>
+        </Sheet>
+      )}
+    </>
+  )
+}
+
+// Sign out every device but this one (a lost phone, a shared computer).
+function LogoutOthersRow() {
+  const logoutOthers = useLogoutOthers()
+  const note = logoutOthers.data ? (logoutOthers.data.ended ? `Disconnessi ${logoutOthers.data.ended} dispositivi` : 'Nessun altro dispositivo connesso') : null
+  return (
+    <button
+      type="button"
+      disabled={logoutOthers.isPending}
+      onClick={() =>
+        ask('Uscire da tutti gli altri dispositivi?', { message: 'Resti connesso solo qui.', confirmLabel: 'Esci dagli altri', danger: false }).then(
+          (ok) => ok && logoutOthers.mutate(),
+        )
+      }
+      className="flex w-full items-center justify-between py-1.5 text-left text-sm font-semibold"
+    >
+      <span>
+        Esci dagli altri dispositivi
+        {(note ?? logoutOthers.error?.message) && <span className="block text-[11px] font-normal text-neutral-500">{note ?? logoutOthers.error?.message}</span>}
+      </span>
+      <span className="text-neutral-400">›</span>
+    </button>
+  )
+}
+
 // Who is signed in, invites (owner only) and sign-out.
 function AccountGroup() {
   const navigate = useNavigate()
@@ -199,6 +281,8 @@ function AccountGroup() {
           <span className="text-neutral-400">›</span>
         </button>
       )}
+      <PasswordRow />
+      <LogoutOthersRow />
       <button
         type="button"
         onClick={() =>

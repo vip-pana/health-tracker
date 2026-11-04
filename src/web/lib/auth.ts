@@ -41,6 +41,9 @@ export function useCreateInvite() {
   })
 }
 
+export const useChangePassword = () => useMutation({ mutationFn: async (json: { current: string; next: string }) => unwrap(await a.password.$post({ json })) })
+export const useLogoutOthers = () => useMutation({ mutationFn: async () => unwrap(await a['logout-others'].$post()) })
+
 /** Ends the session on the server and forgets it here; the caller then goes to /accedi. */
 export async function logout() {
   await a.logout.$post().catch(() => {})

@@ -1,8 +1,5 @@
 import { z } from 'zod'
-import { db } from '../db/client'
-import { aiCalls } from '../db/schema'
 import { CoachError, chat, extractJson } from './llm'
-import { uid } from '../auth/user'
 
 // "Descrivi": a meal with no label (a restaurant, a friend's dinner) described in words, estimated
 // dish by dish. One short call, no thinking; the user reviews every line before it is logged.
@@ -38,7 +35,6 @@ export type MealEstimate = z.infer<typeof output>
 const r1 = (x: number) => Math.round(x * 10) / 10
 
 export async function estimateMeal(text: string, fetchFn?: typeof fetch): Promise<MealEstimate> {
-  db.insert(aiCalls).values({ userId: uid(), kind: 'stima_pasto' }).run()
   const reply = await chat(
     [
       { role: 'system', content: SYSTEM },

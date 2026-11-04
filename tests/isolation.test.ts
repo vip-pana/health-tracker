@@ -176,7 +176,7 @@ describe('per-user isolation', () => {
   })
 
   test('push: timers and devices are per user; a device subscribing again moves to the new account', async () => {
-    const sub = { endpoint: 'https://push.example/shared', keys: { p256dh: 'p', auth: 'a' } }
+    const sub = { endpoint: 'https://fcm.googleapis.com/fcm/send/shared', keys: { p256dh: 'p', auth: 'a' } }
     expect((await req('POST', '/push/subscribe', sub)).status).toBe(201)
     expect((await as2('POST', '/push/subscribe', sub)).status).toBe(201)
     expect(db.select().from(pushSubscriptions).all()).toMatchObject([{ userId: user2, endpoint: sub.endpoint }])

@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, spyOn, test } from 'bun:test'
 import { app } from '@/server/app'
 import { db } from '@/server/db/client'
-import { aiProposals, bodyWeights, coachMessages, userProfile } from '@/server/db/schema'
+import { aiCalls, aiProposals, bodyWeights, coachMessages, userProfile } from '@/server/db/schema'
 import { COACH_LIMITS } from '@/server/coach/limits'
 
 process.env.REGOLO_API_KEY = 'test'
@@ -20,7 +20,7 @@ beforeEach(() => {
 
 afterEach(() => {
   fetchSpy.mockRestore()
-  for (const t of [coachMessages, aiProposals, userProfile, bodyWeights]) db.delete(t).run()
+  for (const t of [coachMessages, aiProposals, aiCalls, userProfile, bodyWeights]) db.delete(t).run()
 })
 
 describe('coach limits', () => {
@@ -59,11 +59,27 @@ describe('coach limits', () => {
     expect(await (await post(`/chat/${suggestion.id}/accept`, {})).json()).toEqual({ error: 'coach_busy' })
     expect(db.select().from(aiProposals).all()).toHaveLength(1)
 
-    db.insert(coachMessages)
-      .values(Array.from({ length: COACH_LIMITS.chatPerDay }, () => ({ role: 'user' as const, content: 'x' })))
+    db.insert(aiCalls)
+      .values(Array.from({ length: COACH_LIMITS.chatPerDay - 1 }, () => ({ kind: 'chat' as const })))
       .run()
     const blocked = await post('/chat', { message: 'ancora' })
     expect(blocked.status).toBe(429)
     expect(await blocked.json()).toEqual({ error: 'coach_chat_limit' })
+  })
+
+  test('clearing the chat does not reset the daily cap (it is counted apart from the messages)', async () => {
+    fetchSpy.mockImplementation(async () => new Response(JSON.stringify({ choices: [{ message: { content: 'Ok.' } }] })))
+    db.insert(aiCalls)
+      .values(Array.from({ length: COACH_LIMITS.chatPerDay }, () => ({ kind: 'chat' as const })))
+      .run()
+    expect((await app.request('/api/coach/chat', { method: 'DELETE' })).status).toBe(200)
+    expect(await (await post('/chat', { message: 'di nuovo' })).json()).toEqual({ error: 'coach_chat_limit' })
+  })
+
+  test('a ceiling for the whole app: other users’ calls count too', async () => {
+    db.insert(aiCalls)
+      .values(Array.from({ length: COACH_LIMITS.appCallsPerDay }, () => ({ userId: 99, kind: 'chat' as const })))
+      .run()
+    expect(await (await post('/chat', { message: 'ciao' })).json()).toEqual({ error: 'coach_app_limit' })
   })
 })

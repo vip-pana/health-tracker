@@ -1,9 +1,12 @@
-import { Hono, type Context } from 'hono'
+import { Hono } from 'hono'
 import { zValidator } from '@hono/zod-validator'
 import { z } from 'zod'
 import {
+  HashBusy,
   MIN_PASSWORD,
+  changePassword,
   createInvite,
+  endOtherSessions,
   endSession,
   getUser,
   inviteValid,
@@ -15,32 +18,26 @@ import {
   signUp,
 } from '../auth/accounts'
 import { uid } from '../auth/user'
+import { attempt, fromTailnet, throttled } from '../auth/throttle'
 
 // Phones' autocomplete may add spaces around the email: trimmed before it is checked.
 const credentials = z.object({ email: z.string().trim().pipe(z.email().max(200)), password: z.string().min(MIN_PASSWORD).max(200) })
-
-/*
-  Wrong guesses, counted in memory for 15 minutes (a restart only resets them). Two counters, so neither
-  a slow guess at one account from many places nor a fast guess at many accounts from one place gets far:
-  - per email: 10 wrong passwords;
-  - per address: 30 wrong passwords or invite codes. Behind the Cloudflare tunnel every request reaches
-    the app from localhost: the visitor's address is in CF-Connecting-IP (set by Cloudflare).
-*/
-const WINDOW = 15 * 60_000
-const LIMITS = { email: 10, ip: 30 }
-const misses = new Map<string, number[]>()
-const recent = (key: string) => (misses.get(key) ?? []).filter((t) => Date.now() - t < WINDOW)
-const miss = (...keys: string[]) => keys.forEach((k) => misses.set(k, [...recent(k), Date.now()]))
-const clientIp = (c: Context) => `ip:${c.req.header('cf-connecting-ip') ?? 'direct'}`
-const blocked = (c: Context, email?: string) => recent(clientIp(c)).length >= LIMITS.ip || (!!email && recent(email).length >= LIMITS.email)
 
 const bearer = (header: string | undefined) => header?.match(/^Bearer (.+)$/)?.[1] ?? null
 
 // Open routes: they work without a session (the middleware in app.ts lets /auth/* through, except /me,
 // /logout and /invites, which need one).
 export const publicAuthRoutes = new Hono()
+  // Too many password checks at once: refuse instead of queueing (see HashBusy in accounts.ts).
+  .onError((e, c) => {
+    if (e instanceof HashBusy) return c.json({ error: 'too_many_attempts' }, 429)
+    throw e
+  })
   .get('/status', (c) => c.json({ needsSetup: needsSetup() }))
+  // The owner's first account. Only from the tailnet: should the users table ever be empty again (an old
+  // backup restored, a new database), the first visitor from the internet must not become the owner.
   .post('/setup', zValidator('json', credentials), async (c) => {
+    if (!fromTailnet(c)) return c.json({ error: 'setup_tailnet_only' }, 403)
     const { email, password } = c.req.valid('json')
     const token = await setupOwner(email, password)
     return token ? c.json({ token }, 201) : c.json({ error: 'already_set_up' }, 409)
@@ -48,29 +45,27 @@ export const publicAuthRoutes = new Hono()
   .post('/login', zValidator('json', z.object({ email: z.string().max(200), password: z.string().max(200) })), async (c) => {
     const { email, password } = c.req.valid('json')
     const key = normalizeEmail(email)
-    if (blocked(c, key)) return c.json({ error: 'too_many_attempts' }, 429)
+    if (throttled(c, key)) return c.json({ error: 'too_many_attempts' }, 429)
+    const right = attempt(c, key)
     const token = await login(email, password)
-    if (!token) {
-      miss(key, clientIp(c))
-      return c.json({ error: 'wrong_credentials' }, 401)
-    }
-    misses.delete(key)
+    if (!token) return c.json({ error: 'wrong_credentials' }, 401)
+    right()
     return c.json({ token }, 200)
   })
   .get('/invite/:code', (c) => {
-    if (blocked(c)) return c.json({ error: 'too_many_attempts' }, 429)
+    if (throttled(c)) return c.json({ error: 'too_many_attempts' }, 429)
+    const right = attempt(c)
     const valid = inviteValid(c.req.param('code'))
-    if (!valid) miss(clientIp(c))
+    if (valid) right()
     return c.json({ valid })
   })
   .post('/signup', zValidator('json', credentials.extend({ code: z.string().min(1).max(100) })), async (c) => {
     const { code, email, password } = c.req.valid('json')
-    if (blocked(c)) return c.json({ error: 'too_many_attempts' }, 429)
+    if (throttled(c)) return c.json({ error: 'too_many_attempts' }, 429)
+    const right = attempt(c)
     const r = await signUp(code, email, password)
-    if (r === 'invalid') {
-      miss(clientIp(c))
-      return c.json({ error: 'invite_invalid' }, 400)
-    }
+    if (r === 'invalid') return c.json({ error: 'invite_invalid' }, 400)
+    right()
     if (r === 'taken') return c.json({ error: 'email_taken' }, 409)
     return c.json(r, 201)
   })
@@ -83,6 +78,19 @@ export const authRoutes = new Hono()
     if (token) endSession(token)
     return c.json({ ok: true })
   })
+  // Change the password; every other device is signed out (a stolen session stops working).
+  .post('/password', zValidator('json', z.object({ current: z.string().max(200), next: z.string().min(MIN_PASSWORD).max(200) })), async (c) => {
+    const { current, next } = c.req.valid('json')
+    try {
+      const r = await changePassword(uid(), current, next, bearer(c.req.header('authorization'))!)
+      return r === 'ok' ? c.json({ ok: true }, 200) : c.json({ error: 'wrong_password' }, 400)
+    } catch (e) {
+      if (e instanceof HashBusy) return c.json({ error: 'too_many_attempts' }, 429)
+      throw e
+    }
+  })
+  // Sign out every device but this one.
+  .post('/logout-others', (c) => c.json({ ended: endOtherSessions(uid(), bearer(c.req.header('authorization'))!) }))
   .get('/invites', (c) => {
     if (!getUser(uid())?.isAdmin) return c.json({ error: 'forbidden' }, 403)
     return c.json(listInvites(uid()))

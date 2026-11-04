@@ -17,7 +17,7 @@ describe('rest timer push', () => {
   test('subscribe stores the device and takes the https origin as VAPID subject', async () => {
     const key = (await (await app.request('/api/push/key')).json()) as { publicKey: string }
     expect(key.publicKey.length).toBeGreaterThan(40)
-    expect((await post('/push/subscribe', { endpoint: 'https://push.example/abc', keys: { p256dh: 'p', auth: 'a' } })).status).toBe(201)
+    expect((await post('/push/subscribe', { endpoint: 'https://fcm.googleapis.com/fcm/send/abc', keys: { p256dh: 'p', auth: 'a' } })).status).toBe(201)
     expect(db.select().from(pushSubscriptions).all()).toHaveLength(1)
     expect(vapidKeys().subject).toBe('https://phone.example.ts.net')
   })
@@ -36,8 +36,8 @@ describe('rest timer push', () => {
   })
 
   test('send reaches every device and forgets the gone ones', async () => {
-    await post('/push/subscribe', { endpoint: 'https://push.example/live', keys: { p256dh: 'p', auth: 'a' } })
-    await post('/push/subscribe', { endpoint: 'https://push.example/gone', keys: { p256dh: 'p', auth: 'a' } })
+    await post('/push/subscribe', { endpoint: 'https://fcm.googleapis.com/fcm/send/live', keys: { p256dh: 'p', auth: 'a' } })
+    await post('/push/subscribe', { endpoint: 'https://fcm.googleapis.com/fcm/send/gone', keys: { p256dh: 'p', auth: 'a' } })
     const sent = await sendPush({ title: 't', body: 'b' }, (async (sub: { endpoint: string }) => {
       if (sub.endpoint.endsWith('gone')) throw Object.assign(new Error('gone'), { statusCode: 410 })
       return { statusCode: 201, body: '', headers: {} }
@@ -49,7 +49,7 @@ describe('rest timer push', () => {
         .from(pushSubscriptions)
         .all()
         .map((s) => s.endpoint),
-    ).toEqual(['https://push.example/live'])
+    ).toEqual(['https://fcm.googleapis.com/fcm/send/live'])
   })
 })
 
@@ -59,5 +59,12 @@ describe('workout notes for the coach', () => {
     db.insert(workoutSessions).values({ date: '2026-10-31', label: 'B', notes: null }).run()
     db.insert(workoutSessions).values({ date: '2026-11-01', label: 'C', notes: 'Spalla ok' }).run()
     expect(recentSessionNotes().map((n) => n.session)).toEqual(['C', 'A'])
+  })
+
+  test('only real push services are accepted as endpoints, never internal addresses', async () => {
+    for (const endpoint of ['https://192.168.1.1/x', 'https://victus.tail134f9a.ts.net/x', 'http://fcm.googleapis.com/fcm/send/x', 'https://evil.example/x'])
+      expect((await post('/push/subscribe', { endpoint, keys: { p256dh: 'p', auth: 'a' } })).status).toBe(400)
+    for (const endpoint of ['https://web.push.apple.com/abc', 'https://updates.push.services.mozilla.com/wpush/v2/abc'])
+      expect((await post('/push/subscribe', { endpoint, keys: { p256dh: 'p', auth: 'a' } })).status).toBe(201)
   })
 })

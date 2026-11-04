@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, spyOn, test } from 'bun:test'
 import { app } from '@/server/app'
 import { db } from '@/server/db/client'
-import { aiProposals, bodyWeights, coachMessages, diaryDays, diaryEntries, plans, userProfile } from '@/server/db/schema'
+import { aiCalls, aiProposals, bodyWeights, coachMessages, diaryDays, diaryEntries, plans, userProfile } from '@/server/db/schema'
 import { splitAction } from '@/server/coach/chat'
 import { reviewFacts } from '@/server/coach/review'
 import { profileSnapshot } from '@/server/profile'
@@ -32,7 +32,7 @@ beforeEach(() => {
 })
 
 afterEach(() => {
-  for (const t of [coachMessages, aiProposals, diaryEntries, diaryDays, bodyWeights, userProfile, plans]) db.delete(t).run()
+  for (const t of [coachMessages, aiProposals, aiCalls, diaryEntries, diaryDays, bodyWeights, userProfile, plans]) db.delete(t).run()
 })
 
 describe('weekly review facts', () => {

@@ -3,16 +3,42 @@ import { zValidator } from '@hono/zod-validator'
 import { z } from 'zod'
 import { db } from '../db/client'
 import { pushSubscriptions } from '../db/schema'
+import { desc, eq, inArray } from 'drizzle-orm'
 import { cancelRest, scheduleRest, sendPush, vapidKeys } from '../push'
 import { uid } from '../auth/user'
 
 const tag = z.string().regex(/^[\w-]{1,40}$/)
 
+/*
+  Only the real push services: the server sends a request to whatever endpoint is registered, so any
+  other address (the home network, the tailnet) would let a user make it call internal hosts.
+  Apple (Safari/iOS), Google (Chrome, Android), Mozilla (Firefox), Microsoft (Edge).
+*/
+const PUSH_HOSTS = [
+  /(^|\.)push\.apple\.com$/,
+  /^fcm\.googleapis\.com$/,
+  /^android\.googleapis\.com$/,
+  /^updates\.push\.services\.mozilla\.com$/,
+  /(^|\.)notify\.windows\.com$/,
+]
+const pushEndpoint = z
+  .string()
+  .url()
+  .max(1000)
+  .refine((u) => {
+    const url = new URL(u)
+    return url.protocol === 'https:' && PUSH_HOSTS.some((h) => h.test(url.hostname))
+  }, 'not a push service')
+const MAX_DEVICES = 10
+
+// "Prova" at most every 10 s per user (it sends to every device).
+const lastTest = new Map<number, number>()
+
 export const pushRoutes = new Hono()
   .get('/key', (c) => c.json({ publicKey: vapidKeys().publicKey }))
   .post(
     '/subscribe',
-    zValidator('json', z.object({ endpoint: z.string().url(), keys: z.object({ p256dh: z.string().min(1), auth: z.string().min(1) }) })),
+    zValidator('json', z.object({ endpoint: pushEndpoint, keys: z.object({ p256dh: z.string().min(1).max(200), auth: z.string().min(1).max(200) }) })),
     (c) => {
       const { endpoint, keys } = c.req.valid('json')
       // The page's own origin (browsers send it on POST): the site's https address.
@@ -22,11 +48,32 @@ export const pushRoutes = new Hono()
         .values({ userId: uid(), endpoint, p256dh: keys.p256dh, auth: keys.auth })
         .onConflictDoUpdate({ target: pushSubscriptions.endpoint, set: { userId: uid(), p256dh: keys.p256dh, auth: keys.auth } })
         .run()
+      // At most MAX_DEVICES per user: the oldest go.
+      const extra = db
+        .select({ id: pushSubscriptions.id })
+        .from(pushSubscriptions)
+        .where(eq(pushSubscriptions.userId, uid()))
+        .orderBy(desc(pushSubscriptions.id))
+        .all()
+        .slice(MAX_DEVICES)
+      if (extra.length)
+        db.delete(pushSubscriptions)
+          .where(
+            inArray(
+              pushSubscriptions.id,
+              extra.map((e) => e.id),
+            ),
+          )
+          .run()
       return c.json({ ok: true }, 201)
     },
   )
   // A notification right now, to check that it arrives.
-  .post('/test', async (c) => c.json({ sent: await sendPush({ title: 'Notifiche attive', body: 'Ti avviso qui quando finisce il recupero.' }) }))
+  .post('/test', async (c) => {
+    if (Date.now() - (lastTest.get(uid()) ?? 0) < 10_000) return c.json({ error: 'too_many_attempts' }, 429)
+    lastTest.set(uid(), Date.now())
+    return c.json({ sent: await sendPush({ title: 'Notifiche attive', body: 'Ti avviso qui quando finisce il recupero.' }) })
+  })
   // Notify at `at` (epoch ms) unless cancelled first: the rest timer while the app is in background.
   .post(
     '/timer',

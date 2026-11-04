@@ -10,7 +10,7 @@ import { CoachError, coachConfig, isCoachEnabled } from '../coach/llm'
 import { estimateMeal } from '../coach/estimate'
 import { approve, getProposal, retryProposal, startProposal } from '../coach/proposals'
 import { reviewFacts } from '../coach/review'
-import { COACH_LIMITS, chatToday, coachBusy, estimatesToday, expireStale, proposalBlock, proposalsToday } from '../coach/limits'
+import { COACH_LIMITS, coachBusy, expireStale, proposalBlock, proposalsToday, takeQuickCall } from '../coach/limits'
 import { acceptSuggestion, listMessages, runAction, sendMessage } from '../coach/chat'
 import { uid } from '../auth/user'
 
@@ -34,7 +34,8 @@ export const coachRoutes = new Hono()
   // Estimate a described meal ("Descrivi" in Fuori piano). Counts against the chat's daily cap.
   .post('/estimate', zValidator('json', z.object({ text: z.string().trim().min(3).max(1000) })), async (c) => {
     if (!isCoachEnabled()) return c.json({ error: 'coach_disabled' }, 503)
-    if (chatToday() + estimatesToday() >= COACH_LIMITS.chatPerDay) return c.json({ error: 'coach_chat_limit' }, 429)
+    const limit = takeQuickCall('stima_pasto')
+    if (limit) return c.json({ error: limit }, 429)
     try {
       return c.json(await estimateMeal(c.req.valid('json').text), 200)
     } catch (e) {
@@ -127,7 +128,8 @@ export const coachRoutes = new Hono()
   })
   .post('/chat', zValidator('json', z.object({ message: z.string().trim().min(1).max(2000) })), async (c) => {
     if (!isCoachEnabled()) return c.json({ error: 'coach_disabled' }, 503)
-    if (chatToday() + estimatesToday() >= COACH_LIMITS.chatPerDay) return c.json({ error: 'coach_chat_limit' }, 429)
+    const limit = takeQuickCall('chat')
+    if (limit) return c.json({ error: limit }, 429)
     // Server-sent events: "delta" with each piece of the reply as the model writes it, then "done" with the
     // saved answer, or "error". The answer is saved even if the app is closed halfway.
     const message = c.req.valid('json').message
@@ -141,7 +143,12 @@ export const coachRoutes = new Hono()
         const answer = await sendMessage(message, { onDelta: (text) => send('delta', text) })
         send('done', answer)
       } catch (e) {
-        send('error', { error: (e as Error).message })
+        // The AI service's own messages are meant for the user; anything else (a database error…) stays in the log.
+        if (e instanceof CoachError) send('error', { error: e.message })
+        else {
+          console.error('chat failed', e)
+          send('error', { error: 'Qualcosa è andato storto: riprova' })
+        }
       }
       await queue
     })
