@@ -2,6 +2,7 @@ import { Sheet } from './Sheet'
 import { useState, type FormEvent } from 'react'
 import { SLOT_LABELS, sumMacros, type MealSlot, type OptionFit } from '@/shared/nutrition'
 import { useAddEntries, useDeleteEntry, useSkipMeal, useUpdateEntry, type DiaryEntry } from '@/web/lib/diary'
+import { buzz } from '@/web/lib/haptics'
 import { parseDecimal } from '@/web/lib/num'
 import { unitsFor } from '@/web/lib/units'
 import type { PlanOption } from '@/web/lib/plans'
@@ -50,6 +51,17 @@ export function MealCard({ date, slot, entries, options, suggestedId, fits, now,
   const ordered = fits ? fits.map((f) => options.find((o) => o.id === f.id)!).filter(Boolean) : options
   const featured = entries.length ? null : (options.find((o) => o.id === suggestedId) ?? ordered[0] ?? null)
   const others = ordered.filter((o) => o.id !== featured?.id)
+  // Plan options already logged in this meal (entries keep the option they came from).
+  const eatenIds = new Set(entries.map((e) => e.mealOptionId).filter((id) => id !== null))
+  const eatenNames = options.filter((o) => eatenIds.has(o.id)).map((o) => o.name)
+  // The row says what was eaten: the option's name rather than its ingredients, plus any off-plan food.
+  const summary = [...eatenNames, ...entries.filter((e) => e.mealOptionId === null || !options.some((o) => o.id === e.mealOptionId)).map((e) => e.label)]
+  const eat = (o: PlanOption) =>
+    eatenIds.has(o.id)
+      ? void ask(`"${o.name}" è già inserita in ${SLOT_LABELS[slot].toLowerCase()}. Inserirla un'altra volta?`, { confirmLabel: 'Sì, di nuovo' }).then(
+          (ok) => ok && setEating(o),
+        )
+      : setEating(o)
 
   const close = () => {
     setOpen(false)
@@ -75,7 +87,7 @@ export function MealCard({ date, slot, entries, options, suggestedId, fits, now,
             {now && <span className="ml-2 align-middle font-sans text-[10px] font-bold tracking-wider text-accent-700 short:hidden">ADESSO</span>}
           </span>
           <span className="mt-1 block truncate text-xs text-neutral-500 short:mt-0 short:min-w-0">
-            {entries.length > 0 ? entries.map((e) => e.label).join(', ') : skipped ? 'Saltato' : featured ? `Suggerita: ${featured.name}` : 'Niente in piano'}
+            {entries.length > 0 ? summary.join(', ') : skipped ? 'Saltato' : featured ? `Suggerita: ${featured.name}` : 'Niente in piano'}
           </span>
         </span>
         {entries.length > 0 ? (
@@ -106,6 +118,11 @@ export function MealCard({ date, slot, entries, options, suggestedId, fits, now,
               <EditEntry key={editing.id} entry={editing} onClose={() => setEditing(null)} />
             ) : (
               <>
+                {eatenNames.length > 0 && (
+                  <p className="rounded-2xl bg-accent-50 px-3 py-2 text-sm text-accent-800 ring-1 ring-accent-200">
+                    <span className="font-bold">✓ Inserita:</span> {eatenNames.join(', ')}
+                  </p>
+                )}
                 {entries.length > 0 && (
                   <ul className="divide-y divide-neutral-200">
                     {entries.map((e) => (
@@ -127,7 +144,7 @@ export function MealCard({ date, slot, entries, options, suggestedId, fits, now,
                     </button>
                   </div>
                 ) : eating ? (
-                  <EatOption date={date} slot={slot} option={eating} scale={k} onClose={() => setEating(null)} />
+                  <EatOption date={date} slot={slot} option={eating} scale={k} onClose={() => setEating(null)} onDone={close} />
                 ) : offPlan ? (
                   <OffPlan date={date} slot={slot} onClose={() => setOffPlan(false)} />
                 ) : (
@@ -139,7 +156,7 @@ export function MealCard({ date, slot, entries, options, suggestedId, fits, now,
                         scale={k}
                         fit={fitOf(featured.id)}
                         suggested={featured.id === suggestedId}
-                        onEat={() => setEating(featured)}
+                        onEat={() => eat(featured)}
                         highlight
                       />
                     )}
@@ -167,7 +184,15 @@ export function MealCard({ date, slot, entries, options, suggestedId, fits, now,
                     {showOthers && (
                       <div className="space-y-2">
                         {others.map((o) => (
-                          <OptionLine key={o.id} option={o} scale={k} fit={fitOf(o.id)} suggested={o.id === suggestedId} onEat={() => setEating(o)} />
+                          <OptionLine
+                            key={o.id}
+                            option={o}
+                            scale={k}
+                            fit={fitOf(o.id)}
+                            suggested={o.id === suggestedId}
+                            eaten={eatenIds.has(o.id)}
+                            onEat={() => eat(o)}
+                          />
                         ))}
                       </div>
                     )}
@@ -188,6 +213,7 @@ function OptionLine({
   fit,
   suggested,
   highlight,
+  eaten,
   onEat,
 }: {
   option: PlanOption
@@ -195,22 +221,27 @@ function OptionLine({
   fit: OptionFit | undefined
   suggested: boolean
   highlight?: boolean
+  // Already logged in this meal: marked, and logging it again asks first.
+  eaten?: boolean
   onEat: () => void
 }) {
   return (
     <div
       className={
-        fit?.exceeds
-          ? 'flex items-center gap-3 rounded-lg border border-amber-300 bg-amber-50 p-2.5'
-          : highlight
-            ? 'flex items-center gap-3 rounded-2xl bg-accent-50 p-3 ring-1 ring-accent-200'
-            : 'flex items-center gap-3 rounded-2xl bg-neutral-100 p-3'
+        eaten
+          ? 'flex items-center gap-3 rounded-2xl bg-accent-50 p-3 ring-1 ring-accent-600/60'
+          : fit?.exceeds
+            ? 'flex items-center gap-3 rounded-lg border border-amber-300 bg-amber-50 p-2.5'
+            : highlight
+              ? 'flex items-center gap-3 rounded-2xl bg-accent-50 p-3 ring-1 ring-accent-200'
+              : 'flex items-center gap-3 rounded-2xl bg-neutral-100 p-3'
       }
     >
       <div className="min-w-0 flex-1">
-        {(suggested || fit?.exceeds) && (
+        {(eaten || suggested || fit?.exceeds) && (
           <p className="text-xs">
-            {suggested && <span className="mr-2 text-accent-700">Suggerita</span>}
+            {eaten && <span className="mr-2 font-bold text-accent-700">✓ Già inserita</span>}
+            {suggested && !eaten && <span className="mr-2 text-accent-700">Suggerita</span>}
             {fit?.exceeds && <span className="text-amber-700">Sfora il target</span>}
           </p>
         )}
@@ -218,15 +249,30 @@ function OptionLine({
         <Macros {...scaled(option.totals, scale)} />
         <p className="truncate text-xs text-neutral-400">{option.items.map((i) => i.name).join(', ') || 'vuota'}</p>
       </div>
-      <Button className="shrink-0 px-3.5! py-2! text-xs!" disabled={!option.items.length} onClick={onEat}>
-        Mangiato
+      <Button variant={eaten ? 'secondary' : 'primary'} className="shrink-0 px-3.5! py-2! text-xs!" disabled={!option.items.length} onClick={onEat}>
+        {eaten ? 'Di nuovo' : 'Mangiato'}
       </Button>
     </div>
   )
 }
 
 // Review the option's items (change quantities, drop or add products) before logging them.
-function EatOption({ date, slot, option, scale, onClose }: { date: string; slot: MealSlot; option: PlanOption; scale: number; onClose: () => void }) {
+// Once logged the whole sheet closes: the meal's row on Oggi shows the ✓ and the option's name.
+function EatOption({
+  date,
+  slot,
+  option,
+  scale,
+  onClose,
+  onDone,
+}: {
+  date: string
+  slot: MealSlot
+  option: PlanOption
+  scale: number
+  onClose: () => void
+  onDone: () => void
+}) {
   // Catching up a skipped meal: quantities start scaled, rounded to 5 g/ml.
   const [rows, setRows] = useState<ItemRow[]>(() =>
     rowsFromItems(option.items.map((i) => ({ ...i, quantity: scale === 1 ? i.quantity : Math.round((i.quantity * scale) / 5) * 5 }))),
@@ -256,7 +302,12 @@ function EatOption({ date, slot, option, scale, onClose }: { date: string; slot:
                 mealOptionId: option.id,
                 items: rows.map((r) => ({ kind: 'product' as const, productId: r.productId, quantity: r.quantity! })),
               },
-              { onSuccess: onClose },
+              {
+                onSuccess: () => {
+                  buzz(15)
+                  onDone()
+                },
+              },
             )
           }
         >
@@ -326,7 +377,6 @@ function OffPlan({ date, slot, onClose }: { date: string; slot: MealSlot; onClos
                 product={row}
                 initial={row.quantity ? { amount: row.quantity, unit: 'base' } : undefined}
                 onChange={(quantity) => setRow((r) => r && { ...r, quantity })}
-                autoFocus
               />
             </div>
           </div>
@@ -338,17 +388,17 @@ function OffPlan({ date, slot, onClose }: { date: string; slot: MealSlot; onClos
           <Field label="Cosa">
             <Input required placeholder="es. Pizza margherita fuori" {...q('label')} />
           </Field>
-          <div className="grid grid-cols-4 gap-2">
-            <Field label="kcal">
+          <div className="grid grid-cols-2 gap-2">
+            <Field label="Calorie (kcal)">
               <Input required inputMode="decimal" {...q('kcal')} />
             </Field>
-            <Field label="P">
+            <Field label="Proteine (g)">
               <Input inputMode="decimal" {...q('protein')} />
             </Field>
-            <Field label="C">
+            <Field label="Carboidrati (g)">
               <Input inputMode="decimal" {...q('carbs')} />
             </Field>
-            <Field label="G">
+            <Field label="Grassi (g)">
               <Input inputMode="decimal" {...q('fat')} />
             </Field>
           </div>

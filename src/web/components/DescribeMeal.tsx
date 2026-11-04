@@ -40,7 +40,6 @@ export function DescribeMeal({ date, slot, onClose }: { date: string; slot: Meal
       <div className="space-y-2">
         <TextArea
           rows={3}
-          autoFocus
           placeholder="es. antipasto di crudi, spaghetti alle vongole, frittura mista, due fette di pane, un calice di bianco"
           value={text}
           onChange={(e) => setText(e.target.value)}
