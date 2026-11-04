@@ -469,7 +469,13 @@ function EditEntry({ entry, onClose }: { entry: DiaryEntry; onClose: () => void 
 
   return (
     // No autofocus: the keyboard opens only when a field is tapped, so the sheet stays put.
-    <div className="space-y-3">
+    <form
+      className="space-y-3"
+      onSubmit={(e) => {
+        e.preventDefault()
+        save()
+      }}
+    >
       <p className="text-xs font-semibold tracking-wider text-neutral-500 uppercase">Modifica</p>
       {entry.kind === 'product' ? (
         <>
@@ -504,13 +510,14 @@ function EditEntry({ entry, onClose }: { entry: DiaryEntry; onClose: () => void 
       )}
       {update.error && <p className="text-sm text-red-600">{update.error.message}</p>}
       <div className="flex gap-2">
-        <Button variant="secondary" onClick={onClose}>
+        <Button type="button" variant="secondary" onClick={onClose}>
           Annulla
         </Button>
-        <Button className="flex-1" disabled={update.isPending} onClick={save}>
+        {/* A real submit: "Invio" on the keyboard saves too. */}
+        <Button type="submit" className="flex-1" disabled={update.isPending}>
           Salva
         </Button>
       </div>
-    </div>
+    </form>
   )
 }

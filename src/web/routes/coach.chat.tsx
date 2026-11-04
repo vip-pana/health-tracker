@@ -4,6 +4,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 're
 import { IconArrowUp, IconBack, IconCompose, IconHistory, IconPlus } from '@/web/components/icons'
 import { Sheet } from '@/web/components/Sheet'
 import { WAITS, Waiting } from '@/web/components/Waiting'
+import { useVisibleViewport } from '@/web/lib/viewport'
 import {
   KIND_LABELS,
   STATUS_LABELS,
@@ -34,31 +35,7 @@ const EXAMPLES = ['Stasera ceno fuori, come sistemo la giornata?', 'Ho saltato l
 
 const when = new Intl.DateTimeFormat('it-IT', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
 
-/*
-  Size the chat to the *visible* viewport: when the on-screen keyboard opens, only the composer
-  moves up with it and the header stays put (100dvh does not shrink for the keyboard on iOS).
-*/
-function useVisibleViewport() {
-  const read = () => ({ height: window.visualViewport?.height ?? window.innerHeight, top: window.visualViewport?.offsetTop ?? 0 })
-  const [vp, setVp] = useState(read)
-  useEffect(() => {
-    const vv = window.visualViewport
-    const update = () => setVp(read())
-    vv?.addEventListener('resize', update)
-    vv?.addEventListener('scroll', update)
-    // The page under the chat must never scroll (iOS tries to, to reveal the focused input).
-    const html = document.documentElement
-    const previous = html.style.overflow
-    html.style.overflow = 'hidden'
-    return () => {
-      vv?.removeEventListener('resize', update)
-      vv?.removeEventListener('scroll', update)
-      html.style.overflow = previous
-    }
-  }, [])
-  return vp
-}
-
+// Sized to the visible viewport (lib/viewport.ts): only the composer moves up with the keyboard.
 function ChatPage() {
   const router = useRouter()
   const vp = useVisibleViewport()
