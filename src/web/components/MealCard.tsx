@@ -1,3 +1,4 @@
+import { Sheet } from './Sheet'
 import { useState, type FormEvent } from 'react'
 import { SLOT_LABELS, sumMacros, type MealSlot, type OptionFit } from '@/shared/nutrition'
 import { useAddEntries, useDeleteEntry, useSkipMeal, useUpdateEntry, type DiaryEntry } from '@/web/lib/diary'
@@ -19,7 +20,8 @@ type Props = {
   // Present only while the slot is still open (nothing eaten yet).
   fits: OptionFit[] | undefined
   // Starts expanded (the meal most likely now); the others start as a one-line header.
-  defaultOpen: boolean
+  // The meal of the current hour: marked "adesso" in the list (it no longer opens by itself).
+  now: boolean
   // Skipped today ("Salto").
   skipped: boolean
   // >1 when other meals were skipped: plan portions grow by this factor (see catchUpFactor).
@@ -32,8 +34,8 @@ const scaled = (t: PlanOption['totals'], k: number) =>
     : { kcal: t.kcal * k, protein: Math.round(t.protein * k * 10) / 10, carbs: Math.round(t.carbs * k * 10) / 10, fat: Math.round(t.fat * k * 10) / 10 }
 
 // One meal of the day: what was eaten, the plan's options ranked by fit, and off-plan additions.
-export function MealCard({ date, slot, entries, options, suggestedId, fits, defaultOpen, skipped, scale }: Props) {
-  const [open, setOpen] = useState(defaultOpen)
+export function MealCard({ date, slot, entries, options, suggestedId, fits, now, skipped, scale }: Props) {
+  const [open, setOpen] = useState(false)
   const [eating, setEating] = useState<PlanOption | null>(null)
   const [offPlan, setOffPlan] = useState(false)
   const [showOthers, setShowOthers] = useState(false)
@@ -47,31 +49,38 @@ export function MealCard({ date, slot, entries, options, suggestedId, fits, defa
   const featured = entries.length ? null : (options.find((o) => o.id === suggestedId) ?? ordered[0] ?? null)
   const others = ordered.filter((o) => o.id !== featured?.id)
 
+  const close = () => {
+    setOpen(false)
+    setEating(null)
+    setOffPlan(false)
+    setShowOthers(false)
+  }
+
+  // One compact row per meal (Oggi fits one screen); the meal itself opens in a sheet.
   return (
-    <div className="rounded-2xl bg-neutral-50">
-      <button type="button" aria-expanded={open} className="flex w-full items-center gap-3 p-3.5 text-left" onClick={() => setOpen((v) => !v)}>
-        <span className="min-w-0 flex-1">
+    <div className={now ? 'flex min-w-0 rounded-2xl bg-neutral-50 ring-1 ring-accent-600/60' : 'flex min-w-0 rounded-2xl bg-neutral-50'}>
+      <button type="button" aria-haspopup="dialog" className="flex w-full min-w-0 items-center gap-3 px-3.5 py-2 text-left" onClick={() => setOpen(true)}>
+        <span className="min-w-0 flex-1 short:flex short:items-baseline short:gap-2">
           <span
             className={
               skipped
-                ? 'block font-display text-xl leading-none font-extrabold text-neutral-400 uppercase'
-                : 'block font-display text-xl leading-none font-extrabold uppercase'
+                ? 'block shrink-0 font-display text-xl leading-none font-extrabold text-neutral-400 uppercase short:text-lg'
+                : 'block shrink-0 font-display text-xl leading-none font-extrabold uppercase short:text-lg'
             }
           >
             {SLOT_LABELS[slot]}
+            {now && <span className="ml-2 align-middle font-sans text-[10px] font-bold tracking-wider text-accent-700 short:hidden">ADESSO</span>}
           </span>
-          {!open && (
-            <span className="mt-1 block truncate text-xs text-neutral-500">
-              {entries.length > 0 ? entries.map((e) => e.label).join(', ') : skipped ? 'Saltato' : featured ? `Suggerita: ${featured.name}` : 'Niente in piano'}
-            </span>
-          )}
+          <span className="mt-1 block truncate text-xs text-neutral-500 short:mt-0 short:min-w-0">
+            {entries.length > 0 ? entries.map((e) => e.label).join(', ') : skipped ? 'Saltato' : featured ? `Suggerita: ${featured.name}` : 'Niente in piano'}
+          </span>
         </span>
         {entries.length > 0 ? (
           <span className="shrink-0 text-sm font-semibold">
             <span className="text-accent-700">✓</span> {Math.round(eaten.kcal)} kcal
           </span>
         ) : (
-          featured && !open && !skipped && <span className="shrink-0 text-xs text-neutral-500">{Math.round(featured.totals.kcal * k)} kcal</span>
+          featured && !skipped && <span className="shrink-0 text-xs text-neutral-500">{Math.round(featured.totals.kcal * k)} kcal</span>
         )}
         <svg
           aria-hidden
@@ -81,82 +90,84 @@ export function MealCard({ date, slot, entries, options, suggestedId, fits, defa
           strokeWidth="2.5"
           strokeLinecap="round"
           strokeLinejoin="round"
-          className={open ? 'size-5 shrink-0 rotate-180 text-neutral-400 transition' : 'size-5 shrink-0 text-neutral-400 transition'}
+          className="size-5 shrink-0 text-neutral-400"
         >
-          <path d="m6 9 6 6 6-6" />
+          <path d="m9 6 6 6-6 6" />
         </svg>
       </button>
 
       {open && (
-        <div className="space-y-2 px-3.5 pb-3.5">
-          {entries.length > 0 && (
-            <ul className="divide-y divide-neutral-200">
-              {entries.map((e) => (
-                <EntryRow key={e.id} entry={e} />
-              ))}
-            </ul>
-          )}
+        <Sheet title={SLOT_LABELS[slot]} onClose={close}>
+          <div className="space-y-2">
+            {entries.length > 0 && (
+              <ul className="divide-y divide-neutral-200">
+                {entries.map((e) => (
+                  <EntryRow key={e.id} entry={e} />
+                ))}
+              </ul>
+            )}
 
-          {skipped ? (
-            <div className="flex items-center justify-between gap-3 text-sm">
-              <p className="text-neutral-500">Saltato: le sue kcal vanno agli altri pasti.</p>
-              <button
-                type="button"
-                className="shrink-0 py-1 font-medium text-accent-700"
-                disabled={skip.isPending}
-                onClick={() => skip.mutate({ mealSlot: slot, skipped: false })}
-              >
-                Annulla
-              </button>
-            </div>
-          ) : eating ? (
-            <EatOption date={date} slot={slot} option={eating} scale={k} onClose={() => setEating(null)} />
-          ) : offPlan ? (
-            <OffPlan date={date} slot={slot} onClose={() => setOffPlan(false)} />
-          ) : (
-            <>
-              {k > 1 && <p className="text-xs font-medium text-accent-700">Porzioni +{Math.round((k - 1) * 100)}%: recuperi quello che hai saltato</p>}
-              {featured && (
-                <OptionLine
-                  option={featured}
-                  scale={k}
-                  fit={fitOf(featured.id)}
-                  suggested={featured.id === suggestedId}
-                  onEat={() => setEating(featured)}
-                  highlight
-                />
-              )}
-              <div className="flex items-center gap-4 text-sm">
-                {others.length > 0 && (
-                  <button type="button" className="py-1 text-neutral-500" onClick={() => setShowOthers((v) => !v)}>
-                    {showOthers ? '▾' : '▸'} {featured ? 'Altre' : 'Opzioni'} ({others.length})
-                  </button>
-                )}
-                <span className="flex-1" />
-                {entries.length === 0 && (
-                  <button
-                    type="button"
-                    className="py-1 font-medium text-neutral-500"
-                    disabled={skip.isPending}
-                    onClick={() => skip.mutate({ mealSlot: slot, skipped: true })}
-                  >
-                    Salto
-                  </button>
-                )}
-                <button type="button" className="py-1 font-medium text-accent-700" onClick={() => setOffPlan(true)}>
-                  + Fuori piano
+            {skipped ? (
+              <div className="flex items-center justify-between gap-3 text-sm">
+                <p className="text-neutral-500">Saltato: le sue kcal vanno agli altri pasti.</p>
+                <button
+                  type="button"
+                  className="shrink-0 py-1 font-medium text-accent-700"
+                  disabled={skip.isPending}
+                  onClick={() => skip.mutate({ mealSlot: slot, skipped: false })}
+                >
+                  Annulla
                 </button>
               </div>
-              {showOthers && (
-                <div className="space-y-2">
-                  {others.map((o) => (
-                    <OptionLine key={o.id} option={o} scale={k} fit={fitOf(o.id)} suggested={o.id === suggestedId} onEat={() => setEating(o)} />
-                  ))}
+            ) : eating ? (
+              <EatOption date={date} slot={slot} option={eating} scale={k} onClose={() => setEating(null)} />
+            ) : offPlan ? (
+              <OffPlan date={date} slot={slot} onClose={() => setOffPlan(false)} />
+            ) : (
+              <>
+                {k > 1 && <p className="text-xs font-medium text-accent-700">Porzioni +{Math.round((k - 1) * 100)}%: recuperi quello che hai saltato</p>}
+                {featured && (
+                  <OptionLine
+                    option={featured}
+                    scale={k}
+                    fit={fitOf(featured.id)}
+                    suggested={featured.id === suggestedId}
+                    onEat={() => setEating(featured)}
+                    highlight
+                  />
+                )}
+                <div className="flex items-center gap-4 text-sm">
+                  {others.length > 0 && (
+                    <button type="button" className="py-1 text-neutral-500" onClick={() => setShowOthers((v) => !v)}>
+                      {showOthers ? '▾' : '▸'} {featured ? 'Altre' : 'Opzioni'} ({others.length})
+                    </button>
+                  )}
+                  <span className="flex-1" />
+                  {entries.length === 0 && (
+                    <button
+                      type="button"
+                      className="py-1 font-medium text-neutral-500"
+                      disabled={skip.isPending}
+                      onClick={() => skip.mutate({ mealSlot: slot, skipped: true })}
+                    >
+                      Salto
+                    </button>
+                  )}
+                  <button type="button" className="py-1 font-medium text-accent-700" onClick={() => setOffPlan(true)}>
+                    + Fuori piano
+                  </button>
                 </div>
-              )}
-            </>
-          )}
-        </div>
+                {showOthers && (
+                  <div className="space-y-2">
+                    {others.map((o) => (
+                      <OptionLine key={o.id} option={o} scale={k} fit={fitOf(o.id)} suggested={o.id === suggestedId} onEat={() => setEating(o)} />
+                    ))}
+                  </div>
+                )}
+              </>
+            )}
+          </div>
+        </Sheet>
       )}
     </div>
   )

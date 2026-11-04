@@ -1,5 +1,8 @@
 @import 'tailwindcss';
 
+/* Short screens (iPhone SE, 667 pt tall): one-screen pages squeeze rows onto one line. */
+@custom-variant short (@media (max-height: 720px));
+
 /*
   Dark, high-contrast theme. The stock palettes are redefined so existing utilities keep working:
   - white/black: `bg-white` is the page surface (black), `text-white` is ink on an accent (black).
