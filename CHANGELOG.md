@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.12.0](https://github.com/vip-pana/health-tracker/compare/v1.11.0...v1.12.0) (2026-11-04)
+
+
+### Features
+
+* Content Security Policy on the pages — only this site's code runs; report-only until CSP_ENFORCE=1 ([#31](https://github.com/vip-pana/health-tracker/issues/31)) ([697dcb5](https://github.com/vip-pana/health-tracker/commit/697dcb50ba715fa5a6a8818f5f070ac8bcfe84f6))
+* easier sign-in — show/hide password, "Password dimenticata?" by email, light email confirmation ([#33](https://github.com/vip-pana/health-tracker/issues/33)) ([d6fec0f](https://github.com/vip-pana/health-tracker/commit/d6fec0fa45ba1153483107d531c8e8771a17db2e))
+
 ## [1.11.0](https://github.com/vip-pana/health-tracker/compare/v1.10.1...v1.11.0) (2026-11-04)
 
 
