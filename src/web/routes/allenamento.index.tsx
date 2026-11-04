@@ -10,6 +10,7 @@ import { LEVELS, LEVEL_LABELS, PLACE_LABELS, activityOf, inLevel, type ActivityI
 import { ActivityPicker } from '@/web/components/ActivityPicker'
 import { LogActivity } from '@/web/components/LogActivity'
 import { todayISO } from '@/web/lib/diary'
+import { weekdayOf } from '@/shared/nutrition'
 import { WEEKDAYS } from '@/web/lib/plans'
 import { targetLabel, useDeleteSession, usePlaceResolver, useStartSession, useTrainingToday, type ProgramDay, type TrainingToday } from '@/web/lib/training'
 
@@ -189,9 +190,15 @@ function Plan({ data, date }: { data: TrainingToday; date: string }) {
   // After a run of very hard sessions, today starts from the short version.
   const [level, setLevel] = useState<Level>(fatigue ? 1 : 2)
   const [chosenPlace, setPlace] = useState<Place | null>(null)
+  const today = weekdayOf(date)
+  // With suggested weekdays the strip shows the whole week; without, the days rotate.
+  const byWeekday = days.some((d) => d.weekday)
+  const [weekday, setWeekday] = useState(today)
   const [dayId, setDayId] = useState<number | null>(null)
   const place = chosenPlace ?? (places[0] as Place | undefined) ?? null
-  const day = days.find((d) => d.id === (dayId ?? suggestedDayId)) ?? days[0]
+  const day = byWeekday
+    ? (days.find((d) => d.id === dayId) ?? days.find((d) => d.weekday === weekday))
+    : (days.find((d) => d.id === (dayId ?? suggestedDayId)) ?? days[0])
   // mutateAsync, not mutate's onSuccess: once the session exists this card unmounts (the page
   // switches to "In corso") and a per-call onSuccess would never fire.
   const [picking, setPicking] = useState(false)
@@ -200,6 +207,8 @@ function Plan({ data, date }: { data: TrainingToday; date: string }) {
       .mutateAsync({ date, programDayId, level, place, activity })
       .then((s) => navigate({ to: '/allenamento/sessione/$id', params: { id: String(s.id) } }))
       .catch(() => {})
+  const label = (d: ProgramDay) =>
+    d.weekday === today ? 'Previsto oggi' : d.weekday ? `Previsto ${WEEKDAYS[d.weekday - 1]!.toLowerCase()}` : d.id === suggestedDayId ? 'Consigliato oggi' : ''
 
   return (
     <>
@@ -216,35 +225,71 @@ function Plan({ data, date }: { data: TrainingToday; date: string }) {
       {places.length > 1 && place && (
         <Segmented value={place} options={(places as Place[]).map((p) => ({ value: p, label: PLACE_LABELS[p] }))} onChange={(v) => setPlace(v as Place)} />
       )}
-      {day && (
+      {day ? (
         <DayCard
           day={day}
-          suggested={day.id === suggestedDayId}
+          meta={label(day)}
           level={level}
           place={place}
           minutes={estimates[day.id]?.[level]}
           onStart={() => begin(day.id)}
           disabled={start.isPending}
         />
+      ) : (
+        <RestCard days={days} weekday={weekday} today={today} suggestedDayId={suggestedDayId} minutes={(id) => estimates[id]?.[level]} onPick={setDayId} />
       )}
-      {/* Other days: a tap swaps the card, no expanding lists. */}
-      <div className="flex items-center gap-2 overflow-x-auto">
-        {days.length > 1 &&
-          days.map((d, i) => (
-            <button
-              key={d.id}
-              type="button"
-              onClick={() => setDayId(d.id)}
-              className={
-                d.id === day?.id
-                  ? 'shrink-0 rounded-full bg-neutral-900 px-3.5 py-1.5 text-xs font-bold text-neutral-50 uppercase'
-                  : 'shrink-0 rounded-full bg-neutral-100 px-3.5 py-1.5 text-xs font-semibold text-neutral-600 uppercase'
-              }
-            >
-              {d.weekday ? WEEKDAYS[d.weekday - 1]!.slice(0, 3) : `G${i + 1}`}
-            </button>
-          ))}
-        <button type="button" className="ml-auto shrink-0 text-xs font-semibold text-neutral-500" disabled={start.isPending} onClick={() => setPicking(true)}>
+      {/* The whole week: the days the program trains are in the area color, the rest can still be picked. */}
+      {byWeekday ? (
+        <div className="grid grid-cols-7 gap-1.5">
+          {WEEKDAYS.map((w, i) => {
+            const n = i + 1
+            const trains = days.some((d) => d.weekday === n)
+            return (
+              <button
+                key={n}
+                type="button"
+                onClick={() => {
+                  setWeekday(n)
+                  setDayId(null)
+                }}
+                className={[
+                  'rounded-full py-1.5 text-center text-xs font-bold uppercase',
+                  n === weekday
+                    ? trains
+                      ? 'bg-accent-600 text-white'
+                      : 'bg-neutral-900 text-neutral-50'
+                    : trains
+                      ? 'bg-accent-100 text-accent-700'
+                      : 'bg-neutral-100 font-semibold text-neutral-500',
+                ].join(' ')}
+              >
+                {n === today ? 'Oggi' : w.slice(0, 3)}
+              </button>
+            )
+          })}
+        </div>
+      ) : (
+        days.length > 1 && (
+          <div className="no-scrollbar flex gap-2 overflow-x-auto">
+            {days.map((d, i) => (
+              <button
+                key={d.id}
+                type="button"
+                onClick={() => setDayId(d.id)}
+                className={
+                  d.id === day?.id
+                    ? 'shrink-0 rounded-full bg-neutral-900 px-3.5 py-1.5 text-xs font-bold text-neutral-50 uppercase'
+                    : 'shrink-0 rounded-full bg-neutral-100 px-3.5 py-1.5 text-xs font-semibold text-neutral-600 uppercase'
+                }
+              >
+                G{i + 1}
+              </button>
+            ))}
+          </div>
+        )
+      )}
+      <div className="flex items-center justify-end gap-4">
+        <button type="button" className="shrink-0 text-xs font-semibold text-neutral-500" disabled={start.isPending} onClick={() => setPicking(true)}>
           Sessione libera
         </button>
         <LogButton className="shrink-0 text-xs font-semibold text-neutral-500" />
@@ -255,9 +300,59 @@ function Plan({ data, date }: { data: TrainingToday; date: string }) {
   )
 }
 
+// A day the program does not train: rest, or any day of the program done anyway.
+function RestCard({
+  days,
+  weekday,
+  today,
+  suggestedDayId,
+  minutes,
+  onPick,
+}: {
+  days: ProgramDay[]
+  weekday: number
+  today: number
+  suggestedDayId: number | null
+  minutes: (dayId: number) => number | undefined
+  onPick: (dayId: number) => void
+}) {
+  // The day the rotation would pick comes first.
+  const sorted = [...days].sort((a, b) => Number(b.id === suggestedDayId) - Number(a.id === suggestedDayId))
+  return (
+    <div className="flex min-h-0 flex-1 flex-col gap-3 rounded-3xl bg-neutral-50 p-5">
+      <div>
+        <p className="text-[11px] font-bold tracking-wider text-neutral-500 uppercase">{weekday === today ? 'Oggi' : WEEKDAYS[weekday - 1]}</p>
+        <p className="font-display text-4xl leading-none font-extrabold uppercase">Riposo</p>
+        <p className="mt-2 text-sm text-neutral-500">La scheda non prevede allenamento. Se vuoi allenarti lo stesso, scegli un giorno:</p>
+      </div>
+      <ul className="no-scrollbar min-h-0 flex-1 space-y-1.5 overflow-y-auto">
+        {sorted.map((d) => (
+          <li key={d.id}>
+            <button
+              type="button"
+              onClick={() => onPick(d.id)}
+              className="flex w-full items-center justify-between gap-3 rounded-2xl bg-neutral-100 px-4 py-3 text-left"
+            >
+              <span className="min-w-0">
+                <span className="block truncate text-sm font-bold uppercase">{d.name}</span>
+                <span className="block text-xs text-neutral-500">
+                  {[d.id === suggestedDayId && 'Il prossimo della scheda', d.weekday && `Previsto ${WEEKDAYS[d.weekday - 1]!.toLowerCase()}`]
+                    .filter(Boolean)
+                    .join(' · ')}
+                </span>
+              </span>
+              {!!minutes(d.id) && <span className="shrink-0 text-xs text-neutral-500">~{minutes(d.id)}′</span>}
+            </button>
+          </li>
+        ))}
+      </ul>
+    </div>
+  )
+}
+
 function DayCard({
   day,
-  suggested,
+  meta: label,
   level,
   place,
   minutes,
@@ -265,7 +360,7 @@ function DayCard({
   disabled,
 }: {
   day: ProgramDay
-  suggested: boolean
+  meta: string
   level: Level
   place: Place | null
   minutes?: number
@@ -278,7 +373,7 @@ function DayCard({
     rows.filter((_, i) => !resolved[i]?.missing).map((e) => e.exercise),
     level,
   )
-  const meta = [suggested ? 'Consigliato oggi' : day.weekday && WEEKDAYS[day.weekday - 1], minutes && `~${minutes}′`].filter(Boolean).join(' · ')
+  const meta = [label, minutes && `~${minutes}′`].filter(Boolean).join(' · ')
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-3 rounded-3xl bg-neutral-50 p-5 ring-1 ring-accent-200">
       <div>
