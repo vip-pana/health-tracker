@@ -378,7 +378,7 @@ function EntryRow({ entry }: { entry: DiaryEntry }) {
 
   return (
     <li className="py-2">
-      <div className="flex items-start justify-between gap-2">
+      <div className="flex items-center justify-between gap-2">
         <button type="button" className="min-w-0 flex-1 text-left" onClick={() => setEditing((v) => !v)}>
           <p className="truncate text-sm">
             {entry.estimated && (
@@ -394,9 +394,11 @@ function EntryRow({ entry }: { entry: DiaryEntry }) {
           </p>
           <Macros {...entry} />
         </button>
+        {/* 44 pt round target (Apple's minimum): the bare ✕ was hard to hit. */}
         <button
           type="button"
-          className="shrink-0 text-sm text-red-600"
+          aria-label={`Togli ${entry.label}`}
+          className="-mr-1 grid size-11 shrink-0 place-items-center rounded-full bg-neutral-100 text-base text-red-600 active:bg-neutral-200 disabled:opacity-40"
           disabled={remove.isPending}
           onClick={() => ask(`Togliere "${entry.label}"?`, { confirmLabel: 'Togli' }).then((ok) => void (ok && remove.mutate(entry.id)))}
         >
