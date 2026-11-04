@@ -1,4 +1,4 @@
-import { createFileRoute, useNavigate } from '@tanstack/react-router'
+import { Link, createFileRoute, useNavigate } from '@tanstack/react-router'
 import { AuthForm } from '@/web/components/AuthForm'
 import { Loading } from '@/web/components/ui'
 import { GoogleButton } from '@/web/components/GoogleButton'
@@ -39,7 +39,14 @@ function SignIn() {
       error={(login.error ?? google.error)?.message ?? (status.error ? 'Server non raggiungibile: controlla la connessione' : null)}
       onSubmit={(v) => login.mutate(v, { onSuccess: done })}
       alt={() => <GoogleButton purpose={{ kind: 'login' }} onToken={(t) => google.mutate(t, { onSuccess: done })} />}
-      footer={<p className="text-center text-xs text-neutral-500">Non hai un account? Chiedi un invito a chi ti ha fatto conoscere l’app.</p>}
+      footer={
+        <div className="space-y-3 text-center">
+          <Link to="/accedi/recupero" className="block text-sm font-semibold text-accent-700">
+            Password dimenticata?
+          </Link>
+          <p className="text-xs text-neutral-500">Non hai un account? Chiedi un invito a chi ti ha fatto conoscere l’app.</p>
+        </div>
+      }
     />
   )
 }

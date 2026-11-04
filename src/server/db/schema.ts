@@ -487,6 +487,8 @@ export const users = sqliteTable(
     // asks before anything else.
     consentAt: integer('consent_at', { mode: 'timestamp' }),
     consentVersion: text('consent_version'),
+    // The user proved the address is theirs (link in the confirmation email, a password reset, or Google).
+    emailVerifiedAt: integer('email_verified_at', { mode: 'timestamp' }),
     createdAt: integer('created_at', { mode: 'timestamp' })
       .notNull()
       .default(sql`(unixepoch())`),
@@ -554,4 +556,24 @@ export const userIdentities = sqliteTable(
       .default(sql`(unixepoch())`),
   },
   (t) => [uniqueIndex('user_identities_subject').on(t.provider, t.subject), index('user_identities_user').on(t.userId)],
+)
+
+// One-time links sent by email: password reset (30 minutes) and email confirmation (24 hours). Only the
+// SHA-256 of the token is stored; a used or expired link does nothing.
+export const emailTokens = sqliteTable(
+  'email_tokens',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    userId: integer('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    kind: text('kind', { enum: ['reset', 'verify'] }).notNull(),
+    tokenHash: text('token_hash').notNull(),
+    expiresAt: integer('expires_at', { mode: 'timestamp' }).notNull(),
+    usedAt: integer('used_at', { mode: 'timestamp' }),
+    createdAt: integer('created_at', { mode: 'timestamp' })
+      .notNull()
+      .default(sql`(unixepoch())`),
+  },
+  (t) => [uniqueIndex('email_tokens_hash').on(t.tokenHash), index('email_tokens_user').on(t.userId, t.kind)],
 )

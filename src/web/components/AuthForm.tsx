@@ -1,6 +1,6 @@
 import { useState, type FormEvent, type ReactNode } from 'react'
 import { ConsentBoxes } from '@/web/components/ConsentBoxes'
-import { Button, Field, Input, Kicker } from '@/web/components/ui'
+import { Button, Field, Input, Kicker, PasswordInput } from '@/web/components/ui'
 
 /*
   The screen shared by login, first account and sign-up from an invite: app name, a line of context,
@@ -62,8 +62,7 @@ export function AuthForm({
           />
         </Field>
         <Field label="Password" hint={newPassword ? 'almeno 8 caratteri' : undefined}>
-          <Input
-            type="password"
+          <PasswordInput
             autoComplete={newPassword ? 'new-password' : 'current-password'}
             minLength={newPassword ? 8 : undefined}
             value={password}

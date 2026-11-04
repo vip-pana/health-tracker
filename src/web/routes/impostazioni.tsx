@@ -1,14 +1,25 @@
 import { Link, createFileRoute, useNavigate } from '@tanstack/react-router'
 import { useQueryClient } from '@tanstack/react-query'
 import { ask } from '@/web/components/Confirm'
-import { exportMyData, logout, useChangePassword, useCreateInvite, useDeleteAccount, useGoogleLink, useInvites, useLogoutOthers, useMe } from '@/web/lib/auth'
+import {
+  exportMyData,
+  logout,
+  useChangePassword,
+  useCreateInvite,
+  useDeleteAccount,
+  useGoogleLink,
+  useInvites,
+  useLogoutOthers,
+  useMe,
+  useResendVerification,
+} from '@/web/lib/auth'
 import { GoogleButton } from '@/web/components/GoogleButton'
 import { Sheet } from '@/web/components/Sheet'
 import { webAppUrl } from '@/web/lib/api'
 import { saveFile, shareText } from '@/web/lib/share'
 import { useState, type ReactNode } from 'react'
 import { Screen } from '@/web/components/Pager'
-import { Button, Field, Input, Segmented } from '@/web/components/ui'
+import { Button, Field, PasswordInput, Segmented } from '@/web/components/ui'
 import { hapticsOn, setHaptics } from '@/web/lib/haptics'
 import { isMuted, setMuted } from '@/web/lib/sound'
 import { holdOverrun, setHoldOverrun } from '@/web/lib/workout-prefs'
@@ -203,11 +214,11 @@ function PasswordRow({ hasPassword }: { hasPassword: boolean }) {
           >
             {hasPassword && (
               <Field label="Password attuale">
-                <Input type="password" autoComplete="current-password" value={current} onChange={(e) => setCurrent(e.target.value)} required />
+                <PasswordInput autoComplete="current-password" value={current} onChange={(e) => setCurrent(e.target.value)} required />
               </Field>
             )}
             <Field label="Nuova password" hint="almeno 8 caratteri">
-              <Input type="password" autoComplete="new-password" minLength={8} value={next} onChange={(e) => setNext(e.target.value)} required />
+              <PasswordInput autoComplete="new-password" minLength={8} value={next} onChange={(e) => setNext(e.target.value)} required />
             </Field>
             <p className="text-xs text-neutral-500">Gli altri dispositivi verranno disconnessi; questo resta connesso.</p>
             {change.error && <p className="text-sm text-red-600">{change.error.message}</p>}
@@ -336,7 +347,7 @@ function DeleteAccountRow({ owner, hasPassword }: { owner: boolean; hasPassword:
               si può annullare. Se vuoi tenerne una copia, prima usa “Scarica i miei dati”.
             </p>
             <Field label="Password, per conferma">
-              <Input type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} required />
+              <PasswordInput autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} required />
             </Field>
             {del.error && <p className="text-sm text-red-600">{del.error.message}</p>}
             <Button type="submit" variant="danger" disabled={del.isPending || !password} className="w-full">
@@ -346,6 +357,29 @@ function DeleteAccountRow({ owner, hasPassword }: { owner: boolean; hasPassword:
         </Sheet>
       )}
     </>
+  )
+}
+
+// The address is not confirmed yet: without it a forgotten password cannot be recovered.
+function VerifyEmailRow() {
+  const resend = useResendVerification()
+  return (
+    <button
+      type="button"
+      disabled={resend.isPending || resend.isSuccess}
+      onClick={() => resend.mutate()}
+      className="flex w-full items-center justify-between py-1.5 text-left text-sm font-semibold"
+    >
+      <span>
+        Email non confermata
+        <span className="block text-[11px] font-normal text-neutral-500">
+          {resend.isSuccess
+            ? 'Link inviato: controlla la posta (vale 24 ore)'
+            : (resend.error?.message ?? 'Serve per recuperare la password. Tocca per ricevere di nuovo il link')}
+        </span>
+      </span>
+      <span className="text-neutral-400">›</span>
+    </button>
   )
 }
 
@@ -373,6 +407,7 @@ function AccountGroup() {
   return (
     <Group title="Account">
       <p className="truncate py-1 text-sm text-neutral-600">{me.data?.email ?? '…'}</p>
+      {me.data && !me.data.emailVerified && <VerifyEmailRow />}
       {me.data && <GoogleRow google={me.data.google} hasPassword={me.data.hasPassword} />}
       {me.data?.isAdmin && (
         <button

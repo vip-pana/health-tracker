@@ -1,6 +1,6 @@
 import { and, count, eq, gt, isNull, ne, sql } from 'drizzle-orm'
 import { db } from '../db/client'
-import { invites, sessions, userIdentities, users } from '../db/schema'
+import { emailTokens, invites, sessions, userIdentities, users } from '../db/schema'
 import type { GoogleIdentity } from './google'
 import { seedExercises } from '../exercise-seed'
 import { PRIVACY_VERSION } from './privacy'
@@ -157,6 +157,7 @@ export function getUser(id: number) {
     // No consent yet, or given for an older notice: the app asks before anything else.
     needsConsent: user.consentVersion !== PRIVACY_VERSION,
     hasPassword: user.passwordHash !== NO_PASSWORD,
+    emailVerified: !!user.emailVerifiedAt,
     google: google ? google.email : null,
   }
 }
@@ -264,4 +265,78 @@ export function unlinkGoogle(userId: number): 'ok' | 'no_password' {
     .where(and(eq(userIdentities.userId, userId), eq(userIdentities.provider, 'google')))
     .run()
   return 'ok'
+}
+
+// --- One-time links by email (password reset, address confirmation)
+
+const LINK_MINUTES = { reset: 30, verify: 24 * 60 } as const
+type LinkKind = keyof typeof LINK_MINUTES
+
+const findLink = (token: string, kind: LinkKind) =>
+  db
+    .select()
+    .from(emailTokens)
+    .where(and(eq(emailTokens.tokenHash, hash(token)), eq(emailTokens.kind, kind), isNull(emailTokens.usedAt), gt(emailTokens.expiresAt, new Date())))
+    .get()
+
+/** Links of this kind sent to the user in the last hour (at most 3: a mailbox is not a target). */
+const linksLastHour = (userId: number, kind: LinkKind) =>
+  db
+    .select({ n: count() })
+    .from(emailTokens)
+    .where(and(eq(emailTokens.userId, userId), eq(emailTokens.kind, kind), gt(emailTokens.createdAt, new Date(Date.now() - 3_600_000))))
+    .get()?.n ?? 0
+
+/** A new link for the user (the previous unused ones of the same kind stop working), or null if too many lately. */
+export function issueLink(userId: number, kind: LinkKind) {
+  if (linksLastHour(userId, kind) >= 3) return null
+  db.update(emailTokens)
+    .set({ usedAt: new Date() })
+    .where(and(eq(emailTokens.userId, userId), eq(emailTokens.kind, kind), isNull(emailTokens.usedAt)))
+    .run()
+  const token = secret(32)
+  db.insert(emailTokens)
+    .values({ userId, kind, tokenHash: hash(token), expiresAt: new Date(Date.now() + LINK_MINUTES[kind] * 60_000) })
+    .run()
+  return token
+}
+
+export const linkValid = (token: string, kind: LinkKind) => !!findLink(token, kind)
+
+export const userByEmail = (email: string) =>
+  db
+    .select({ id: users.id, email: users.email })
+    .from(users)
+    .where(eq(users.email, normalizeEmail(email)))
+    .get()
+
+/**
+ * "Password dimenticata": a new password from the emailed link. The link is used up, every session is
+ * signed out (whoever else was in, is not any more) and this device gets a new one. The address is
+ * proved too. Accounts made with Google get their first password the same way.
+ */
+export async function resetPassword(token: string, password: string): Promise<'invalid' | { token: string }> {
+  const link = findLink(token, 'reset')
+  if (!link) return 'invalid'
+  const passwordHash = await hashPassword(password)
+  // Checked again after the (slow) hash: two tabs with the same link must not both get in.
+  const used = db
+    .update(emailTokens)
+    .set({ usedAt: new Date() })
+    .where(and(eq(emailTokens.id, link.id), isNull(emailTokens.usedAt)))
+    .returning({ id: emailTokens.id })
+    .all()
+  if (!used.length) return 'invalid'
+  db.update(users).set({ passwordHash, emailVerifiedAt: new Date() }).where(eq(users.id, link.userId)).run()
+  db.delete(sessions).where(eq(sessions.userId, link.userId)).run()
+  return { token: newSession(link.userId) }
+}
+
+/** The confirmation link: marks the address as the user's. */
+export function confirmEmail(token: string) {
+  const link = findLink(token, 'verify')
+  if (!link) return false
+  db.update(emailTokens).set({ usedAt: new Date() }).where(eq(emailTokens.id, link.id)).run()
+  db.update(users).set({ emailVerifiedAt: new Date() }).where(eq(users.id, link.userId)).run()
+  return true
 }

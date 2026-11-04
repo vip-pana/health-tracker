@@ -55,6 +55,8 @@ const ERRORS: Record<string, string> = {
   already_set_up: 'L’account principale esiste già: accedi',
   forbidden: 'Non hai i permessi per farlo',
   wrong_password: 'La password non è giusta',
+  link_invalid: 'Link non valido: è già stato usato o è scaduto. Chiedine uno nuovo',
+  too_many_emails: 'Ti abbiamo già mandato diverse email: riprova tra un’ora',
   owner_cannot_delete: 'L’account principale non si può eliminare da qui',
   google_invalid: 'Accesso con Google non valido: riprova',
   google_not_registered: 'Nessun account con questo Google: iscriviti con un invito, oppure accedi con email e password e collega Google dalle Impostazioni',

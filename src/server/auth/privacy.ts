@@ -2,7 +2,7 @@ import { eq, getTableName, is } from 'drizzle-orm'
 import { SQLiteTable, type SQLiteColumn } from 'drizzle-orm/sqlite-core'
 import { db, sqlite } from '../db/client'
 import * as schema from '../db/schema'
-import { invites, sessions, users } from '../db/schema'
+import { emailTokens, invites, sessions, users } from '../db/schema'
 
 /*
   GDPR on the user's side (see /privacy and SPEC "Privacy"):
@@ -14,10 +14,11 @@ import { invites, sessions, users } from '../db/schema'
 */
 
 /** Date of the privacy notice in force. Changing it asks every user for consent again. */
-export const PRIVACY_VERSION = '2026-11-04.2'
+export const PRIVACY_VERSION = '2026-11-04.3'
 
-// Account tables handled apart: the user row itself, its sessions (secrets, never exported) and the invites it created.
-const ACCOUNT_TABLES = new Set<unknown>([users, sessions, invites])
+// Account tables handled apart: the user row itself, its sessions and email links (secrets, never exported),
+// and the invites it created.
+const ACCOUNT_TABLES = new Set<unknown>([users, sessions, invites, emailTokens])
 type UserTable = SQLiteTable & { userId: SQLiteColumn }
 const userTables = () => (Object.values(schema) as unknown[]).filter((t): t is UserTable => is(t, SQLiteTable) && 'userId' in t && !ACCOUNT_TABLES.has(t))
 

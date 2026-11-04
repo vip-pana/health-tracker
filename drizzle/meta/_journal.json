@@ -190,6 +190,13 @@
       "when": 1793790031287,
       "tag": "0026_cold_white_queen",
       "breakpoints": true
+    },
+    {
+      "idx": 27,
+      "version": "6",
+      "when": 1793798992085,
+      "tag": "0027_gray_hydra",
+      "breakpoints": true
     }
   ]
 }

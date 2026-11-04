@@ -49,6 +49,20 @@ export function useGoogleLink() {
   }
 }
 
+// "Password dimenticata?" and the emailed links.
+export const useForgotPassword = () => useMutation({ mutationFn: async (email: string) => unwrap(await a.forgot.$post({ json: { email } })) })
+export const useResetCheck = (token: string) =>
+  useQuery({ queryKey: ['auth', 'reset', token], queryFn: async () => unwrap(await a.reset[':token'].$get({ param: { token } })), retry: false })
+export const useResetPassword = () => useStart(async (json: { token: string; password: string }) => unwrap(await a.reset.$post({ json })))
+export function useConfirmEmail() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async (token: string) => unwrap(await a['verify-email'].$post({ json: { token } })),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['auth', 'me'] }),
+  })
+}
+export const useResendVerification = () => useMutation({ mutationFn: async () => unwrap(await a['verify-email'].send.$post()) })
+
 export const useInvites = (enabled: boolean) => useQuery({ queryKey: ['auth', 'invites'], queryFn: async () => unwrap(await a.invites.$get()), enabled })
 
 export function useCreateInvite() {

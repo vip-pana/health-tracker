@@ -35,8 +35,8 @@ function Privacy() {
       <Section title="Quali dati">
         <ul className="list-disc space-y-1 pl-5">
           <li>
-            <b>Account</b>: email, password (salvata solo come impronta cifrata, nessuno può leggerla), data del consenso; se usi “Continua con Google”,
-            l’identificativo del tuo account Google.
+            <b>Account</b>: email (e se l’hai confermata), password (salvata solo come impronta cifrata, nessuno può leggerla), data del consenso; se usi
+            “Continua con Google”, l’identificativo del tuo account Google.
           </li>
           <li>
             <b>Dati sulla salute e sul corpo</b>: sesso, data di nascita, altezza, peso, misure, livello di attività, obiettivo, preferenze ed esclusioni
@@ -84,6 +84,10 @@ function Privacy() {
           <li>
             <b>Google</b>, solo se scegli “Continua con Google”: Google ci conferma la tua email e un identificativo del tuo account Google (niente password,
             contatti o altri dati). Google sa che hai usato questo accesso; vale anche la sua informativa. Puoi scollegarlo da Impostazioni.
+          </li>
+          <li>
+            <b>Resend, Inc.</b> (USA): invia le email dell’app (link per reimpostare la password e per confermare l’indirizzo). Riceve solo il tuo indirizzo
+            email e il testo del messaggio. Trasferimento coperto dalle clausole contrattuali standard.
           </li>
           <li>
             <b>Regolo.ai</b> (fornitore europeo, server nell’UE): il modello di intelligenza artificiale del coach. Quando usi il coach gli arrivano i dati che

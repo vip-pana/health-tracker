@@ -7,6 +7,11 @@ import {
   changePassword,
   createInvite,
   endOtherSessions,
+  confirmEmail,
+  issueLink,
+  linkValid,
+  resetPassword,
+  userByEmail,
   googleLogin,
   googleSignUp,
   linkGoogle,
@@ -24,6 +29,7 @@ import {
 } from '../auth/accounts'
 import { uid } from '../auth/user'
 import { googleConfig, verifyGoogle } from '../auth/google'
+import { sendResetEmail, sendVerifyEmail } from '../auth/emails'
 import { deleteAccount, exportData, giveConsent } from '../auth/privacy'
 import { attempt, fromTailnet, throttled } from '../auth/throttle'
 
@@ -63,6 +69,40 @@ export const publicAuthRoutes = new Hono()
     if (!token) return c.json({ error: 'wrong_credentials' }, 401)
     right()
     return c.json({ token }, 200)
+  })
+  // "Password dimenticata?": always the same answer, so nobody learns who has an account. The email goes
+  // out in the background (same timing whether the address exists or not), at most 3 an hour per account.
+  .post('/forgot', zValidator('json', z.object({ email: z.string().max(200) })), (c) => {
+    if (throttled(c)) return c.json({ error: 'too_many_attempts' }, 429)
+    attempt(c)
+    const user = userByEmail(c.req.valid('json').email)
+    const link = user && issueLink(user.id, 'reset')
+    if (user && link) void sendResetEmail(c, user.email, link)
+    return c.json({ ok: true })
+  })
+  .get('/reset/:token', (c) => {
+    if (throttled(c)) return c.json({ error: 'too_many_attempts' }, 429)
+    const valid = linkValid(c.req.param('token'), 'reset')
+    if (!valid) attempt(c)
+    return c.json({ valid })
+  })
+  // The new password from the emailed link: signs out every device and signs this one in.
+  .post('/reset', zValidator('json', z.object({ token: z.string().min(1).max(200), password: z.string().min(MIN_PASSWORD).max(200) })), async (c) => {
+    if (throttled(c)) return c.json({ error: 'too_many_attempts' }, 429)
+    const right = attempt(c)
+    const { token, password } = c.req.valid('json')
+    const r = await resetPassword(token, password)
+    if (r === 'invalid') return c.json({ error: 'link_invalid' }, 400)
+    right()
+    return c.json(r)
+  })
+  // The confirmation link (works signed in or not).
+  .post('/verify-email', zValidator('json', z.object({ token: z.string().min(1).max(200) })), (c) => {
+    if (throttled(c)) return c.json({ error: 'too_many_attempts' }, 429)
+    const right = attempt(c)
+    if (!confirmEmail(c.req.valid('json').token)) return c.json({ error: 'link_invalid' }, 400)
+    right()
+    return c.json({ ok: true })
   })
   .get('/invite/:code', (c) => {
     if (throttled(c)) return c.json({ error: 'too_many_attempts' }, 429)
@@ -108,6 +148,10 @@ export const publicAuthRoutes = new Hono()
     if (r === 'invalid') return c.json({ error: 'invite_invalid' }, 400)
     right()
     if (r === 'taken') return c.json({ error: 'email_taken' }, 409)
+    // The confirmation email goes out in the background: signing up never waits for it.
+    const user = userByEmail(email)
+    const link = user && issueLink(user.id, 'verify')
+    if (user && link) void sendVerifyEmail(c, user.email, link)
     return c.json(r, 201)
   })
 
@@ -139,6 +183,15 @@ export const authRoutes = new Hono()
     return linkGoogle(uid(), g) === 'ok' ? c.json(getUser(uid())!, 200) : c.json({ error: 'google_taken' }, 409)
   })
   .delete('/google/link', (c) => (unlinkGoogle(uid()) === 'ok' ? c.json(getUser(uid())!, 200) : c.json({ error: 'google_no_password' }, 400)))
+  // "Invia di nuovo il link" for an address not confirmed yet.
+  .post('/verify-email/send', (c) => {
+    const me = getUser(uid())!
+    if (me.emailVerified) return c.json({ ok: true })
+    const link = issueLink(me.id, 'verify')
+    if (!link) return c.json({ error: 'too_many_emails' }, 429)
+    void sendVerifyEmail(c, me.email, link)
+    return c.json({ ok: true })
+  })
   // Consent asked after login (accounts made before it existed, or after the notice changed).
   .post('/consent', zValidator('json', z.object({ consent: z.literal(true), adult: z.literal(true) })), (c) => {
     giveConsent(uid())
