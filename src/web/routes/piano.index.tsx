@@ -96,9 +96,15 @@ function ActivePlan({ full, onNew }: { full: FullPlan; onNew: () => void }) {
             {Math.round(range.min)}–{Math.round(range.max)} kcal
           </b>
         </span>
-        <Link to="/piano/settimana" className="font-medium text-accent-700">
-          Settimana →
-        </Link>
+        <span className="flex gap-4">
+          <Link to="/piano/settimana" className="font-medium text-accent-700">
+            Settimana →
+          </Link>
+          {/* The shopping list comes from this plan: it lives here, not in the bottom bar. */}
+          <Link to="/spesa" className="font-medium text-accent-700">
+            Spesa →
+          </Link>
+        </span>
       </div>
 
       {slots.map((s) => (

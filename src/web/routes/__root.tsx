@@ -2,18 +2,18 @@ import { Link, Navigate, Outlet, createRootRoute, useNavigate, useRouterState } 
 import { useEffect, type ComponentType } from 'react'
 import { ONBOARDING_SKIPPED, useProfile } from '@/web/lib/profile'
 import { SECTION_HOME, isAreaNeutral, lastSection, rememberSection, sectionOf, type Section } from '@/web/lib/section'
-import { IconChat, IconChart, IconCart, IconList, IconPlan, IconRuler, IconSettings, IconTarget, IconToday, IconTrend, IconUser } from '@/web/components/icons'
+import { IconChat, IconChart, IconList, IconPlan, IconRuler, IconSettings, IconTarget, IconToday, IconTrend, IconUser } from '@/web/components/icons'
 import { ConfirmHost } from '@/web/components/Confirm'
 import { sessionToken } from '@/web/lib/session'
 import { ConsentGate } from '@/web/components/ConsentGate'
 
-type NavItem = { to: string; label: string; Icon: ComponentType<{ className?: string }>; exact?: boolean }
+// `also`: other paths that light this item up (the shopping list lives under Piano).
+type NavItem = { to: string; label: string; Icon: ComponentType<{ className?: string }>; exact?: boolean; also?: string[] }
 
 const NAV: Record<Section, NavItem[]> = {
   alimentazione: [
     { to: '/alimentazione', label: 'Oggi', Icon: IconToday, exact: true },
-    { to: '/piano', label: 'Piano', Icon: IconPlan },
-    { to: '/spesa', label: 'Spesa', Icon: IconCart },
+    { to: '/piano', label: 'Piano', Icon: IconPlan, also: ['/spesa'] },
     { to: '/storico', label: 'Storico', Icon: IconChart },
   ],
   progressi: [
@@ -107,17 +107,6 @@ function AppLayout() {
               </button>
             ))}
           </div>
-          <Link
-            to="/impostazioni"
-            aria-label="Impostazioni"
-            className={
-              path === '/impostazioni'
-                ? 'flex size-10 shrink-0 items-center justify-center rounded-full bg-neutral-900 text-neutral-50'
-                : 'flex size-10 shrink-0 items-center justify-center rounded-full bg-neutral-100 text-neutral-500'
-            }
-          >
-            <IconSettings className="size-5" />
-          </Link>
         </div>
       </header>
 
@@ -127,22 +116,14 @@ function AppLayout() {
       </main>
 
       <nav className="fixed inset-x-0 bottom-0 z-20 border-t border-neutral-100 bg-white/90 pb-[env(safe-area-inset-bottom)] backdrop-blur-md">
+        {/*
+          The area's three pages, the coach in the middle (a raised bubble, one thumb away from both hands)
+          and Opzioni (Impostazioni) last: Oggi · Piano · ◎ · Storico · Opzioni.
+        */}
         <ul className="mx-auto flex max-w-xl">
-          {NAV[section].map(({ to, label, Icon, exact }) => (
-            <li key={to} className="flex-1">
-              <Link
-                to={to}
-                className="flex flex-col items-center gap-1 pt-2.5 pb-2 text-[10px] font-semibold tracking-wider uppercase"
-                activeProps={{ className: 'text-accent-600' }}
-                inactiveProps={{ className: 'text-neutral-500' }}
-                activeOptions={{ exact: exact ?? false }}
-              >
-                <Icon className="size-6" />
-                {label}
-              </Link>
-            </li>
+          {NAV[section].slice(0, 2).map((item) => (
+            <NavLink key={item.to} item={item} path={path} />
           ))}
-          {/* The coach chat, always one thumb away: a raised bubble at the right end of the bar. */}
           <li className="flex w-20 shrink-0 justify-center">
             <Link
               to="/coach/chat"
@@ -152,6 +133,11 @@ function AppLayout() {
               <IconChat className="size-7" />
             </Link>
           </li>
+          {NAV[section].slice(2).map((item) => (
+            <NavLink key={item.to} item={item} path={path} />
+          ))}
+          {/* "Opzioni": "Impostazioni" does not fit five items on a 375 pt screen; the page keeps its full title. */}
+          <NavLink item={{ to: '/impostazioni', label: 'Opzioni', Icon: IconSettings, exact: true }} path={path} />
         </ul>
       </nav>
     </div>
@@ -159,3 +145,19 @@ function AppLayout() {
 }
 
 export const Route = createRootRoute({ component: Layout })
+
+// One item of the bottom bar: accent when the page (or one of its `also` paths) is open.
+function NavLink({ item: { to, label, Icon, exact, also }, path }: { item: NavItem; path: string }) {
+  const on = (exact ? path === to : path === to || path.startsWith(`${to}/`)) || !!also?.some((p) => path === p || path.startsWith(`${p}/`))
+  return (
+    <li className="min-w-0 flex-1">
+      <Link
+        to={to}
+        className={`flex flex-col items-center gap-1 pt-2.5 pb-2 text-[10px] font-semibold tracking-wide uppercase ${on ? 'text-accent-600' : 'text-neutral-500'}`}
+      >
+        <Icon className="size-6" />
+        <span className="max-w-full truncate">{label}</span>
+      </Link>
+    </li>
+  )
+}

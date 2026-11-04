@@ -16,7 +16,16 @@ const ALL = [1, 2, 3, 4, 5, 6, 7]
 function ShoppingPage() {
   const { data, isLoading } = useActivePlan()
   if (isLoading) return <Loading />
-  if (!data) return <p className="text-sm text-neutral-500">Nessun piano attivo.</p>
+  if (!data)
+    return (
+      <section className="space-y-4">
+        <Link to="/piano" className="text-sm font-semibold text-accent-700">
+          ← Piano
+        </Link>
+        <h1>Spesa</h1>
+        <p className="text-sm text-neutral-500">La lista della spesa nasce dal piano alimentare: quando ne hai uno attivo, la trovi qui.</p>
+      </section>
+    )
   return <Shopping planId={data.plan.id} />
 }
 
@@ -29,6 +38,9 @@ function Shopping({ planId }: { planId: number }) {
 
   return (
     <section className="space-y-4">
+      <Link to="/piano" className="text-sm font-semibold text-accent-700">
+        ← Piano
+      </Link>
       <h1>Spesa</h1>
       {today > 1 && (
         <Segmented

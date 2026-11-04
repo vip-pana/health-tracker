@@ -26,14 +26,6 @@ export const IconPlan = (p: P) => (
   </Svg>
 )
 
-export const IconCart = (p: P) => (
-  <Svg {...p}>
-    <path d="M3 4h2.2l2.1 10.2a1.5 1.5 0 0 0 1.5 1.2h8.4a1.5 1.5 0 0 0 1.5-1.1L20.5 8H6.1" />
-    <circle cx="9.5" cy="19.5" r="1.3" />
-    <circle cx="17" cy="19.5" r="1.3" />
-  </Svg>
-)
-
 export const IconChart = (p: P) => (
   <Svg {...p}>
     <path d="M4 20h16M7 16v-4M12 16V7M17 16v-7" />

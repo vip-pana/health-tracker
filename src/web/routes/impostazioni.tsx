@@ -19,7 +19,7 @@ export const Route = createFileRoute('/impostazioni')({ component: Settings })
 
 /*
   Device preferences (theme, sounds, vibration) plus shortcuts to the profile and app upkeep.
-  Reached from the gear next to the area tabs; one screen, no scrolling.
+  Reached from "Opzioni", the last item of the bottom bar; one screen, no scrolling.
 */
 function Settings() {
   const [theme, setTheme] = useState<ThemeMode>(themeMode)
