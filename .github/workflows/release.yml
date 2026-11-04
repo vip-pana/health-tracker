@@ -58,7 +58,8 @@ jobs:
         with:
           ref: ${{ steps.meta.outputs.tag }}
 
-      # The release must pass the same gate as any push before it can reach the phone.
+      # The release must pass the same gate before it can reach the phone: the only check of main as it is
+      # (CI runs on pull requests only, and two PRs merged one after the other were never checked together).
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: 1.4.4

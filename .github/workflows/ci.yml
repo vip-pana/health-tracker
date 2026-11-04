@@ -1,11 +1,10 @@
 name: CI
 
-# Not for documentation-only changes (README, SPEC, CLAUDE.md, docs/): none of the checks look at them,
-# and the private repo's Actions minutes are counted (2,000 a month across all repos on GitHub Free).
+# Only on pull requests: main changes only through squash-merged PRs, and what is merged into main is
+# checked again in the Release workflow before it is built and deployed. Not for documentation-only
+# changes (README, SPEC, CLAUDE.md, docs/), which no check reads. Minutes are counted on private repos
+# (2,000 a month across all repos on GitHub Free).
 on:
-  push:
-    branches: [main]
-    paths-ignore: ['**.md', 'docs/**']
   pull_request:
     paths-ignore: ['**.md', 'docs/**']
 
@@ -16,6 +15,8 @@ concurrency:
 jobs:
   check:
     name: Checks (Prettier, ESLint, tsc, Knip, bun test)
+    # Release PRs only bump the version and the changelog; the release itself runs the checks.
+    if: ${{ !startsWith(github.head_ref, 'release-please--') }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
