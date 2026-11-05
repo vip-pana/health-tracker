@@ -100,7 +100,7 @@ export const WAITS = {
   },
   stima: {
     title: 'Stimo il pasto',
-    expectedSec: 16,
+    expectedSec: 3,
     topics: ['cibo'] as FactTopic[],
     steps: ['Riconosce i piatti', 'Stima porzioni e cotture da ristorante', 'Calcola kcal e macro'],
   },
