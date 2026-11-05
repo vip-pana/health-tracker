@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.14.0](https://github.com/vip-pana/health-tracker/compare/v1.13.0...v1.14.0) (2026-11-05)
+
+
+### Features
+
+* simpler UI — three items per area with the coach in the middle and Opzioni last, weigh-in in Progressi, a clearer kcal card ([#36](https://github.com/vip-pana/health-tracker/issues/36)) ([97d69e3](https://github.com/vip-pana/health-tracker/commit/97d69e367c3b44035a4c86aaba076171b6f0baea))
+
 ## [1.13.0](https://github.com/vip-pana/health-tracker/compare/v1.12.0...v1.13.0) (2026-11-04)
 
 
