@@ -14,6 +14,7 @@ import { isMuted, setMuted } from '@/web/lib/sound'
 import { holdOverrun, setHoldOverrun } from '@/web/lib/workout-prefs'
 import { disablePush, enablePush, pushEnabled, pushSupported, testPush } from '@/web/lib/push'
 import { setThemeMode, themeMode, type ThemeMode } from '@/web/lib/theme'
+import { intl, languageMode, setLanguageMode, t, type LanguageMode } from '@/web/lib/i18n'
 
 export const Route = createFileRoute('/impostazioni')({ component: Settings })
 
@@ -23,6 +24,7 @@ export const Route = createFileRoute('/impostazioni')({ component: Settings })
 */
 function Settings() {
   const [theme, setTheme] = useState<ThemeMode>(themeMode)
+  const [language, setLanguage] = useState<LanguageMode>(languageMode)
   const [sound, setSound] = useState(() => !isMuted())
   const [haptics, setHapticsState] = useState(hapticsOn)
   const [overrun, setOverrunState] = useState(holdOverrun)
@@ -46,6 +48,15 @@ function Settings() {
             onChange={(v) => {
               setTheme(v)
               setThemeMode(v)
+            }}
+          />
+          <p className="pt-1 text-xs font-semibold text-neutral-500">{t.settings.language}</p>
+          <Segmented
+            value={language}
+            options={(['it', 'en', 'auto'] as const).map((value) => ({ value, label: t.settings.languages[value] }))}
+            onChange={(v) => {
+              setLanguage(v)
+              setLanguageMode(v)
             }}
           />
         </Group>
@@ -137,7 +148,7 @@ function Settings() {
             </svg>
           </button>
           <p className="text-[11px] text-neutral-500">
-            Versione del {new Date(__BUILD_TIME__).toLocaleString('it-IT', { dateStyle: 'short', timeStyle: 'short' })}
+            Versione del {new Date(__BUILD_TIME__).toLocaleString(intl, { dateStyle: 'short', timeStyle: 'short' })}
           </p>
         </Group>
       </div>

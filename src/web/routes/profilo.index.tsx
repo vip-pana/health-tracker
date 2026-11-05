@@ -1,3 +1,4 @@
+import { intl } from '@/web/lib/i18n'
 import { Link, createFileRoute } from '@tanstack/react-router'
 import { useState, type ReactNode } from 'react'
 import { Pager, Screen } from '@/web/components/Pager'
@@ -62,13 +63,13 @@ function ProfileView() {
                 </div>
                 <Card>
                   <Row label="Chi sei" value={`${p.sex === 'm' ? 'Uomo' : 'Donna'}, ${ageOn(p.birthDate, todayISO())} anni`} />
-                  <Row label="Corpo" value={`${p.heightCm} cm · ${weight.weightKg.toLocaleString('it-IT')} kg`} />
+                  <Row label="Corpo" value={`${p.heightCm} cm · ${weight.weightKg.toLocaleString(intl)} kg`} />
                   <Row label="Giornata tipo" value={ACTIVITY[p.activityLevel].label.split(' (')[0]!} />
                   <Row
                     label="Obiettivo"
-                    value={`${GOAL_LABELS[p.goal]}${p.rateKgPerWeek != null ? ` · ${p.rateKgPerWeek.toLocaleString('it-IT')} kg/sett.` : ''}`}
+                    value={`${GOAL_LABELS[p.goal]}${p.rateKgPerWeek != null ? ` · ${p.rateKgPerWeek.toLocaleString(intl)} kg/sett.` : ''}`}
                   />
-                  <Row label="Peso obiettivo" value={p.targetWeightKg != null ? `${p.targetWeightKg.toLocaleString('it-IT')} kg` : '—'} />
+                  <Row label="Peso obiettivo" value={p.targetWeightKg != null ? `${p.targetWeightKg.toLocaleString(intl)} kg` : '—'} />
                 </Card>
               </div>
             ),
@@ -108,7 +109,7 @@ function ProfileView() {
         <Sheet title="Come è calcolato" onClose={() => setHow(false)}>
           <ul className="list-disc space-y-1.5 pl-4">
             <li>
-              Peso {weight.weightKg.toLocaleString('it-IT')} kg (media 7 giorni al {weight.asOf}), {targets.age} anni.
+              Peso {weight.weightKg.toLocaleString(intl)} kg (media 7 giorni al {weight.asOf}), {targets.age} anni.
             </li>
             <li>Metabolismo basale (Mifflin-St Jeor): {targets.bmr} kcal.</li>
             <li>
@@ -118,7 +119,7 @@ function ProfileView() {
             <li>
               {targets.dailyDelta === 0
                 ? 'Nessun deficit o surplus.'
-                : `${targets.dailyDelta < 0 ? 'Deficit' : 'Surplus'} di ${Math.abs(targets.dailyDelta)} kcal/giorno ≈ ${targets.rateKgPerWeek.toLocaleString('it-IT')} kg a settimana.`}
+                : `${targets.dailyDelta < 0 ? 'Deficit' : 'Surplus'} di ${Math.abs(targets.dailyDelta)} kcal/giorno ≈ ${targets.rateKgPerWeek.toLocaleString(intl)} kg a settimana.`}
             </li>
             <li>Proteine in g per kg secondo l'obiettivo, grassi almeno 0,8 g/kg o il 25% delle kcal, il resto carboidrati.</li>
             <li>È il target usato in tutta l'app e si aggiorna da solo quando cambiano peso o profilo.</li>

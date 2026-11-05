@@ -1,3 +1,4 @@
+import { intl } from '@/web/lib/i18n'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { InferRequestType, InferResponseType } from 'hono/client'
 import { api, unwrap } from './api'
@@ -37,4 +38,4 @@ export function useDeleteMeasurements() {
 }
 
 // "+1,5" / "−0,8" with Italian decimals.
-export const signed = (n: number, digits = 1) => `${n > 0 ? '+' : n < 0 ? '−' : '±'}${Math.abs(n).toLocaleString('it-IT', { maximumFractionDigits: digits })}`
+export const signed = (n: number, digits = 1) => `${n > 0 ? '+' : n < 0 ? '−' : '±'}${Math.abs(n).toLocaleString(intl, { maximumFractionDigits: digits })}`

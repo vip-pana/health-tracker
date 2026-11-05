@@ -1,3 +1,4 @@
+import { intl } from '@/web/lib/i18n'
 import { ask } from '@/web/components/Confirm'
 import { routinesFor } from '@/shared/routines'
 import { routineMinutes } from '@/web/components/RoutineCard'
@@ -68,7 +69,7 @@ function InProgress({ session }: { session: Session }) {
         </p>
         {/* A free activity has no version, place or sets: just when it started. */}
         {activity ? (
-          <Metric value={new Date(session.createdAt).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' })} label="Iniziata alle" />
+          <Metric value={new Date(session.createdAt).toLocaleTimeString(intl, { hour: '2-digit', minute: '2-digit' })} label="Iniziata alle" />
         ) : (
           <>
             <p className="text-xs font-semibold tracking-wider text-neutral-500 uppercase">

@@ -1,3 +1,4 @@
+import { intl } from '@/web/lib/i18n'
 import { useState } from 'react'
 import { movingAverage } from '@/shared/stats'
 import type { WeighIn } from '@/web/lib/history'
@@ -6,8 +7,8 @@ const W = 340
 const TALL = 160
 const PAD = { top: 10, right: 8, bottom: 20, left: 32 }
 const day = (date: string) => Date.parse(`${date}T12:00:00Z`) / 86_400_000
-const kg = (n: number) => n.toLocaleString('it-IT', { maximumFractionDigits: 1 })
-const short = new Intl.DateTimeFormat('it-IT', { day: 'numeric', month: 'short', timeZone: 'UTC' })
+const kg = (n: number) => n.toLocaleString(intl, { maximumFractionDigits: 1 })
+const short = new Intl.DateTimeFormat(intl, { day: 'numeric', month: 'short', timeZone: 'UTC' })
 const label = (date: string) => short.format(new Date(`${date}T12:00:00Z`))
 
 // Weigh-ins as dots, 7-day moving average as the line that matters. Tap a point for its values.

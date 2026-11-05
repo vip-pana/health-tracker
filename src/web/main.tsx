@@ -13,6 +13,7 @@ import '@fontsource/barlow-condensed/800-italic.css'
 import '@fontsource-variable/inter'
 import './styles.css'
 import { applyTheme, watchSystemTheme } from './lib/theme'
+import { t } from './lib/i18n'
 
 applyTheme()
 watchSystemTheme()
@@ -32,10 +33,10 @@ const router = createRouter({
     if (reloadOnStaleBuild(error)) return null
     return (
       <div className="space-y-3 p-6">
-        <h1>Qualcosa è andato storto</h1>
+        <h1>{t.app.crashed}</h1>
         <p className="text-sm text-neutral-500">{(error as Error).message}</p>
         <button type="button" className="rounded-full bg-accent-600 px-5 py-3 text-sm font-bold text-white uppercase" onClick={() => location.reload()}>
-          Ricarica
+          {t.app.reload}
         </button>
       </div>
     )

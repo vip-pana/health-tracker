@@ -1,3 +1,4 @@
+import { intl } from '@/web/lib/i18n'
 import { ask } from '@/web/components/Confirm'
 import { Link, createFileRoute, useRouter } from '@tanstack/react-router'
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react'
@@ -33,7 +34,7 @@ const ACTIONS: { action: ChatAction; label: string; hint: string }[] = [
 
 const EXAMPLES = ['Stasera ceno fuori, come sistemo la giornata?', 'Ho saltato l’allenamento di ieri: recupero?', 'Perché il peso è fermo?']
 
-const when = new Intl.DateTimeFormat('it-IT', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
+const when = new Intl.DateTimeFormat(intl, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
 
 // Sized to the visible viewport (lib/viewport.ts): only the composer moves up with the keyboard.
 function ChatPage() {
@@ -366,7 +367,7 @@ function ProposalCard({ p }: { p: NonNullable<ChatMessage['proposal']> }) {
 // The numbers the app computed for the weekly review.
 function ReviewCard({ facts: f }: { facts: ReviewFacts }) {
   const w = f.lastWeek
-  const kg = (n: number) => `${n > 0 ? '+' : ''}${n.toLocaleString('it-IT')}`
+  const kg = (n: number) => `${n > 0 ? '+' : ''}${n.toLocaleString(intl)}`
   return (
     <li className="space-y-3 rounded-2xl bg-neutral-50 p-4 text-sm">
       <p className="text-[11px] font-bold tracking-wider text-accent-600 uppercase">I numeri della settimana</p>
@@ -384,7 +385,7 @@ function ReviewCard({ facts: f }: { facts: ReviewFacts }) {
             {w.sessions}
             {f.plannedSessions !== null ? `/${f.plannedSessions}` : ''}
           </p>
-          <p className="mt-1 text-[11px] text-neutral-500">sessioni{w.km ? ` · ${w.km.toLocaleString('it-IT')} km` : ''}</p>
+          <p className="mt-1 text-[11px] text-neutral-500">sessioni{w.km ? ` · ${w.km.toLocaleString(intl)} km` : ''}</p>
         </div>
       </div>
       {f.observedTdee !== null && <p className="text-xs text-neutral-500">Fabbisogno reale stimato dai tuoi dati: ~{f.observedTdee} kcal.</p>}

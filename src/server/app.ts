@@ -16,6 +16,7 @@ import { lastBackup } from './backup'
 import { authRoutes, publicAuthRoutes } from './routes/auth'
 import { cspReportRoute, cspReportsRoute } from './csp'
 import { asUser } from './auth/user'
+import { withLocale } from './i18n'
 import { getUser, userForToken } from './auth/accounts'
 import { users } from './db/schema'
 
@@ -42,6 +43,8 @@ export const corsOrigins = (value = process.env.CORS_ORIGINS) =>
 
 const api = new Hono()
   .use(cors({ origin: corsOrigins() }))
+  // The language of the request (server/i18n.ts), before anything that writes text.
+  .use((c, next) => withLocale(c.req.header('accept-language'), next))
   // The site is public: no request body bigger than 1 MB (the largest real ones, a plan or a chat
   // message, are a few kB).
   .use(bodyLimit({ maxSize: 1024 * 1024, onError: (c) => c.json({ error: 'too_large' }, 413) }))

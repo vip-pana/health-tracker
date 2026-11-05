@@ -1,3 +1,4 @@
+import { intl } from '@/web/lib/i18n'
 import { Link, createFileRoute } from '@tanstack/react-router'
 import { shortDate } from '@/web/components/WeekPicker'
 import { Pager, Screen } from '@/web/components/Pager'
@@ -7,7 +8,7 @@ import { Loading } from '@/web/components/ui'
 export const Route = createFileRoute('/progressi/misure/')({ component: Measures })
 
 const KEYS = Object.keys(MEASURE_LABELS) as MeasureKey[]
-const fmt = (n: number) => n.toLocaleString('it-IT', { maximumFractionDigits: 1 })
+const fmt = (n: number) => n.toLocaleString(intl, { maximumFractionDigits: 1 })
 
 // One screen: a card per measuring day, newest first, each with the change since the previous one.
 function Measures() {

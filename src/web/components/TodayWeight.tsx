@@ -1,3 +1,4 @@
+import { intl } from '@/web/lib/i18n'
 import { useState, type FormEvent } from 'react'
 import { Sheet } from './Sheet'
 import { Button, Field, Input } from './ui'
@@ -39,7 +40,7 @@ export function TodayWeight() {
             : 'shrink-0 rounded-full bg-accent-600 px-3.5 py-2 text-xs font-bold tracking-wide text-white uppercase'
         }
       >
-        {logged ? `${logged.weightKg.toLocaleString('it-IT')} kg oggi` : '+ Peso di oggi'}
+        {logged ? `${logged.weightKg.toLocaleString(intl)} kg oggi` : '+ Peso di oggi'}
       </button>
       {open && (
         <Sheet title="Peso di oggi" onClose={() => setOpen(false)}>

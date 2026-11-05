@@ -1,3 +1,4 @@
+import { intl } from '@/web/lib/i18n'
 import { Link, createFileRoute, useNavigate } from '@tanstack/react-router'
 import { keepAwake } from '@/web/lib/wake-lock'
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
@@ -1176,9 +1177,9 @@ function SessionSummary({ view, cards, onEditEffort }: { view: SessionView; card
         <Metric value={Math.round(session.durationMin ?? 0)} unit="′" label="Durata" />
         <Metric value={sets} label="Serie" />
         {km ? (
-          <Metric value={km.toLocaleString('it-IT')} unit="km" label="Distanza" />
+          <Metric value={km.toLocaleString(intl)} unit="km" label="Distanza" />
         ) : (
-          <Metric value={tonnage ? tonnage.toLocaleString('it-IT') : '—'} unit={tonnage ? 'kg' : undefined} label="Volume" />
+          <Metric value={tonnage ? tonnage.toLocaleString(intl) : '—'} unit={tonnage ? 'kg' : undefined} label="Volume" />
         )}
         <Metric value={session.kcalEst ? Math.round(session.kcalEst) : '—'} label="Kcal" />
       </div>

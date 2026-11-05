@@ -1,3 +1,4 @@
+import { intl } from '@/web/lib/i18n'
 import { Link, createFileRoute } from '@tanstack/react-router'
 import { Pager, Screen } from '@/web/components/Pager'
 import { WeightSection } from '@/web/components/WeightSection'
@@ -8,7 +9,7 @@ import { MEASURE_LABELS, signed, useProgress, type MeasureKey, type ProgressSumm
 
 export const Route = createFileRoute('/progressi/')({ component: Progress })
 
-const kg = (n: number) => n.toLocaleString('it-IT', { maximumFractionDigits: 1 })
+const kg = (n: number) => n.toLocaleString(intl, { maximumFractionDigits: 1 })
 
 // One screen, three cards side by side: goal, body (weight and measurements), consistency and strength.
 function Progress() {

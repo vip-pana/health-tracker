@@ -1,6 +1,7 @@
+import { intl } from '@/web/lib/i18n'
 import { addDays } from '@/shared/nutrition'
 
-const range = new Intl.DateTimeFormat('it-IT', { day: 'numeric', month: 'short', timeZone: 'UTC' })
+const range = new Intl.DateTimeFormat(intl, { day: 'numeric', month: 'short', timeZone: 'UTC' })
 export const shortDate = (date: string) => range.format(new Date(`${date}T12:00:00Z`))
 
 // "‹ 26 ott – 1 nov ›" for a week starting on `monday`.

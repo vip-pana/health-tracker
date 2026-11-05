@@ -1,3 +1,4 @@
+import { intl } from '@/web/lib/i18n'
 import { useState } from 'react'
 import { WeightChart } from './WeightChart'
 import { shortDate as fmt } from './WeekPicker'
@@ -60,7 +61,7 @@ export function WeightSection({ target, compact }: { target?: number | null; com
         <h2 className="text-lg font-semibold">Peso</h2>
         {last && (
           <span className="text-sm text-neutral-500">
-            ultimo <b className="text-neutral-800">{last.weightKg.toLocaleString('it-IT')} kg</b> · {fmt(last.date)}
+            ultimo <b className="text-neutral-800">{last.weightKg.toLocaleString(intl)} kg</b> · {fmt(last.date)}
           </span>
         )}
       </div>

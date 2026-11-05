@@ -1,3 +1,4 @@
+import { intl } from '@/web/lib/i18n'
 import { Link, createFileRoute } from '@tanstack/react-router'
 import { useState } from 'react'
 import { WeekPicker, shortDate as fmt } from '@/web/components/WeekPicker'
@@ -33,12 +34,12 @@ function Progress() {
               <p className="text-xs text-neutral-500">sessioni</p>
             </div>
             <div className="rounded-2xl bg-neutral-50 p-3">
-              <p className="font-display text-4xl leading-none font-extrabold">{data.km.toLocaleString('it-IT')}</p>
+              <p className="font-display text-4xl leading-none font-extrabold">{data.km.toLocaleString(intl)}</p>
               <p className="text-xs text-neutral-500">km</p>
             </div>
             <div className="rounded-2xl bg-neutral-50 p-3">
               <p className="font-display text-4xl leading-none font-extrabold">
-                {(data.tonnage / 1000).toLocaleString('it-IT', {
+                {(data.tonnage / 1000).toLocaleString(intl, {
                   maximumFractionDigits: 1,
                 })}
               </p>
@@ -67,7 +68,7 @@ function Progress() {
                   <li key={r.exerciseId} className="flex justify-between gap-2 py-1.5">
                     <span className="truncate">{r.name}</span>
                     <span className="shrink-0 text-neutral-500">
-                      {r.reps}×{r.loadKg} kg · <b className="text-neutral-800">{r.e1rm.toLocaleString('it-IT')}</b> · {fmt(r.date)}
+                      {r.reps}×{r.loadKg} kg · <b className="text-neutral-800">{r.e1rm.toLocaleString(intl)}</b> · {fmt(r.date)}
                     </span>
                   </li>
                 ))}
@@ -97,8 +98,8 @@ function RecentSessions() {
               s.finishedAt && s.durationMin ? `${Math.round(s.durationMin)}′` : null,
               s.exercises ? `${s.exercises} ${s.exercises === 1 ? 'esercizio' : 'esercizi'}` : null,
               s.sets ? `${s.sets} serie` : null,
-              s.tonnage ? `${s.tonnage.toLocaleString('it-IT')} kg` : null,
-              s.km ? `${s.km.toLocaleString('it-IT')} km` : null,
+              s.tonnage ? `${s.tonnage.toLocaleString(intl)} kg` : null,
+              s.km ? `${s.km.toLocaleString(intl)} km` : null,
               s.kcalEst ? `~${Math.round(s.kcalEst)} kcal` : null,
             ].filter(Boolean)
             return (
