@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.15.0](https://github.com/vip-pana/health-tracker/compare/v1.14.0...v1.15.0) (2026-11-05)
+
+
+### Features
+
+* the app gets an English version, step 1 — Impostazioni → Aspetto picks Italiano / English / Sistema, dates and numbers follow the language, server errors are translated ([#38](https://github.com/vip-pana/health-tracker/issues/38)) ([fb4f8df](https://github.com/vip-pana/health-tracker/commit/fb4f8df957a3d9c913fe1ffa02975a0aeae908b9))
+
 ## [1.14.0](https://github.com/vip-pana/health-tracker/compare/v1.13.0...v1.14.0) (2026-11-05)
 
 
