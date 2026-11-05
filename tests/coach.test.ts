@@ -137,20 +137,24 @@ describe('coach', () => {
     for (let i = 1; i < 7; i++) expect(byDay[i]).not.toBe(byDay[i - 1])
   })
 
-  test('nutrition: the same food in two meals of a day goes back to the model', async () => {
-    const twice = {
+  test('nutrition: the same food in two main meals of a day goes back to the model, snacks may repeat', async () => {
+    const twice = (slots: ['pranzo', 'cena'] | ['spuntino', 'merenda']) => ({
       explanation: 'x',
       plan: {
         name: 'P',
-        slots: ['spuntino', 'merenda'],
-        options: [meal('spuntino', 'Yogurt', [['yogurt-greco', 170]]), meal('merenda', 'Ancora yogurt', [['yogurt-greco', 170]])],
+        slots,
+        options: [meal(slots[0], 'Pollo', [['pollo', 170]]), meal(slots[1], 'Ancora pollo', [['pollo', 170]])],
       },
+    })
+    const retryFor = async (plan: unknown) => {
+      const fetchSpy = spyOn(globalThis, 'fetch').mockImplementation(async () => reply(plan))
+      await generate('piano_alimentare', buildMessages('piano_alimentare', null, 'generazione'))
+      const retryBody = JSON.parse((fetchSpy.mock.calls[1]![1] as RequestInit).body as string)
+      fetchSpy.mockRestore()
+      return retryBody.messages.at(-1).content as string
     }
-    const fetchSpy = spyOn(globalThis, 'fetch').mockImplementation(async () => reply(twice))
-    await generate('piano_alimentare', buildMessages('piano_alimentare', null, 'generazione'))
-    const retryBody = JSON.parse((fetchSpy.mock.calls[1]![1] as RequestInit).body as string)
-    fetchSpy.mockRestore()
-    expect(retryBody.messages.at(-1).content).toContain('"Yogurt greco 0%" in spuntino and merenda')
+    expect(await retryFor(twice(['pranzo', 'cena']))).toContain('"Petto di pollo" in pranzo and cena')
+    expect(await retryFor(twice(['spuntino', 'merenda']))).not.toContain('The same food appears')
   })
 
   test('nutrition: fruit and vegetables must be in season', () => {
@@ -176,6 +180,69 @@ describe('coach', () => {
     expect(validateNutrition(nutritionOutput.parse(plan('zucca')), targets, null, 11).problems.join()).not.toContain('Out of season')
     expect(validateNutrition(nutritionOutput.parse(plan('pomodori')), targets, null, 7).problems.join()).not.toContain('Out of season')
     expect(validateNutrition(nutritionOutput.parse(plan('zucca')), targets, null, 11).draft.season).toBe('autunno · novembre')
+  })
+
+  test('nutrition: a short shopping list, one version of each food', () => {
+    const targets = { bmr: 1800, tdee: 2500, kcalTarget: 2200, protein: 150, carbs: 250, fat: 70 }
+    const plan = (lunch: string, dinner: string) =>
+      nutritionOutput.parse({
+        explanation: 'x',
+        plan: {
+          name: 'P',
+          slots: ['pranzo', 'cena'],
+          options: [
+            meal('pranzo', 'Riso e pollo', [
+              [lunch, 80],
+              ['pollo', 150],
+            ]),
+            meal('cena', 'Riso e salmone', [
+              [dinner, 80],
+              ['salmone', 150],
+            ]),
+          ],
+          schedule: [],
+        },
+      })
+    expect(validateNutrition(plan('riso', 'riso-basmati'), targets, null, 11).problems.join()).toContain('"Riso" and "Riso basmati": pick one')
+    expect(validateNutrition(plan('riso', 'riso'), targets, null, 11).problems.join()).not.toContain('pick one')
+
+    const many = nutritionOutput.parse({
+      explanation: 'x',
+      plan: {
+        name: 'P',
+        slots: ['pranzo'],
+        options: ['pasta', 'farro', 'orzo', 'quinoa', 'couscous', 'gnocchi', 'patate', 'pane', 'piadina', 'gallette', 'avena', 'polenta'].map((carb) =>
+          meal('pranzo', carb, [
+            [carb, 80],
+            [carb === 'pasta' ? 'pollo' : carb === 'farro' ? 'ceci' : 'tofu', 100],
+            [
+              carb === 'orzo'
+                ? 'zucchine'
+                : carb === 'quinoa'
+                  ? 'spinaci'
+                  : carb === 'couscous'
+                    ? 'carote'
+                    : carb === 'gnocchi'
+                      ? 'broccoli'
+                      : carb === 'patate'
+                        ? 'zucca'
+                        : carb === 'pane'
+                          ? 'funghi'
+                          : carb === 'piadina'
+                            ? 'rucola'
+                            : carb === 'gallette'
+                              ? 'mandorle'
+                              : carb === 'avena'
+                                ? 'noci'
+                                : 'finocchi',
+              100,
+            ],
+          ]),
+        ),
+        schedule: [],
+      },
+    })
+    expect(validateNutrition(many, targets, null, 11).problems.join()).toContain('Aisle "Pane, pasta e cereali" has 12 different foods, at most 5')
   })
 
   test('nutrition: excluded foods are a problem for the model to fix', async () => {

@@ -2,7 +2,7 @@ import { z } from 'zod'
 import { eq } from 'drizzle-orm'
 import { db } from '../db/client'
 import { mealOptionItems, mealOptions, planSchedule, plans } from '../db/schema'
-import { FOOD_BY_ID, currentMonth, inSeason, monthName, seasonOf, type Food } from './foods'
+import { FOOD_BY_ID, SAME_KIND, currentMonth, inSeason, monthName, seasonOf, type Aisle, type Food } from './foods'
 import { productFor } from '../food-products'
 import { MEAL_SLOTS, macrosFor, slotBudgets, sumMacros, type MealSlot } from '../../shared/nutrition'
 import type { EnergyResult } from '../../shared/energy'
@@ -14,6 +14,8 @@ export const nutritionOutput = z.object({
   plan: z.object({
     name: z.string().min(1),
     slots: z.array(z.enum(MEAL_SLOTS)).min(1),
+    // The shopping list the model commits to before writing the dishes (a planning aid, not checked).
+    foods: z.array(z.string()).optional(),
     options: z
       .array(
         z.object({
@@ -57,6 +59,20 @@ export type NutritionDraft = {
 
 // Variety over the week: main meals need enough options to change most days.
 export const MIN_MAIN_OPTIONS = 4
+// A short shopping list: at most this many different foods per supermarket aisle in the whole plan.
+export const AISLE_LIMITS: Record<Aisle, number> = {
+  Frutta: 3,
+  Verdura: 5,
+  'Pane, pasta e cereali': 5,
+  'Legumi e tofu': 2,
+  'Carne e pesce': 6,
+  'Latticini e uova': 4,
+  'Olio, frutta secca e semi': 2,
+  Altro: 2,
+}
+const aisleLimits = Object.entries(AISLE_LIMITS)
+  .map(([a, n]) => `${a} ${n}`)
+  .join(', ')
 // Below this a product counts as a condiment (oil, honey, spices) and may repeat within a day.
 export const CONDIMENT_G = 20
 const MAIN_MEALS: MealSlot[] = ['colazione', 'pranzo', 'cena']
@@ -67,17 +83,18 @@ Hard rules:
 - Quantities are in the food's unit (g or ml), weighed as listed: pasta, rice and grains dry; legumes cooked; meat and fish raw. Use realistic portions; for pieces (eggs, slices, pots) use whole pieces.
 - Respect excludedFoods strictly and foodPreferences as much as possible.
 - The app computed the daily targets and per-meal kcal budgets: design every option close to its meal budget (the app will fine-tune quantities), with protein spread across meals so the day reaches the protein target.
-- The plan covers a whole WEEK (Monday-Sunday) with variety: give at least ${MIN_MAIN_OPTIONS} different options for each main meal you use (colazione, pranzo, cena; ideally one per weekday, up to 7) and 2-4 for snacks (spuntino, merenda). Each option is a complete realistic meal (not a single ingredient unless it makes sense, e.g. a snack). Reusing the same staples across options is fine (simpler shopping), but the meals must differ.
-- Think in DISHES, not lists of ingredients: every option is a recognizable meal with a dish-like Italian name (e.g. "Pasta al pomodoro e tonno", "Insalata di farro con ceci e feta", "Salmone con patate al forno", "Porridge con frutta"). Options of the same meal must be genuinely different dishes, with a different main protein and carb source. The name mentions only ingredients the option actually contains (no "pomodorini" if there are no tomatoes in the items).
+- The plan covers a whole WEEK (Monday-Sunday): give ${MIN_MAIN_OPTIONS}-5 different options for each main meal you use (colazione, pranzo, cena) and 2 for each snack (spuntino, merenda). Each option is a complete realistic meal (not a single ingredient unless it makes sense, e.g. a snack).
+- SHORT SHOPPING LIST (the most important rule): first choose the shopping list, "foods": FOODS ids, with at most this many per aisle (condiments included): ${aisleLimits}. Then build every option ONLY from those ids. Build the different dishes by combining the same staples in new ways (the same chicken in a salad, a wrap and with rice) instead of adding new products. One version of each food for the whole plan: one rice, one pasta, one bread, one yogurt, one milk (never both "Riso" and "Riso basmati", or "Yogurt greco" and "Skyr").
+- Think in DISHES, not lists of ingredients: every option is a recognizable meal with a dish-like Italian name (e.g. "Pasta al pomodoro e tonno", "Insalata di farro con ceci e feta", "Salmone con patate al forno", "Porridge con frutta"). Options of the same meal must be genuinely different dishes, with a different main protein or carb source. The name mentions only ingredients the option actually contains (no "pomodorini" if there are no tomatoes in the items).
 - SEASON: follow the season given in the request (Italy). FOODS only lists fruit and vegetables in season this month: use those, and fit the dishes to the season — autumn/winter: warm dishes, soups and vellutate, legumes, oven-baked and stewed; spring/summer: fresh salads, cold pasta/rice/farro, grilled, raw vegetables, fresh fruit.
 - Protein: about 30-40 g in each main meal and 10-20 g in each snack, so the day reaches the protein target.
-- Variety across the day: the same product must NOT appear in two meals of the same day (small condiments under ${CONDIMENT_G} g, like oil or honey, are fine). Rotate protein sources across the week (eggs, poultry, fish, legumes, dairy, red meat… as the catalog allows): eggs at most once a day.
+- Variety across the day: the same product must NOT appear in two MAIN meals (colazione, pranzo, cena) of the same day (small condiments under ${CONDIMENT_G} g, like oil or honey, are fine). Snacks (spuntino, merenda) may reuse the plan's foods (yogurt, fruit, bread). Rotate protein sources across the week (eggs, poultry, fish, legumes, dairy, red meat… as the catalog allows): eggs at most once a day.
 - For every option write "prep": how to make it in 2-4 short steps in Italian (one sentence each, separated by newlines), using only its own ingredients and quantities plus calorie-free additions (salt, pepper, spices, herbs, lemon, vinegar). Mention cooking times when useful; don't repeat the quantities (the app fine-tunes portions). No extra oil, butter, sugar or honey beyond what the items list, not even "if you like".
-- Only combine foods that a person would really eat together (no chicken with chocolate sauce). Use the breadth of FOODS: vegetables at lunch and dinner, fruit, whole grains, fish 2-3 times a week, legumes 2-3 times a week.
+- Only combine foods that a person would really eat together (no chicken with chocolate sauce). Vegetables at lunch and dinner, fruit every day, fish 2-3 times a week, legumes 2-3 times a week, all from the same short list.
 - "schedule" assigns an option index (0-based, into "options") to every weekday 1-7 (1 = Monday) and every used meal: 7 × meals cells. Never the same lunch or dinner on two consecutive days, and use every option at least once.
 - Write "explanation" in Italian, 4-8 short sentences: the logic of the plan, how it fits the goal and the person. No medical claims.
 Reply with ONE JSON object only, no prose, matching:
-{"explanation": string, "plan": {"name": string, "slots": ["colazione"|"spuntino"|"pranzo"|"merenda"|"cena", ...], "options": [{"mealSlot": slot, "name": string, "prep": string, "items": [{"food": string, "quantity": number}]}], "schedule": [{"weekday": 1-7, "mealSlot": slot, "option": number}]}}`
+{"explanation": string, "plan": {"name": string, "foods": [string, ...], "slots": ["colazione"|"spuntino"|"pranzo"|"merenda"|"cena", ...], "options": [{"mealSlot": slot, "name": string, "prep": string, "items": [{"food": string, "quantity": number}]}], "schedule": [{"weekday": 1-7, "mealSlot": slot, "option": number}]}}`
 
 // The foods that make a meal (condiments under CONDIMENT_G don't count as repeats).
 const foodsOf = (o: { items: { name: string; quantity: number }[] }) => o.items.filter((i) => i.quantity > CONDIMENT_G).map((i) => i.name)
@@ -142,6 +159,26 @@ export function validateNutrition(out: NutritionOutput, targets: EnergyResult, e
     options.push({ mealSlot: o.mealSlot, name: o.name, prep: o.prep || null, items: scaled, totals })
   })
 
+  // A short shopping list: few foods, one version of each.
+  const used = new Set(options.flatMap((o) => o.items.flatMap((i) => (i.food ? [i.food] : []))))
+  for (const [aisle, max] of Object.entries(AISLE_LIMITS)) {
+    const inAisle = [...used].filter((id) => catalog.get(id)!.aisle === aisle)
+    if (inAisle.length > max) {
+      // Name each food with how many options use it, so the model knows which ones to drop.
+      const uses = inAisle.map((id) => `${catalog.get(id)!.name} (${options.filter((o) => o.items.some((i) => i.food === id)).length})`)
+      problems.push(
+        `Aisle "${aisle}" has ${inAisle.length} different foods, at most ${max}: ${uses.join(', ')}. Keep the ones used most and replace the others with foods already in the plan; rename the dishes you change (the name mentions only foods the option contains) and fix their prep.`,
+      )
+    }
+  }
+  for (const kind of SAME_KIND) {
+    const both = kind.filter((id) => used.has(id))
+    if (both.length > 1)
+      problems.push(
+        `The plan uses ${both.map((id) => `"${catalog.get(id)!.name}"`).join(' and ')}: pick one of them for the whole plan, so the shopping list has a single version; rename the dishes you change.`,
+      )
+  }
+
   // A week, not a day: main meals need several options to rotate.
   for (const s of slots.filter((x) => MAIN_MEALS.includes(x))) {
     const n = options.filter((o) => o.mealSlot === s).length
@@ -175,7 +212,11 @@ export function validateNutrition(out: NutritionOutput, targets: EnergyResult, e
       // already set for the day and (lunch/dinner) is not yesterday's: the app fixes the calendar
       // itself before blaming the options.
       const yesterday = schedule.find((c) => c.weekday === weekday - 1 && c.mealSlot === s)?.option
-      const today = new Set(schedule.filter((c) => c.weekday === weekday).flatMap((c) => foodsOf(options[c.option]!)))
+      // Only main meals must not share foods: snacks reuse the short shopping list.
+      const main = MAIN_MEALS.includes(s)
+      const today = new Set(
+        main ? schedule.filter((c) => c.weekday === weekday && MAIN_MEALS.includes(c.mealSlot)).flatMap((c) => foodsOf(options[c.option]!)) : [],
+      )
       const start = ofSlot.findIndex((x) => x.i === wanted.i)
       const rotated = ofSlot.map((_, k) => ofSlot[(start + k) % ofSlot.length]!)
       const fits = (x: (typeof ofSlot)[number], strict: boolean) =>
@@ -189,7 +230,7 @@ export function validateNutrition(out: NutritionOutput, targets: EnergyResult, e
   const repeats: string[] = []
   for (let weekday = 1; weekday <= 7; weekday++) {
     const seen = new Map<string, MealSlot[]>()
-    for (const c of schedule.filter((x) => x.weekday === weekday)) {
+    for (const c of schedule.filter((x) => x.weekday === weekday && MAIN_MEALS.includes(x.mealSlot))) {
       for (const it of options[c.option]!.items) if (it.quantity > CONDIMENT_G) seen.set(it.name, [...(seen.get(it.name) ?? []), c.mealSlot])
     }
     for (const [name, meals] of seen) if (meals.length > 1) repeats.push(`weekday ${weekday}: "${name}" in ${meals.join(' and ')}`)

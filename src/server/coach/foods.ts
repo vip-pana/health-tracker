@@ -182,6 +182,22 @@ export const FOODS: Food[] = [
 ]
 
 export const FOOD_BY_ID = new Map(FOODS.map((x) => [x.id, x]))
+
+// Versions of the same product: a plan picks one of each group, so the shopping list has one rice,
+// one pasta, one yogurt instead of three of each.
+export const SAME_KIND: string[][] = [
+  ['pasta', 'pasta-integrale'],
+  ['riso', 'riso-basmati', 'riso-integrale'],
+  ['pane', 'pane-integrale'],
+  ['piadina', 'wrap'],
+  ['tonno-naturale', 'tonno-olio'],
+  ['prosciutto-crudo', 'prosciutto-cotto'],
+  ['manzo', 'macinato'],
+  ['latte', 'latte-vegetale'],
+  ['yogurt-greco', 'yogurt-bianco', 'skyr'],
+  ['mozzarella', 'mozzarella-light'],
+  ['uova', 'albume'],
+]
 export const FOOD_BY_NAME = new Map(FOODS.map((x) => [x.name, x]))
 
 const MONTHS = ['gennaio', 'febbraio', 'marzo', 'aprile', 'maggio', 'giugno', 'luglio', 'agosto', 'settembre', 'ottobre', 'novembre', 'dicembre']
