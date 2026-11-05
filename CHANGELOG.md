@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.15.1](https://github.com/vip-pana/health-tracker/compare/v1.15.0...v1.15.1) (2026-11-05)
+
+
+### Bug Fixes
+
+* faster coach replies — chat, review and meal estimates on qwen3.5-122b, plans stay on glm5.2 ([#40](https://github.com/vip-pana/health-tracker/issues/40)) ([7d60da9](https://github.com/vip-pana/health-tracker/commit/7d60da98d87b2ee06e686f641becdada275a4cb4))
+
 ## [1.15.0](https://github.com/vip-pana/health-tracker/compare/v1.14.0...v1.15.0) (2026-11-05)
 
 
