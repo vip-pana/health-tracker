@@ -8,6 +8,7 @@ import { parseDecimal } from '@/web/lib/num'
 import { unitsFor } from '@/web/lib/units'
 import type { PlanOption } from '@/web/lib/plans'
 import { DescribeMeal } from './DescribeMeal'
+import { OptionItems, scaleQty } from './OptionItems'
 import { ItemsEditor, rowFromProduct, rowMacros, rowsFromItems, rowsValid, type ItemRow } from './ItemsEditor'
 import { ProductPicker } from './ProductPicker'
 import { QuantityInput } from './QuantityInput'
@@ -226,7 +227,7 @@ function OptionLine({
         )}
         <p className="truncate text-sm font-medium">{option.name}</p>
         <Macros {...scaled(option.totals, scale)} />
-        <p className="truncate text-xs text-neutral-400">{option.items.map((i) => i.name).join(', ') || 'vuota'}</p>
+        <OptionItems items={option.items} scale={scale} />
       </div>
       <Button variant={eaten ? 'secondary' : 'primary'} className="shrink-0 px-3.5! py-2! text-xs!" disabled={!option.items.length} onClick={onEat}>
         {eaten ? 'Di nuovo' : 'Mangiato'}
@@ -239,9 +240,7 @@ function OptionLine({
 // Once logged the whole sheet closes: the meal's row on Oggi shows the ✓ and the option's name.
 function EatOption({ date, slot, option, scale, onDone }: { date: string; slot: MealSlot; option: PlanOption; scale: number; onDone: () => void }) {
   // Catching up a skipped meal: quantities start scaled, rounded to 5 g/ml.
-  const [rows, setRows] = useState<ItemRow[]>(() =>
-    rowsFromItems(option.items.map((i) => ({ ...i, quantity: scale === 1 ? i.quantity : Math.round((i.quantity * scale) / 5) * 5 }))),
-  )
+  const [rows, setRows] = useState<ItemRow[]>(() => rowsFromItems(option.items.map((i) => ({ ...i, quantity: scaleQty(i.quantity, scale) }))))
   const add = useAddEntries(date)
   const totals = sumMacros(rows.map(rowMacros))
 

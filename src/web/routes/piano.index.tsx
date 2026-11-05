@@ -1,3 +1,4 @@
+import { OptionItems } from '@/web/components/OptionItems'
 import { Link, createFileRoute, useNavigate } from '@tanstack/react-router'
 import { useState } from 'react'
 import { PlanForm } from '@/web/components/PlanForm'
@@ -199,7 +200,7 @@ function SlotOptions({
           <span className="min-w-0 flex-1">
             <span className="block truncate text-sm font-medium text-neutral-900">{o.name}</span>
             <Macros {...o.totals} />
-            <span className="block truncate text-xs text-neutral-400">{o.items.map((i) => i.name).join(', ') || 'vuota'}</span>
+            <OptionItems items={o.items} />
             <span className="mt-1 block truncate text-[11px] font-semibold text-accent-700">
               {daysOf(o.id).length === 7
                 ? 'Suggerita tutti i giorni'
