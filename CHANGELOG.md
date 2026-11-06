@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.15.2](https://github.com/vip-pana/health-tracker/compare/v1.15.1...v1.15.2) (2026-11-06)
+
+
+### Bug Fixes
+
+* Allenamento → Oggi shows which days of the week are done ([#42](https://github.com/vip-pana/health-tracker/issues/42)) ([a19ba02](https://github.com/vip-pana/health-tracker/commit/a19ba026922febbe625b0c3987472877533fde55))
+
 ## [1.15.1](https://github.com/vip-pana/health-tracker/compare/v1.15.0...v1.15.1) (2026-11-05)
 
 
