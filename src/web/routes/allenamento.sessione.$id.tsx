@@ -1193,12 +1193,14 @@ function SessionSummary({ view, cards, onEditEffort }: { view: SessionView; card
         </p>
       )}
 
-      <div className="min-h-0 flex-1 space-y-1">
+      {/* The list scrolls inside the card, so it never runs under the buttons; on very short
+          screens it keeps a few rows and the whole card scrolls instead. */}
+      <div className="flex min-h-28 flex-1 flex-col gap-1">
         <p className="text-[11px] font-bold tracking-wider text-neutral-500 uppercase">
           {worked.length} {worked.length === 1 ? 'esercizio' : 'esercizi'}
           {skipped > 0 ? ` · ${skipped} saltat${skipped === 1 ? 'o' : 'i'}` : ''}
         </p>
-        <ul className="divide-y divide-neutral-200 text-sm">
+        <ul className="no-scrollbar min-h-0 flex-1 divide-y divide-neutral-200 overflow-y-auto text-sm">
           {worked.map((c) => (
             <li key={itemKey(c)} className="flex items-baseline justify-between gap-3 py-1.5">
               <span className="min-w-0 truncate">{c.exercise.name}</span>
