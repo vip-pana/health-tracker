@@ -1,8 +1,7 @@
 import { createFileRoute, useNavigate } from '@tanstack/react-router'
 import { useEffect, useRef, useState } from 'react'
 import { Sheet } from '@/web/components/Sheet'
-import { Button, Input, Loading, TextArea } from '@/web/components/ui'
-import { parseDecimal } from '@/web/lib/num'
+import { Button, Loading, TextArea } from '@/web/components/ui'
 import { useFinishSession, useSession, type SessionView } from '@/web/lib/training'
 import { EFFORT } from '@/shared/effort'
 import { buzz } from '@/web/lib/haptics'
@@ -31,9 +30,10 @@ function Effort({ view }: { view: SessionView }) {
   const navigate = useNavigate()
   const finish = useFinishSession(session.id)
   const [rpe, setRpe] = useState<number | null>(session.rpe ? Math.round(session.rpe) : null)
+  // The duration comes from the session clock ("Termina" stored it); only a session never
+  // finished falls back to the time since it started.
   const [openedAt] = useState(() => Date.now())
-  const elapsed = Math.min(180, Math.max(1, Math.round((openedAt - new Date(session.createdAt).getTime()) / 60000)))
-  const [minutes, setMinutes] = useState(String(Math.round(session.durationMin ?? elapsed)))
+  const durationMin = session.durationMin ?? Math.min(600, Math.max(1, Math.round((openedAt - new Date(session.createdAt).getTime()) / 60000)))
   const [notes, setNotes] = useState(session.notes ?? '')
   const [details, setDetails] = useState(false)
   const sets = items.reduce((s, i) => s + i.sets.length, 0)
@@ -50,7 +50,7 @@ function Effort({ view }: { view: SessionView }) {
 
   const save = () =>
     finish
-      .mutateAsync({ durationMin: parseDecimal(minutes) ?? elapsed, rpe, notes: notes.trim() || null })
+      .mutateAsync({ durationMin, rpe, notes: notes.trim() || null })
       .then(leave)
       .catch(() => {})
 
@@ -81,7 +81,7 @@ function Effort({ view }: { view: SessionView }) {
 
       <div className="flex justify-center gap-2 px-4">
         <button type="button" className="rounded-full bg-neutral-100 px-3.5 py-1.5 text-xs font-semibold" onClick={() => setDetails(true)}>
-          {parseDecimal(minutes) ?? elapsed}′ · {sets} serie
+          {Math.round(durationMin)}′ · {sets} serie
         </button>
         <button type="button" className="rounded-full bg-neutral-100 px-3.5 py-1.5 text-xs font-semibold" onClick={() => setDetails(true)}>
           {notes.trim() ? 'Nota per il coach ✓' : '+ Nota per il coach'}
@@ -101,16 +101,8 @@ function Effort({ view }: { view: SessionView }) {
       <EffortSlider value={rpe} onChange={setRpe} />
 
       {details && (
-        <Sheet title="Dettagli" onClose={() => setDetails(false)}>
+        <Sheet title="Nota per il coach" onClose={() => setDetails(false)}>
           <label className="block space-y-1">
-            <span className="text-[11px] font-bold tracking-wider text-neutral-500 uppercase">Durata dell’allenamento (minuti)</span>
-            <Input inputMode="numeric" value={minutes} placeholder={String(elapsed)} onChange={(e) => setMinutes(e.target.value)} />
-            <span className="block text-xs text-neutral-500">
-              Dal cronometro della sessione. Correggila se l’hai chiusa tardi o hai segnato le serie dopo: le kcal si calcolano da qui.
-            </span>
-          </label>
-          <label className="block space-y-1">
-            <span className="text-[11px] font-bold tracking-wider text-neutral-500 uppercase">Nota per il coach</span>
             <TextArea
               rows={3}
               value={notes}

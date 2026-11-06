@@ -360,12 +360,19 @@ function SoundToggle() {
   )
 }
 
-function Clock({ since, className = 'text-xl' }: { since: string; className?: string }) {
+// The current time, refreshed every `ms`: every card is mounted when the session opens, so a time
+// read once at mount would be the opening time, not now.
+function useNow(ms: number) {
   const [now, setNow] = useState(() => Date.now())
   useEffect(() => {
-    const t = setInterval(() => setNow(Date.now()), 1000)
+    const t = setInterval(() => setNow(Date.now()), ms)
     return () => clearInterval(t)
-  }, [])
+  }, [ms])
+  return now
+}
+
+function Clock({ since, className = 'text-xl' }: { since: string; className?: string }) {
+  const now = useNow(1000)
   const sec = Math.max(0, Math.floor((now - new Date(since).getTime()) / 1000))
   const h = Math.floor(sec / 3600)
   const mm = String(Math.floor((sec % 3600) / 60)).padStart(h ? 2 : 1, '0')
@@ -1086,9 +1093,9 @@ function FinishCard({ view, cards, onAdd }: { view: SessionView; cards: SessionI
   const finish = useFinishSession(session.id)
   const remove = useDeleteSession()
   const finished = !!session.finishedAt
-  // Minutes so far, read when the card is shown.
-  const [openedAt] = useState(() => Date.now())
-  const elapsed = Math.min(180, Math.max(1, Math.round((openedAt - new Date(session.createdAt).getTime()) / 60000)))
+  // Minutes so far, kept current; "Termina" reads the clock again when tapped.
+  useNow(15_000)
+  const elapsed = elapsedSince(session.createdAt)
   const doneCount = cards.filter(isDone).length
   const setCount = cards.reduce((s, c) => s + c.sets.length, 0)
   const toEffort = () => navigate({ to: '/allenamento/fatica/$id', params: { id: String(session.id) }, replace: true })
@@ -1119,7 +1126,7 @@ function FinishCard({ view, cards, onAdd }: { view: SessionView; cards: SessionI
           disabled={finish.isPending}
           onClick={() =>
             finish
-              .mutateAsync({ durationMin: elapsed, rpe: null, notes: null })
+              .mutateAsync({ durationMin: elapsedSince(session.createdAt), rpe: null, notes: null })
               .then(toEffort)
               .catch(() => {})
           }
@@ -1290,7 +1297,7 @@ function ActivityCard({ view, icon }: { view: SessionView; icon: string }) {
   const navigate = useNavigate()
   const finish = useFinishSession(session.id)
   const remove = useDeleteSession()
-  const elapsed = () => Math.min(600, Math.max(1, Math.round((Date.now() - new Date(session.createdAt).getTime()) / 60000)))
+  const elapsed = () => elapsedSince(session.createdAt)
   return (
     <Card>
       <div className="flex flex-1 flex-col items-center justify-center gap-3 text-center">
