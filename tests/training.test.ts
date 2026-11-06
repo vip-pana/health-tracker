@@ -156,6 +156,13 @@ describe('training API', () => {
     expect(padel.kcalEst).toBe(480)
     expect((await json<View>(req('GET', `/training/sessions/${padel.id}`))).items).toEqual([])
 
+    // The week strip sees the finished sessions of the same Monday–Sunday week only.
+    type Week = { week: { id: number; date: string; setCount: number }[] }
+    expect((await json<Week>(req('GET', '/training/today/2026-10-28'))).week).toEqual([
+      expect.objectContaining({ id: padel.id, date: '2026-10-26', setCount: 0 }),
+    ])
+    expect((await json<Week>(req('GET', '/training/today/2026-10-25'))).week).toEqual([expect.objectContaining({ id: run.id, setCount: 1 })])
+
     expect((await req('POST', '/training/sessions/log', { date: '2999-01-01', activity: 'corsa', durationMin: 30 })).status).toBe(400)
   })
 

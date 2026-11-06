@@ -17,7 +17,7 @@ import {
   suggestedDay,
   writeDays,
 } from '../training'
-import { addDays } from '../../shared/nutrition'
+import { addDays, mondayOf } from '../../shared/nutrition'
 import {
   alternativesFor,
   doableWith,
@@ -311,6 +311,33 @@ export const trainingRoutes = new Hono()
       .orderBy(asc(workoutSessions.id))
       .all()
       .map(({ session, setCount }) => ({ ...session, setCount }))
+    // This week's finished sessions (Monday to Sunday): the week strip marks the days done.
+    const monday = mondayOf(date)
+    const week = db
+      .select({
+        id: workoutSessions.id,
+        date: workoutSessions.date,
+        programDayId: workoutSessions.programDayId,
+        label: workoutSessions.label,
+        activity: workoutSessions.activity,
+        durationMin: workoutSessions.durationMin,
+        rpe: workoutSessions.rpe,
+        kcalEst: workoutSessions.kcalEst,
+        setCount: sql<number>`count(${workoutSets.id})`,
+      })
+      .from(workoutSessions)
+      .leftJoin(workoutSets, eq(workoutSets.sessionId, workoutSessions.id))
+      .where(
+        and(
+          eq(workoutSessions.userId, uid()),
+          gte(workoutSessions.date, monday),
+          lte(workoutSessions.date, addDays(monday, 6)),
+          isNotNull(workoutSessions.finishedAt),
+        ),
+      )
+      .groupBy(workoutSessions.id)
+      .orderBy(asc(workoutSessions.date), asc(workoutSessions.id))
+      .all()
     const recent = db
       .select()
       .from(workoutSessions)
@@ -379,6 +406,7 @@ export const trainingRoutes = new Hono()
       fatigue: fatigueAlert(rated),
       suggestedDayId: program ? (suggestedDay(program, date)?.id ?? null) : null,
       sessions,
+      week,
       recent: recentWithTotals,
       places: profile?.trainingPlaces ?? [],
       levelMinutes: levelMinutes(profile?.sessionMinutes ?? 60),
