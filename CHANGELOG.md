@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.16.0](https://github.com/vip-pana/health-tracker/compare/v1.15.2...v1.16.0) (2026-11-06)
+
+
+### Features
+
+* a logged meal shows only what was eaten — "Mangiato altro?" opens the plan's options and Fuori piano, which is now only Descrivi ([#44](https://github.com/vip-pana/health-tracker/issues/44)) ([f197fb5](https://github.com/vip-pana/health-tracker/commit/f197fb5915f2e7dd1d8dfe0f03ff455655e5793e))
+
 ## [1.15.2](https://github.com/vip-pana/health-tracker/compare/v1.15.1...v1.15.2) (2026-11-06)
 
 
