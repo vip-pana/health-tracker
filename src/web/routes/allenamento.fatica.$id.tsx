@@ -103,8 +103,11 @@ function Effort({ view }: { view: SessionView }) {
       {details && (
         <Sheet title="Dettagli" onClose={() => setDetails(false)}>
           <label className="block space-y-1">
-            <span className="text-[11px] font-bold tracking-wider text-neutral-500 uppercase">Durata (minuti)</span>
+            <span className="text-[11px] font-bold tracking-wider text-neutral-500 uppercase">Durata dell’allenamento (minuti)</span>
             <Input inputMode="numeric" value={minutes} placeholder={String(elapsed)} onChange={(e) => setMinutes(e.target.value)} />
+            <span className="block text-xs text-neutral-500">
+              Dal cronometro della sessione. Correggila se l’hai chiusa tardi o hai segnato le serie dopo: le kcal si calcolano da qui.
+            </span>
           </label>
           <label className="block space-y-1">
             <span className="text-[11px] font-bold tracking-wider text-neutral-500 uppercase">Nota per il coach</span>
