@@ -419,7 +419,7 @@ function ExerciseCard({
   onNext: () => void
   onComplete: (restSec: number) => void
 }) {
-  const { exercise, target, last, suggestion, sets, original, missing } = item
+  const { exercise, target, suggestion, sets, original, missing } = item
   const add = useAddSet(sessionId)
   const remove = useDeleteSet()
   const [swapping, setSwapping] = useState(false)
@@ -511,14 +511,6 @@ function ExerciseCard({
           <SetDots item={item} />
         </div>
         {target?.notes && <p className="truncate text-xs text-neutral-500">{target.notes}</p>}
-        {last && (
-          <p className="truncate text-xs text-neutral-500">
-            Ultima volta ({formatDay(last.date)}):{' '}
-            {isCardio
-              ? last.sets.map((s) => [s.distanceKm && `${s.distanceKm} km`, s.durationMin && `${s.durationMin}′`].filter(Boolean).join(' in ')).join(', ')
-              : last.sets.map((s) => `${s.reps ?? '?'}${timed ? ' s' : s.loadKg ? `×${s.loadKg}` : ''}`).join(' · ')}
-          </p>
-        )}
         {suggestion && !readOnly && !done && <p className="line-clamp-2 text-xs text-accent-700">{suggestion.note}</p>}
         {isCardio && !readOnly && cardio.lastWeekKm > 0 && (
           <p className="text-xs text-neutral-500">
