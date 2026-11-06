@@ -9,10 +9,9 @@ import { unitsFor } from '@/web/lib/units'
 import type { PlanOption } from '@/web/lib/plans'
 import { DescribeMeal } from './DescribeMeal'
 import { OptionItems, scaleQty } from './OptionItems'
-import { ItemsEditor, rowFromProduct, rowMacros, rowsFromItems, rowsValid, type ItemRow } from './ItemsEditor'
-import { ProductPicker } from './ProductPicker'
+import { ItemsEditor, rowMacros, rowsFromItems, rowsValid, type ItemRow } from './ItemsEditor'
 import { QuantityInput } from './QuantityInput'
-import { Button, Field, Input, Macros, Segmented } from './ui'
+import { Button, Field, Input, Macros } from './ui'
 import { ask } from '@/web/components/Confirm'
 
 type Props = {
@@ -42,6 +41,8 @@ export function MealCard({ date, slot, entries, options, suggestedId, fits, now,
   const [eating, setEating] = useState<PlanOption | null>(null)
   const [offPlan, setOffPlan] = useState(false)
   const [showOthers, setShowOthers] = useState(false)
+  // A meal already logged shows only what was eaten; the options and Fuori piano wait behind "Mangiato altro?".
+  const [more, setMore] = useState(false)
   // A logged food being changed: it takes the whole sheet (no inline form pushing the list around).
   const [editing, setEditing] = useState<DiaryEntry | null>(null)
   const eaten = sumMacros(entries)
@@ -70,6 +71,7 @@ export function MealCard({ date, slot, entries, options, suggestedId, fits, now,
     setEating(null)
     setOffPlan(false)
     setShowOthers(false)
+    setMore(false)
     setEditing(null)
   }
 
@@ -127,6 +129,17 @@ export function MealCard({ date, slot, entries, options, suggestedId, fits, now,
                   <EatOption date={date} slot={slot} option={eating} scale={k} onDone={close} />
                 ) : offPlan ? (
                   <OffPlan date={date} slot={slot} onClose={() => setOffPlan(false)} />
+                ) : entries.length > 0 && !more ? (
+                  <Button
+                    variant="secondary"
+                    className="w-full"
+                    onClick={() => {
+                      setMore(true)
+                      setShowOthers(true)
+                    }}
+                  >
+                    Mangiato altro?
+                  </Button>
                 ) : (
                   <>
                     {k > 1 && <p className="text-xs font-medium text-accent-700">Porzioni +{Math.round((k - 1) * 100)}%: recuperi quello che hai saltato</p>}
@@ -279,56 +292,11 @@ function EatOption({ date, slot, option, scale, onDone }: { date: string; slot: 
   )
 }
 
-// Off-plan: an everyday food or a quick entry (name + kcal).
+// Off-plan: only "Descrivi" — write what you ate and the AI estimates it dish by dish.
 function OffPlan({ date, slot, onClose }: { date: string; slot: MealSlot; onClose: () => void }) {
-  const [mode, setMode] = useState<'product' | 'describe'>('product')
-  const [row, setRow] = useState<ItemRow | null>(null)
-  const add = useAddEntries(date)
-
   return (
-    <div className="space-y-3 rounded-2xl bg-neutral-100 p-3">
-      <Segmented
-        value={mode}
-        options={[
-          { value: 'product', label: 'Alimento' },
-          { value: 'describe', label: 'Descrivi' },
-        ]}
-        onChange={setMode}
-      />
-      {/* A restaurant meal or anything without a label: the AI estimates it dish by dish. */}
-      {mode === 'describe' ? (
-        <DescribeMeal date={date} slot={slot} onClose={onClose} />
-      ) : row ? (
-        <div className="space-y-2">
-          <p className="truncate text-sm font-medium">{row.name}</p>
-          <Macros {...rowMacros(row)} />
-          <div>
-            <QuantityInput
-              compact
-              key={row.key}
-              product={row}
-              initial={row.quantity ? { amount: row.quantity, unit: 'base' } : undefined}
-              onChange={(quantity) => setRow((r) => r && { ...r, quantity })}
-            />
-          </div>
-        </div>
-      ) : (
-        <ProductPicker onPick={(p) => setRow(rowFromProduct(p))} placeholder="Cerca un alimento (pane, pollo, yogurt…)" />
-      )}
-      {mode !== 'describe' && add.error && <p className="text-sm text-red-600">{add.error.message}</p>}
-      {mode !== 'describe' && (
-        <div className="flex gap-2 pt-3">
-          <Button
-            className="flex-1"
-            disabled={!row || !rowsValid([row]) || add.isPending}
-            onClick={() =>
-              row && add.mutate({ mealSlot: slot, items: [{ kind: 'product', productId: row.productId, quantity: row.quantity! }] }, { onSuccess: onClose })
-            }
-          >
-            Aggiungi
-          </Button>
-        </div>
-      )}
+    <div className="rounded-2xl bg-neutral-100 p-3">
+      <DescribeMeal date={date} slot={slot} onClose={onClose} />
     </div>
   )
 }
