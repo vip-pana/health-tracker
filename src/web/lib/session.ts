@@ -16,8 +16,11 @@ export function saveSession(token: string) {
   localStorage.setItem(KEY, token)
 }
 
+// The saved copy of the query cache (lib/query.ts).
+export const CACHE_KEY = 'ht.cache'
+
 // Per-account things this device remembers: forgotten with the session, so the next account starts clean.
-const PER_ACCOUNT = ['onboarding-skipped', 'section']
+const PER_ACCOUNT = ['onboarding-skipped', 'section', CACHE_KEY]
 
 export function forgetSession() {
   try {

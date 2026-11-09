@@ -33,7 +33,7 @@ Progetto personale, gratuito, per persone invitate. Nessun responsabile della pr
 
 ## Misure di sicurezza (art. 32)
 
-HTTPS ovunque (HSTS, TLS ≥ 1.2); nessuna password (codici via email da 6 cifre, 10 minuti, 5 tentativi); token di sessione, codici d'invito e codici via email salvati solo come SHA-256; ogni query filtra per utente (test `tests/isolation.test.ts`); iscrizione solo su invito; limiti ai tentativi (per indirizzo, per email+indirizzo, regola di rate limiting Cloudflare su `/api/auth/`); nessuna porta aperta sul router (tunnel in uscita); backup notturni cifrati (chiave nel password manager); segreti solo nel `.env` di victus.
+HTTPS ovunque (HSTS, TLS ≥ 1.2); nessuna password (codici via email da 6 cifre, 10 minuti, 5 tentativi); token di sessione, codici d'invito e codici via email salvati solo come SHA-256; ogni query filtra per utente (test `tests/isolation.test.ts`); iscrizione solo su invito; limiti ai tentativi (per indirizzo, per email+indirizzo, regola di rate limiting Cloudflare su `/api/auth/`); nessuna porta aperta sul router (tunnel in uscita); backup notturni cifrati (chiave nel password manager); sul dispositivo solo il token di sessione, le preferenze e una copia della cache dei dati mostrati (localStorage, al massimo 24 ore, cancellata all'uscita dall'account); segreti solo nel `.env` di victus.
 
 ## Diritti degli interessati
 
