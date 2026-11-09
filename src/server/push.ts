@@ -7,7 +7,7 @@ import { pushSubscriptions } from './db/schema'
 import { uid } from './auth/user'
 
 /*
-  Web Push for the rest timer: when the phone leaves the app during a rest, the app asks the server
+  Web Push for the rest timer (and the daily reminders, reminders.ts): when the phone leaves the app during a rest, the app asks the server
   to notify it at the end (a timer here, in memory), and cancels when it comes back. On iPhone this
   works only for the PWA added to the Home screen (iOS 16.4+), after the user allowed notifications.
   VAPID keys are made once and kept next to the database (vapid.json); tests keep them in memory.
@@ -37,7 +37,8 @@ export function vapidKeys(origin?: string): Vapid {
 export type PushMessage = { title: string; body: string; url?: string; tag?: string }
 
 // Send to every device of the signed-in user (a timer keeps the user who set it); forget the ones the push service says are gone.
-export async function sendPush(message: PushMessage, send: typeof webpush.sendNotification = webpush.sendNotification) {
+// ttl: seconds the push service keeps it for a phone that is offline (a rest is over in two minutes, a reminder lasts longer).
+export async function sendPush(message: PushMessage, send: typeof webpush.sendNotification = webpush.sendNotification, ttl = 120) {
   const keys = vapidKeys()
   if (!keys.subject) return 0
   const subs = db.select().from(pushSubscriptions).where(eq(pushSubscriptions.userId, uid())).all()
@@ -46,8 +47,8 @@ export async function sendPush(message: PushMessage, send: typeof webpush.sendNo
     try {
       await send({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, JSON.stringify(message), {
         vapidDetails: { subject: keys.subject, publicKey: keys.publicKey, privateKey: keys.privateKey },
-        TTL: 120,
-        urgency: 'high',
+        TTL: ttl,
+        urgency: ttl > 120 ? 'normal' : 'high',
       })
       sent++
     } catch (e) {

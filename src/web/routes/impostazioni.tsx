@@ -12,7 +12,19 @@ import { Button, Field, Input, Segmented } from '@/web/components/ui'
 import { hapticsOn, setHaptics } from '@/web/lib/haptics'
 import { isMuted, setMuted } from '@/web/lib/sound'
 import { holdOverrun, setHoldOverrun } from '@/web/lib/workout-prefs'
-import { disablePush, enablePush, pushEnabled, pushSupported, testPush } from '@/web/lib/push'
+import {
+  disablePush,
+  enablePush,
+  pushEnabled,
+  pushSupported,
+  subscribeDevice,
+  testPush,
+  useReminders,
+  useSaveReminders,
+  type ReminderConfig,
+} from '@/web/lib/push'
+import { isNative } from '@/web/lib/native'
+import { REMINDER_KINDS, TIME, type ReminderKind } from '@/shared/reminders'
 import { setThemeMode, themeMode, type ThemeMode } from '@/web/lib/theme'
 import { intl, languageMode, setLanguageMode, t, type LanguageMode } from '@/web/lib/i18n'
 
@@ -117,6 +129,7 @@ function Settings() {
           />
         </Group>
 
+        <RemindersGroup />
         <AccountGroup />
         <Group title="Altro">
           <Row to="/profilo/modifica" label="Dati, obiettivo e preferenze" />
@@ -405,14 +418,75 @@ function Toggle({ label, hint, on, onChange }: { label: string; hint: string; on
         <span className="block text-sm font-semibold">{label}</span>
         <span className="block text-xs text-neutral-500">{hint}</span>
       </span>
-      <span
-        className={
-          on ? 'flex h-7 w-12 shrink-0 items-center rounded-full bg-accent-600 p-1' : 'flex h-7 w-12 shrink-0 items-center rounded-full bg-neutral-200 p-1'
-        }
-      >
-        <span className={on ? 'size-5 translate-x-5 rounded-full bg-black transition' : 'size-5 rounded-full bg-neutral-500 transition'} />
-      </span>
+      <Switch on={on} />
     </button>
+  )
+}
+
+function Switch({ on }: { on: boolean }) {
+  return (
+    <span
+      className={
+        on ? 'flex h-7 w-12 shrink-0 items-center rounded-full bg-accent-600 p-1' : 'flex h-7 w-12 shrink-0 items-center rounded-full bg-neutral-200 p-1'
+      }
+    >
+      <span className={on ? 'size-5 translate-x-5 rounded-full bg-black transition' : 'size-5 rounded-full bg-neutral-500 transition'} />
+    </span>
+  )
+}
+
+/*
+  Daily reminders (server/reminders.ts): sent by the server as Web Push at the chosen time, only when the
+  thing is still to do. Switching one on subscribes this device (permission asked after the tap).
+*/
+function RemindersGroup() {
+  const { data } = useReminders()
+  const save = useSaveReminders()
+  const [note, setNote] = useState('')
+  const r = t.reminders
+  if (!data) return null
+
+  const update = (kind: ReminderKind, patch: Partial<ReminderConfig[ReminderKind]>) => {
+    const next = { ...data.config, [kind]: { ...data.config[kind], ...patch } }
+    if (!patch.on) return save.mutate(next)
+    setNote('…')
+    subscribeDevice()
+      .then((res) => {
+        setNote(res === 'ok' ? '' : res === 'denied' ? r.denied : isNative ? r.nativeOnly : r.homeOnly)
+        if (res === 'ok') save.mutate(next)
+      })
+      .catch(() => setNote(r.failed))
+  }
+
+  const hint = note || save.error?.message || (isNative ? r.nativeOnly : pushSupported() ? '' : r.homeOnly)
+  return (
+    <Group title={r.title}>
+      {hint && <p className="text-xs text-neutral-500">{hint}</p>}
+      {REMINDER_KINDS.map((kind) => {
+        const { on, time } = data.config[kind]
+        const text = r.kinds[kind]
+        return (
+          <div key={kind} className="flex items-center gap-3 py-0.5">
+            <button type="button" role="switch" aria-checked={on} onClick={() => update(kind, { on: !on })} className="min-w-0 flex-1 text-left">
+              <span className="block text-sm font-semibold">{text.label}</span>
+              <span className="block text-xs text-neutral-500">{text.hint}</span>
+            </button>
+            {on && (
+              <input
+                type="time"
+                aria-label={r.time(text.label)}
+                value={time}
+                onChange={(e) => TIME.test(e.target.value) && update(kind, { time: e.target.value })}
+                className="shrink-0 rounded-lg bg-neutral-100 px-2 py-1 text-sm font-semibold tabular-nums"
+              />
+            )}
+            <button type="button" tabIndex={-1} aria-hidden onClick={() => update(kind, { on: !on })} className="shrink-0">
+              <Switch on={on} />
+            </button>
+          </div>
+        )
+      })}
+    </Group>
   )
 }
 

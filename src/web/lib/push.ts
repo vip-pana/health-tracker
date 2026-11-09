@@ -1,5 +1,7 @@
 import { LocalNotifications } from '@capacitor/local-notifications'
-import { api } from './api'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import type { InferRequestType } from 'hono/client'
+import { api, unwrap } from './api'
 import { isNative } from './native'
 
 /*
@@ -40,15 +42,27 @@ const b64ToBytes = (b64: string) => {
   return Uint8Array.from(raw, (ch) => ch.charCodeAt(0))
 }
 
+type PushResult = 'ok' | 'denied' | 'unsupported'
+
 // Ask permission (must follow a tap), subscribe this device and register it on the server.
-export async function enablePush(): Promise<'ok' | 'denied' | 'unsupported'> {
+export async function enablePush(): Promise<PushResult> {
   if (isNative) {
     const { display } = await LocalNotifications.requestPermissions()
     if (display !== 'granted') return 'denied'
     localStorage.setItem(KEY, '1')
     return 'ok'
   }
-  if (!pushSupported()) return 'unsupported'
+  const r = await subscribeDevice()
+  if (r === 'ok') localStorage.setItem(KEY, '1')
+  return r
+}
+
+/*
+  Web Push on this device without switching on the rest-timer notification: what the daily reminders
+  need. They come from the server, so not in the iOS app (no Web Push there): only the PWA.
+*/
+export async function subscribeDevice(): Promise<PushResult> {
+  if (isNative || !pushSupported()) return 'unsupported'
   const permission = await Notification.requestPermission()
   if (permission !== 'granted') return 'denied'
   const reg = await navigator.serviceWorker.ready
@@ -56,9 +70,20 @@ export async function enablePush(): Promise<'ok' | 'denied' | 'unsupported'> {
   const sub =
     (await reg.pushManager.getSubscription()) ?? (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64ToBytes(publicKey) }))
   const json = sub.toJSON() as { endpoint: string; keys: { p256dh: string; auth: string } }
-  await api.push.subscribe.$post({ json: { endpoint: json.endpoint, keys: json.keys } })
-  localStorage.setItem(KEY, '1')
+  await unwrap(await api.push.subscribe.$post({ json: { endpoint: json.endpoint, keys: json.keys } }))
   return 'ok'
+}
+
+export type ReminderConfig = InferRequestType<typeof api.push.reminders.$put>['json']
+
+export const useReminders = () => useQuery({ queryKey: ['reminders'], queryFn: async () => unwrap(await api.push.reminders.$get()) })
+
+export function useSaveReminders() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async (json: ReminderConfig) => unwrap(await api.push.reminders.$put({ json })),
+    onSuccess: (data) => qc.setQueryData(['reminders'], data),
+  })
 }
 
 export function disablePush() {

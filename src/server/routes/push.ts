@@ -2,10 +2,14 @@ import { Hono } from 'hono'
 import { zValidator } from '@hono/zod-validator'
 import { z } from 'zod'
 import { db } from '../db/client'
-import { pushSubscriptions } from '../db/schema'
-import { desc, eq, inArray } from 'drizzle-orm'
+import { pushSubscriptions, reminderSettings } from '../db/schema'
+import { count, desc, eq, inArray } from 'drizzle-orm'
 import { cancelRest, scheduleRest, sendPush, vapidKeys } from '../push'
 import { uid } from '../auth/user'
+import { locale } from '../i18n'
+import { passedToday } from '../reminders'
+import { serverToday } from '../profile'
+import { REMINDER_KINDS, TIME, withDefaults, type ReminderKind } from '../../shared/reminders'
 
 const tag = z.string().regex(/^[\w-]{1,40}$/)
 
@@ -30,6 +34,17 @@ const pushEndpoint = z
     return url.protocol === 'https:' && PUSH_HOSTS.some((h) => h.test(url.hostname))
   }, 'not a push service')
 const MAX_DEVICES = 10
+
+const reminder = z.object({ on: z.boolean(), time: z.string().regex(TIME) })
+const reminderConfig = z.object(Object.fromEntries(REMINDER_KINDS.map((k) => [k, reminder])) as Record<ReminderKind, typeof reminder>)
+
+const reminderRow = () => db.select().from(reminderSettings).where(eq(reminderSettings.userId, uid())).get()
+
+// The user's reminders, plus how many devices can receive them.
+function remindersView() {
+  const devices = db.select({ n: count() }).from(pushSubscriptions).where(eq(pushSubscriptions.userId, uid())).get()?.n ?? 0
+  return { config: withDefaults(reminderRow()?.config), devices }
+}
 
 // "Prova" at most every 10 s per user (it sends to every device).
 const lastTest = new Map<number, number>()
@@ -86,4 +101,21 @@ export const pushRoutes = new Hono()
       return c.json({ scheduled: scheduleRest(t, at, message) })
     },
   )
+  // Daily reminders (reminders.ts). Reading them also refreshes the language their texts use.
+  .get('/reminders', (c) => {
+    const row = reminderRow()
+    if (row && row.locale !== locale()) db.update(reminderSettings).set({ locale: locale() }).where(eq(reminderSettings.userId, uid())).run()
+    return c.json(remindersView())
+  })
+  .put('/reminders', zValidator('json', reminderConfig), (c) => {
+    const config = c.req.valid('json')
+    // Times already past today count as checked, so saving never fires a reminder on the spot.
+    const today = serverToday()
+    const sent = Object.fromEntries(passedToday(config).map((k) => [k, today]))
+    db.insert(reminderSettings)
+      .values({ userId: uid(), config, locale: locale(), sent })
+      .onConflictDoUpdate({ target: reminderSettings.userId, set: { config, locale: locale(), sent, updatedAt: new Date() } })
+      .run()
+    return c.json(remindersView())
+  })
   .delete('/timer/:tag', zValidator('param', z.object({ tag })), (c) => c.json({ cancelled: cancelRest(c.req.valid('param').tag) }))

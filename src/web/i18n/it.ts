@@ -41,6 +41,20 @@ export const it = {
       setup_tailnet_only: 'L’account principale si crea solo dalla rete di casa (Tailscale)',
     },
   },
+  reminders: {
+    title: 'Promemoria',
+    kinds: {
+      weigh: { label: 'Pesata', hint: 'Se oggi non ti sei ancora pesato' },
+      meals: { label: 'Pasti da segnare', hint: 'Se mancano pasti del piano nel diario' },
+      workout: { label: 'Allenamento', hint: 'Nei giorni della scheda, se non l’hai fatto' },
+      review: { label: 'Revisione settimanale', hint: 'La domenica, se non l’hai ancora fatta' },
+    },
+    time: (label: string) => `Ora del promemoria: ${label}`,
+    homeOnly: 'Arrivano solo sull’app aggiunta alla schermata Home',
+    nativeOnly: 'Nell’app iOS non arrivano ancora: attivali dalla web app aggiunta alla Home',
+    denied: 'Permesso negato: abilita le notifiche nelle impostazioni del telefono',
+    failed: 'Non riuscito: riprova',
+  },
   settings: {
     language: 'Lingua',
     languages: { it: 'Italiano', en: 'English', auto: 'Sistema' },

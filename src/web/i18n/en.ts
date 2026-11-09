@@ -40,6 +40,20 @@ export const en: Messages = {
       setup_tailnet_only: 'The main account can only be created from the home network (Tailscale)',
     },
   },
+  reminders: {
+    title: 'Reminders',
+    kinds: {
+      weigh: { label: 'Weigh-in', hint: 'If you have not weighed in today' },
+      meals: { label: 'Meals to log', hint: 'If meals of the plan are missing from the diary' },
+      workout: { label: 'Workout', hint: 'On the program’s days, if not done yet' },
+      review: { label: 'Weekly review', hint: 'On Sundays, if you have not done it yet' },
+    },
+    time: (label: string) => `Reminder time: ${label}`,
+    homeOnly: 'They only reach the app added to the Home screen',
+    nativeOnly: 'Not in the iOS app yet: switch them on from the web app added to the Home screen',
+    denied: 'Permission denied: allow notifications in the phone settings',
+    failed: 'Did not work: try again',
+  },
   settings: {
     language: 'Language',
     languages: { it: 'Italiano', en: 'English', auto: 'System' },

@@ -1,6 +1,7 @@
 import { serveStatic } from 'hono/bun'
 import { app } from './app'
 import { startBackups } from './backup'
+import { startReminders } from './reminders'
 import { readFileSync } from 'node:fs'
 import { cspHeaderName, cspPolicy } from './csp'
 
@@ -28,7 +29,10 @@ if (process.env.NODE_ENV === 'production') {
   app.get('*', serveStatic({ path: './dist/index.html' }))
 }
 
-if (process.env.NODE_ENV === 'production') startBackups()
+if (process.env.NODE_ENV === 'production') {
+  startBackups()
+  startReminders()
+}
 
 export default { port, fetch: app.fetch }
 console.log(`health-tracker listening on :${port}`)

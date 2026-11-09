@@ -2,6 +2,8 @@ import { sql } from 'drizzle-orm'
 import { integer, real, sqliteTable, text, uniqueIndex, index } from 'drizzle-orm/sqlite-core'
 import { MEAL_SLOTS, type MealSlot } from '../../shared/nutrition'
 import { ACTIVITY_LEVELS, GOALS } from '../../shared/energy'
+import { LOCALES } from '../../shared/i18n'
+import type { ReminderConfig, ReminderKind } from '../../shared/reminders'
 
 const isoDate = (name: string) => text(name).notNull() // YYYY-MM-DD, local to the user
 
@@ -454,7 +456,7 @@ export const aiCalls = sqliteTable(
   (t) => [index('ai_calls_user_created').on(t.userId, t.createdAt)],
 )
 
-// Devices that accept Web Push (the PWA on the phone), for the rest-timer notification.
+// Devices that accept Web Push (the PWA on the phone), for the rest-timer notification and the reminders.
 export const pushSubscriptions = sqliteTable(
   'push_subscriptions',
   {
@@ -469,6 +471,21 @@ export const pushSubscriptions = sqliteTable(
   },
   (t) => [uniqueIndex('push_subscriptions_endpoint').on(t.endpoint)],
 )
+
+// Daily reminders (server/reminders.ts): one row per user, created the first time they are saved.
+export const reminderSettings = sqliteTable('reminder_settings', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  userId: integer('user_id').notNull().default(1).unique(),
+  config: text('config', { mode: 'json' }).$type<Partial<ReminderConfig>>().notNull(),
+  // Language of the texts: reminders leave outside any request, so the last one the app sent is kept.
+  locale: text('locale', { enum: LOCALES }).notNull().default('it'),
+  // Day (YYYY-MM-DD) each reminder was last checked at its time: at most one per day, sent or not.
+  sent: text('sent', { mode: 'json' })
+    .$type<Partial<Record<ReminderKind, string>>>()
+    .notNull()
+    .default(sql`'{}'`),
+  ...timestamps(),
+})
 
 // --- Accounts (from 2026-11-03): one person per row, signing up only with an invite.
 // User 1 is the original owner: the first account created ("setup") takes id 1 and keeps all existing data.

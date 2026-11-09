@@ -47,7 +47,7 @@ function Privacy() {
           </li>
           <li>
             <b>Dati tecnici</b>: l’indirizzo IP, usato solo per limitare i tentativi di accesso sbagliati (tenuto in memoria 15 minuti); la sessione di accesso
-            (salvata cifrata); se attivi le notifiche, l’indirizzo del servizio di notifica del tuo dispositivo.
+            (salvata cifrata); se attivi le notifiche, l’indirizzo del servizio di notifica del tuo dispositivo e gli orari dei promemoria che scegli.
           </li>
         </ul>
         <p>
