@@ -1,7 +1,89 @@
+import { auth } from './en/auth'
+import { coach } from './en/coach'
+import { nutrition } from './en/nutrition'
+import { progress } from './en/progress'
+import { shell } from './en/shell'
+import { training } from './en/training'
 import type { Messages } from './it'
 
 // English texts of the web app: the same keys as it.ts.
 export const en: Messages = {
+  auth,
+  nutrition,
+  progress,
+  training,
+  coach,
+  shell,
+  common: {
+    save: 'Save',
+    saving: 'Saving…',
+    cancel: 'Cancel',
+    close: 'Close',
+    delete: 'Delete',
+    edit: 'Edit',
+    add: 'Add',
+    back: 'Back',
+    next: 'Next',
+    done: 'Done',
+    confirm: 'Confirm',
+    retry: 'Try again',
+    yes: 'Yes',
+    no: 'No',
+    today: 'Today',
+    yesterday: 'Yesterday',
+    tomorrow: 'Tomorrow',
+    none: 'None',
+    loadError: 'Could not load the data',
+  },
+  labels: {
+    slots: { colazione: 'Breakfast', spuntino: 'Morning snack', pranzo: 'Lunch', merenda: 'Afternoon snack', cena: 'Dinner' },
+    goals: { dimagrire: 'Lose weight', mantenere: 'Maintain', massa: 'Build muscle', ricomposizione: 'Recomposition' },
+    activityLevels: {
+      sedentario: { label: 'Sedentary', hint: 'desk job, few steps' },
+      leggero: { label: 'Light', hint: 'often on your feet, 6–8k steps' },
+      moderato: { label: 'Moderate', hint: '10k steps, active job' },
+      attivo: { label: 'Active', hint: 'physical job' },
+      molto_attivo: { label: 'Very active', hint: 'heavy physical job' },
+    },
+    kinds: { pesi: 'Weights', corpo_libero: 'Bodyweight', cardio: 'Cardio' },
+    places: { palestra: 'Gym', casa: 'Home', aperto: 'Outdoors' },
+    levels: { 1: 'Short', 2: 'Medium', 3: 'Long' },
+    levelRanges: {
+      '1-3': 'All versions',
+      '2-3': 'Medium and long',
+      '3-3': 'Long only',
+      '1-1': 'Short only',
+      '2-2': 'Medium only',
+      '1-2': 'Short and medium',
+    },
+    levelRangeOther: (min: number, max: number) => `levels ${min}–${max}`,
+    activities: {
+      corsa: 'Running',
+      camminata: 'Walking',
+      bici: 'Cycling',
+      corda: 'Jump rope',
+      nuoto: 'Swimming',
+      hiit: 'HIIT / circuit',
+      padel: 'Padel / tennis',
+      calcio: 'Five-a-side / football',
+      basket: 'Basketball / volleyball',
+      arrampicata: 'Climbing',
+      yoga: 'Yoga / mobility',
+      pesi: 'Free weights',
+    },
+    effort: [
+      { label: 'Very easy', hint: 'You could keep going for hours' },
+      { label: 'Easy', hint: 'Calm breathing, you talk with no effort' },
+      { label: 'Light', hint: 'Warmed up, you can still chat' },
+      { label: 'Moderate', hint: 'Deeper breathing, full sentences' },
+      { label: 'Moderate', hint: 'You feel it, but you can hold it for long' },
+      { label: 'Challenging', hint: 'Heavy breathing, few words' },
+      { label: 'Hard', hint: 'Talking takes effort, still under control' },
+      { label: 'Very hard', hint: 'At the limit of what you can sustain' },
+      { label: 'Extreme', hint: 'Almost all out, a few words with effort' },
+      { label: 'Maximal', hint: 'You gave everything you had' },
+    ],
+  },
   app: {
     crashed: 'Something went wrong',
     reload: 'Reload',

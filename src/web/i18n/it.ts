@@ -1,6 +1,94 @@
+import { auth } from './it/auth'
+import { coach } from './it/coach'
+import { nutrition } from './it/nutrition'
+import { progress } from './it/progress'
+import { shell } from './it/shell'
+import { training } from './it/training'
+
 // Italian texts of the web app, the reference dictionary: en.ts must have the same keys (its type is
-// Messages). Grouped by screen; texts with values are functions. Pages read them through `t` (lib/i18n.ts).
+// Messages). One file per area in it/ (and en/), shared words and labels of the shared codes here; texts
+// with values are functions. Pages read them through `t` (lib/i18n.ts).
 export const it = {
+  auth,
+  nutrition,
+  progress,
+  training,
+  coach,
+  shell,
+  // Words used on many screens.
+  common: {
+    save: 'Salva',
+    saving: 'Salvo…',
+    cancel: 'Annulla',
+    close: 'Chiudi',
+    delete: 'Elimina',
+    edit: 'Modifica',
+    add: 'Aggiungi',
+    back: 'Indietro',
+    next: 'Avanti',
+    done: 'Fatto',
+    confirm: 'Conferma',
+    retry: 'Riprova',
+    yes: 'Sì',
+    no: 'No',
+    today: 'Oggi',
+    yesterday: 'Ieri',
+    tomorrow: 'Domani',
+    none: 'Nessuno',
+    loadError: 'Non riesco a caricare i dati',
+  },
+  // Names of the codes in src/shared (the server keeps its own Italian copy for the coach's prompts).
+  labels: {
+    slots: { colazione: 'Colazione', spuntino: 'Spuntino', pranzo: 'Pranzo', merenda: 'Merenda', cena: 'Cena' },
+    goals: { dimagrire: 'Dimagrire', mantenere: 'Mantenere', massa: 'Aumentare massa', ricomposizione: 'Ricomposizione' },
+    activityLevels: {
+      sedentario: { label: 'Sedentario', hint: 'scrivania, pochi passi' },
+      leggero: { label: 'Leggero', hint: 'in piedi spesso, 6–8k passi' },
+      moderato: { label: 'Moderato', hint: '10k passi, lavoro attivo' },
+      attivo: { label: 'Attivo', hint: 'lavoro fisico' },
+      molto_attivo: { label: 'Molto attivo', hint: 'lavoro fisico pesante' },
+    },
+    kinds: { pesi: 'Pesi', corpo_libero: 'Corpo libero', cardio: 'Cardio' },
+    places: { palestra: 'Palestra', casa: 'Casa', aperto: 'All’aperto' },
+    levels: { 1: 'Corto', 2: 'Medio', 3: 'Lungo' },
+    // Which versions of a program day include a row, keyed `${min}-${max}`.
+    levelRanges: {
+      '1-3': 'Tutte le versioni',
+      '2-3': 'Medio e lungo',
+      '3-3': 'Solo lungo',
+      '1-1': 'Solo corto',
+      '2-2': 'Solo medio',
+      '1-2': 'Corto e medio',
+    },
+    levelRangeOther: (min: number, max: number) => `livelli ${min}–${max}`,
+    activities: {
+      corsa: 'Corsa',
+      camminata: 'Camminata',
+      bici: 'Bici',
+      corda: 'Corda',
+      nuoto: 'Nuoto',
+      hiit: 'HIIT / circuito',
+      padel: 'Padel / tennis',
+      calcio: 'Calcetto / calcio',
+      basket: 'Basket / volley',
+      arrampicata: 'Arrampicata',
+      yoga: 'Yoga / mobilità',
+      pesi: 'Pesi a scelta',
+    },
+    // Perceived effort, RPE 1 to 10.
+    effort: [
+      { label: 'Molto facile', hint: 'Potresti andare avanti per ore' },
+      { label: 'Facile', hint: 'Respiro tranquillo, parli senza fatica' },
+      { label: 'Leggera', hint: 'Ti sei scaldato, chiacchieri ancora bene' },
+      { label: 'Moderata', hint: 'Respiro più profondo, frasi intere' },
+      { label: 'Moderata', hint: 'La senti, ma la reggi a lungo' },
+      { label: 'Impegnativa', hint: 'Respiro affannoso, poche parole' },
+      { label: 'Dura', hint: 'Parlare costa fatica, ancora sotto controllo' },
+      { label: 'Molto dura', hint: 'Al limite di quello che puoi sostenere' },
+      { label: 'Estrema', hint: 'Quasi al massimo, qualche parola a fatica' },
+      { label: 'Massimale', hint: 'Hai dato tutto quello che avevi' },
+    ],
+  },
   app: {
     crashed: 'Qualcosa è andato storto',
     reload: 'Ricarica',
