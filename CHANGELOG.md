@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.17.0](https://github.com/vip-pana/health-tracker/compare/v1.16.0...v1.17.0) (2026-11-09)
+
+
+### Features
+
+* "Aggiungi alla Home" sheet on how to install the web app; profile numbers out of range caught on their own step ([#48](https://github.com/vip-pana/health-tracker/issues/48)) ([f32ea4a](https://github.com/vip-pana/health-tracker/commit/f32ea4a3bfa0000bc21e0306853be5671578abe8))
+* daily reminders — weigh-in, meals to log, workout and weekly review ([#46](https://github.com/vip-pana/health-tracker/issues/46)) ([8d826da](https://github.com/vip-pana/health-tracker/commit/8d826da60c4f818053c6e13010cf3b095556a702))
+
 ## [1.16.0](https://github.com/vip-pana/health-tracker/compare/v1.15.2...v1.16.0) (2026-11-06)
 
 
