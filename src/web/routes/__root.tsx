@@ -6,6 +6,7 @@ import { IconChat, IconChart, IconList, IconPlan, IconRuler, IconSettings, IconT
 import { ConfirmHost } from '@/web/components/Confirm'
 import { sessionToken } from '@/web/lib/session'
 import { ConsentGate } from '@/web/components/ConsentGate'
+import { WhatsNew } from '@/web/components/WhatsNew'
 
 // `also`: other paths that light this item up (the shopping list lives under Piano).
 type NavItem = { to: string; label: string; Icon: ComponentType<{ className?: string }>; exact?: boolean; also?: string[] }
@@ -113,6 +114,8 @@ function AppLayout() {
       <main className="flex-1 p-4 pb-28">
         <Outlet />
         <ConfirmHost />
+        {/* Not over the guided setup, and only once the profile exists (a brand-new account goes there first). */}
+        {profile.data?.profile && path !== '/benvenuto' && <WhatsNew />}
       </main>
 
       <nav className="fixed inset-x-0 bottom-0 z-20 border-t border-neutral-100 bg-white/90 pb-[env(safe-area-inset-bottom)] backdrop-blur-md">

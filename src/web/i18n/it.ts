@@ -41,6 +41,16 @@ export const it = {
       setup_tailnet_only: 'L’account principale si crea solo dalla rete di casa (Tailscale)',
     },
   },
+  whatsNew: {
+    title: 'Novità',
+    items: {
+      reminders: {
+        title: 'Promemoria',
+        body: 'Ora l’app può ricordarti di pesarti, di segnare i pasti, di allenarti nei giorni della scheda e di fare la revisione della domenica. Arrivano solo se la cosa è ancora da fare, all’ora che scegli tu.',
+        action: 'Attiva i promemoria',
+      },
+    },
+  },
   reminders: {
     title: 'Promemoria',
     kinds: {

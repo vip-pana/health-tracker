@@ -40,6 +40,16 @@ export const en: Messages = {
       setup_tailnet_only: 'The main account can only be created from the home network (Tailscale)',
     },
   },
+  whatsNew: {
+    title: 'What’s new',
+    items: {
+      reminders: {
+        title: 'Reminders',
+        body: 'The app can now remind you to weigh in, log your meals, train on your program’s days and do the Sunday review. They only arrive if the thing is still to do, at the time you choose.',
+        action: 'Turn on reminders',
+      },
+    },
+  },
   reminders: {
     title: 'Reminders',
     kinds: {
