@@ -11,6 +11,7 @@ import {
   EXPERIENCE_LABELS,
   ONBOARDING_SKIPPED,
   PLACES,
+  rangeIssue,
   useProfile,
   useSaveProfile,
   type EquipmentByPlace,
@@ -109,13 +110,25 @@ function Wizard({ snap }: { snap: ProfileSnapshot }) {
   const error = saveWeight.error?.message ?? saveProfile.error?.message
 
   const id: StepId = STEPS[step]!.id
-  // Required answers per step; the button stays disabled until they are there.
-  const valid =
+  const hasRate = s.goal === 'dimagrire' || s.goal === 'massa'
+  // Numbers out of the server's ranges, checked on the step that asks for them (not at the final save).
+  const issues = (
     id === 'me'
+      ? [rangeIssue('heightCm', s.heightCm), rangeIssue('weightKg', s.weightKg)]
+      : id === 'goal'
+        ? [hasRate ? rangeIssue('rateKgPerWeek', s.rateKgPerWeek) : null, rangeIssue('targetWeightKg', s.targetWeightKg)]
+        : id === 'training'
+          ? [rangeIssue('trainingDaysPerWeek', s.trainingDaysPerWeek), rangeIssue('sessionMinutes', s.sessionMinutes)]
+          : []
+  ).filter((x) => x != null)
+  // Required answers per step; the button stays disabled until they are there and in range.
+  const valid =
+    issues.length === 0 &&
+    (id === 'me'
       ? plausibleBirthDate(s.birthDate, todayISO()) && !!parseDecimal(s.heightCm) && !!parseDecimal(s.weightKg)
       : id === 'training'
-        ? !!parseDecimal(s.sessionMinutes) && (parseDecimal(s.trainingDaysPerWeek) ?? -1) >= 0 && s.trainingPlaces.length > 0
-        : true
+        ? !!parseDecimal(s.sessionMinutes) && parseDecimal(s.trainingDaysPerWeek) != null && s.trainingPlaces.length > 0
+        : true)
   const last = STEPS.length - 1
 
   // Weight first: the profile response then already carries the computed targets.
@@ -127,7 +140,8 @@ function Wizard({ snap }: { snap: ProfileSnapshot }) {
       heightCm: parseDecimal(s.heightCm)!,
       activityLevel: s.activityLevel,
       goal: s.goal,
-      rateKgPerWeek: parseDecimal(s.rateKgPerWeek),
+      // Hidden for the other goals: a value typed before switching goal is not sent.
+      rateKgPerWeek: hasRate ? parseDecimal(s.rateKgPerWeek) : null,
       targetWeightKg: parseDecimal(s.targetWeightKg),
       excludedFoods: s.excludedFoods || null,
       foodPreferences: s.foodPreferences || null,
@@ -247,7 +261,7 @@ function Wizard({ snap }: { snap: ProfileSnapshot }) {
                 ))}
               </div>
               <div className="grid grid-cols-2 gap-3">
-                {(s.goal === 'dimagrire' || s.goal === 'massa') && (
+                {hasRate && (
                   <Field label="Ritmo" hint="kg/sett.">
                     <Input inputMode="decimal" placeholder={String(DEFAULT_RATE[s.goal]).replace('.', ',')} {...text('rateKgPerWeek')} />
                   </Field>
@@ -324,6 +338,11 @@ function Wizard({ snap }: { snap: ProfileSnapshot }) {
           {id === 'done' && result && <Done snap={result} />}
         </div>
 
+        {issues.map((i) => (
+          <p key={i} className="px-4 pb-2 text-sm text-amber-600">
+            {i}
+          </p>
+        ))}
         {error && <p className="px-4 pb-2 text-sm text-red-600">{error}</p>}
         {id !== 'done' && (
           <div className="flex gap-2 px-4">

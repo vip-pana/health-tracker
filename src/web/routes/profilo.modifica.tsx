@@ -5,7 +5,16 @@ import { ACTIVITY, ACTIVITY_LEVELS, DEFAULT_RATE, GOALS, GOAL_LABELS, plausibleB
 import { todayISO } from '@/web/lib/diary'
 import { parseDecimal } from '@/web/lib/num'
 import { EquipmentByPlaceInput } from '@/web/components/EquipmentByPlace'
-import { EXPERIENCE_LABELS, PLACES, useProfile, useResetAdjustment, useSaveProfile, type ProfileInput, type ProfileSnapshot } from '@/web/lib/profile'
+import {
+  EXPERIENCE_LABELS,
+  PLACES,
+  rangeIssue,
+  useProfile,
+  useResetAdjustment,
+  useSaveProfile,
+  type ProfileInput,
+  type ProfileSnapshot,
+} from '@/web/lib/profile'
 
 export const Route = createFileRoute('/profilo/modifica')({ component: EditProfile })
 
@@ -64,18 +73,27 @@ function ProfileForm({ snap, save, onSaved }: { snap: ProfileSnapshot; save: Ret
     onChange: (e: { target: { value: string } }) => set(k, e.target.value),
   })
 
+  const hasRate = f.goal === 'dimagrire' || f.goal === 'massa'
+  const issues = [
+    rangeIssue('heightCm', f.heightCm),
+    hasRate ? rangeIssue('rateKgPerWeek', f.rateKgPerWeek) : null,
+    rangeIssue('targetWeightKg', f.targetWeightKg),
+    rangeIssue('trainingDaysPerWeek', f.trainingDaysPerWeek),
+    rangeIssue('sessionMinutes', f.sessionMinutes),
+  ].filter((x) => x != null)
+
   const submit = (e: FormEvent) => {
     e.preventDefault()
     const heightCm = parseDecimal(f.heightCm)
-    if (!plausibleBirthDate(f.birthDate, todayISO()) || !heightCm) return
+    if (!plausibleBirthDate(f.birthDate, todayISO()) || !heightCm || issues.length > 0) return
     save.mutate(
       {
         ...f,
         heightCm,
-        rateKgPerWeek: parseDecimal(f.rateKgPerWeek),
+        rateKgPerWeek: hasRate ? parseDecimal(f.rateKgPerWeek) : null,
         targetWeightKg: parseDecimal(f.targetWeightKg),
-        trainingDaysPerWeek: Number(f.trainingDaysPerWeek) || 0,
-        sessionMinutes: Number(f.sessionMinutes) || 60,
+        trainingDaysPerWeek: Math.round(parseDecimal(f.trainingDaysPerWeek) ?? 0),
+        sessionMinutes: Math.round(parseDecimal(f.sessionMinutes) ?? 60),
         trainingPlaces: f.trainingPlaces as ProfileInput['trainingPlaces'],
       },
       { onSuccess: onSaved },
@@ -131,7 +149,7 @@ function ProfileForm({ snap, save, onSaved }: { snap: ProfileSnapshot; save: Ret
           }}
         />
         <div className="grid grid-cols-2 gap-3">
-          {(f.goal === 'dimagrire' || f.goal === 'massa') && (
+          {hasRate && (
             <Field label="Ritmo" hint="kg/sett.">
               <Input inputMode="decimal" placeholder={String(DEFAULT_RATE[f.goal]).replace('.', ',')} {...text('rateKgPerWeek')} />
             </Field>
@@ -182,8 +200,13 @@ function ProfileForm({ snap, save, onSaved }: { snap: ProfileSnapshot; save: Ret
         </Field>
       </div>
 
+      {issues.map((i) => (
+        <p key={i} className="text-sm text-amber-600">
+          {i}
+        </p>
+      ))}
       {save.error && <p className="text-sm text-red-600">{save.error.message}</p>}
-      <Button type="submit" className="w-full" disabled={save.isPending}>
+      <Button type="submit" className="w-full" disabled={save.isPending || issues.length > 0}>
         Salva profilo
       </Button>
     </form>

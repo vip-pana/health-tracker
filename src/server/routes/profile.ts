@@ -4,7 +4,7 @@ import { z } from 'zod'
 import { eq, sql } from 'drizzle-orm'
 import { db } from '../db/client'
 import { EXPERIENCE, TRAINING_PLACES, userProfile } from '../db/schema'
-import { ACTIVITY_LEVELS, GOALS, plausibleBirthDate } from '../../shared/energy'
+import { ACTIVITY_LEVELS, GOALS, PROFILE_RANGES, plausibleBirthDate, type RangedField } from '../../shared/energy'
 import { profileSnapshot, serverToday } from '../profile'
 import { uid } from '../auth/user'
 
@@ -15,20 +15,22 @@ const optText = z
   .nullish()
   .transform((v) => v || null)
 
+const ranged = (k: RangedField) => z.number().min(PROFILE_RANGES[k][0]).max(PROFILE_RANGES[k][1])
+
 const profileInput = z.object({
   birthDate: z.string().refine((d) => plausibleBirthDate(d, serverToday()), 'birth_date_implausible'),
   sex: z.enum(['m', 'f']),
-  heightCm: z.number().min(100).max(250),
+  heightCm: ranged('heightCm'),
   activityLevel: z.enum(ACTIVITY_LEVELS),
   goal: z.enum(GOALS),
-  rateKgPerWeek: z.number().min(0).max(2).nullish(),
-  targetWeightKg: z.number().min(30).max(300).nullish(),
+  rateKgPerWeek: ranged('rateKgPerWeek').nullish(),
+  targetWeightKg: ranged('targetWeightKg').nullish(),
   excludedFoods: optText,
   foodPreferences: optText,
   nutritionNotes: optText,
   experience: z.enum(EXPERIENCE),
-  trainingDaysPerWeek: z.number().int().min(0).max(7),
-  sessionMinutes: z.number().int().min(10).max(240),
+  trainingDaysPerWeek: ranged('trainingDaysPerWeek').int(),
+  sessionMinutes: ranged('sessionMinutes').int(),
   trainingPlaces: z.array(z.enum(TRAINING_PLACES)),
   equipmentByPlace: z.object({
     casa: z.array(z.string().trim().min(1)).max(50).optional(),
@@ -40,14 +42,19 @@ const profileInput = z.object({
 
 export const profileRoutes = new Hono()
   .get('/', (c) => c.json(profileSnapshot()))
-  .put('/', zValidator('json', profileInput), (c) => {
-    const input = c.req.valid('json')
-    db.insert(userProfile)
-      .values({ ...input, userId: uid() })
-      .onConflictDoUpdate({ target: userProfile.userId, set: { ...input, updatedAt: sql`(unixepoch())` } })
-      .run()
-    return c.json(profileSnapshot(), 200)
-  })
+  .put(
+    '/',
+    // The forms check the same limits field by field: a failure here is a bug or an old app, so a readable message, not "Errore 400".
+    zValidator('json', profileInput, (r, c) => (r.success ? undefined : c.json({ error: 'profile_invalid' as const }, 400))),
+    (c) => {
+      const input = c.req.valid('json')
+      db.insert(userProfile)
+        .values({ ...input, userId: uid() })
+        .onConflictDoUpdate({ target: userProfile.userId, set: { ...input, updatedAt: sql`(unixepoch())` } })
+        .run()
+      return c.json(profileSnapshot(), 200)
+    },
+  )
   // Drop the coach's correction: back to the computed target.
   .delete('/adjustment', (c) => {
     db.update(userProfile)

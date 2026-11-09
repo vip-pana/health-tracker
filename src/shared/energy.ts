@@ -26,6 +26,19 @@ export const GOAL_LABELS: Record<Goal, string> = {
 // Default pace in kg/week when the profile does not set one.
 export const DEFAULT_RATE: Record<Goal, number> = { dimagrire: 0.5, mantenere: 0, massa: 0.25, ricomposizione: 0 }
 
+// The ranges the server accepts. The forms check them on the step that asks, so a typo (height in metres,
+// 300 minutes) shows next to its field instead of failing the final save.
+export const PROFILE_RANGES = {
+  heightCm: [100, 250],
+  weightKg: [20, 400],
+  rateKgPerWeek: [0, 2],
+  targetWeightKg: [30, 300],
+  trainingDaysPerWeek: [0, 7],
+  sessionMinutes: [10, 240],
+} as const
+export type RangedField = keyof typeof PROFILE_RANGES
+export const inRange = (k: RangedField, v: number) => v >= PROFILE_RANGES[k][0] && v <= PROFILE_RANGES[k][1]
+
 const KCAL_PER_KG = 7700
 const PROTEIN_G_PER_KG: Record<Goal, number> = { dimagrire: 2, mantenere: 1.6, massa: 1.8, ricomposizione: 2.2 }
 

@@ -113,7 +113,11 @@ describe('profile API', () => {
   })
 
   test('validation', async () => {
-    expect((await req('PUT', '', { ...profile, heightCm: 20 })).status).toBe(400)
+    expect((await req('PUT', '', { ...profile, sessionMinutes: 300 })).status).toBe(400)
+    const bad = await req('PUT', '', { ...profile, heightCm: 1.8 })
+    expect(bad.status).toBe(400)
+    // A readable code for the app, not a bare "Errore 400".
+    expect(await bad.json()).toEqual({ error: 'profile_invalid' })
     expect((await req('PUT', '', { ...profile, trainingPlaces: ['spiaggia'] })).status).toBe(400)
   })
 })

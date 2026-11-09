@@ -9,6 +9,7 @@ import { profileSnapshot } from '../profile'
 import { targetFor, touchDay } from '../diary'
 import { MEAL_SLOTS, macrosFor, weekdayOf, type DayType } from '../../shared/nutrition'
 import { uid } from '../auth/user'
+import { PROFILE_RANGES } from '../../shared/energy'
 
 export const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/)
 const dateParam = z.object({ date: isoDate })
@@ -273,7 +274,7 @@ export const weightRoutes = new Hono()
   .put(
     '/:date',
     zValidator('param', dateParam),
-    zValidator('json', z.object({ weightKg: z.number().min(20).max(400), note: z.string().trim().nullish() })),
+    zValidator('json', z.object({ weightKg: z.number().min(PROFILE_RANGES.weightKg[0]).max(PROFILE_RANGES.weightKg[1]), note: z.string().trim().nullish() })),
     (c) => {
       const { date } = c.req.valid('param')
       const { weightKg, note } = c.req.valid('json')

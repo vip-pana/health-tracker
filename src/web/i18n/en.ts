@@ -15,6 +15,7 @@ export const en: Messages = {
       not_found: 'Not found',
       exercise_exists: 'An exercise with this name already exists',
       exercise_not_found: 'Exercise not found',
+      profile_invalid: 'Some profile details are not valid: go back and check them',
       coach_disabled: 'Coach not set up (REGOLO_API_KEY missing)',
       coach_busy: 'The coach is already preparing a proposal: wait for it to finish',
       coach_daily_limit: 'Daily limit of coach proposals reached: try again tomorrow',

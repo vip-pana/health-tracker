@@ -15,6 +15,7 @@ export const it = {
       not_found: 'Non trovato',
       exercise_exists: 'Esiste già un esercizio con questo nome',
       exercise_not_found: 'Esercizio non trovato',
+      profile_invalid: 'Alcuni dati del profilo non sono validi: torna indietro e controllali',
       coach_disabled: 'Coach non configurato (manca REGOLO_API_KEY)',
       coach_busy: 'Il coach sta già preparando una proposta: aspetta che finisca',
       coach_daily_limit: 'Limite di proposte del coach raggiunto per oggi: riprova domani',
