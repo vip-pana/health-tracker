@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.19.0](https://github.com/vip-pana/health-tracker/compare/v1.18.0...v1.19.0) (2026-11-09)
+
+
+### Features
+
+* skeletons on the main pages and animated page changes ([#50](https://github.com/vip-pana/health-tracker/issues/50)) ([da837b6](https://github.com/vip-pana/health-tracker/commit/da837b6d1cc30d4d9da609822d4a7920d1276191))
+
 ## [1.18.0](https://github.com/vip-pana/health-tracker/compare/v1.17.0...v1.18.0) (2026-11-09)
 
 
