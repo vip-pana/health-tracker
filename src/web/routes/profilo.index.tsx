@@ -6,9 +6,10 @@ import { Sheet } from '@/web/components/Sheet'
 import { ACTIVITY, GOAL_LABELS, ageOn } from '@/shared/energy'
 import { PLACE_LABELS, levelMinutes, type Place } from '@/shared/training'
 import { todayISO } from '@/web/lib/diary'
-import { EXPERIENCE_LABELS, useProfile, type ProfileSnapshot } from '@/web/lib/profile'
+import { EXPERIENCE_LABELS, profileQuery, useProfile, type ProfileSnapshot } from '@/web/lib/profile'
+import { prefetch } from '@/web/lib/query'
 
-export const Route = createFileRoute('/profilo/')({ component: ProfileView })
+export const Route = createFileRoute('/profilo/')({ loader: () => prefetch(profileQuery()), component: ProfileView })
 
 // Read-only: what the app knows about you. Changes happen in "Modifica profilo".
 function ProfileView() {

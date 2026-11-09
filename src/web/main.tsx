@@ -1,11 +1,12 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { QueryClientProvider } from '@tanstack/react-query'
 import { RouterProvider, createRouter } from '@tanstack/react-router'
 import { registerSW } from 'virtual:pwa-register'
 import { routeTree } from './routeTree.gen'
 import { reloadOnStaleBuild } from './lib/stale-build'
 import { transitionTypes } from './lib/section'
+import { queryClient } from './lib/query'
 // Fonts here and not in styles.css: bun fmt's Tailwind class sorter reads styles.css and cannot follow
 // CSS imports from packages.
 import '@fontsource/barlow-condensed/700.css'
@@ -27,9 +28,13 @@ window.addEventListener('vite:preloadError', (e) => {
   reloadOnStaleBuild()
 })
 
-const queryClient = new QueryClient()
 const router = createRouter({
   routeTree,
+  // Touching a link (touchstart, hover, focus) already loads the page's code and starts its data (the
+  // route loaders call prefetch, lib/query.ts). The loaders do not wait, and the query cache decides
+  // what is fresh: the router keeps no cache of its own.
+  defaultPreload: 'intent',
+  defaultPreloadStaleTime: 0,
   // Page changes animate (View Transitions; browsers without them just switch). See styles.css.
   defaultViewTransition: { types: ({ fromLocation, toLocation, pathChanged }) => transitionTypes(fromLocation?.pathname, toLocation.pathname, pathChanged) },
   defaultErrorComponent: ({ error }) => {

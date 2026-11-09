@@ -13,9 +13,19 @@ import { LogActivity } from '@/web/components/LogActivity'
 import { todayISO } from '@/web/lib/diary'
 import { addDays, mondayOf, weekdayOf } from '@/shared/nutrition'
 import { WEEKDAYS } from '@/web/lib/plans'
-import { targetLabel, useDeleteSession, usePlaceResolver, useStartSession, useTrainingToday, type ProgramDay, type TrainingToday } from '@/web/lib/training'
+import {
+  targetLabel,
+  trainingTodayQuery,
+  useDeleteSession,
+  usePlaceResolver,
+  useStartSession,
+  useTrainingToday,
+  type ProgramDay,
+  type TrainingToday,
+} from '@/web/lib/training'
+import { prefetch } from '@/web/lib/query'
 
-export const Route = createFileRoute('/allenamento/')({ component: TrainingHome })
+export const Route = createFileRoute('/allenamento/')({ loader: () => prefetch(trainingTodayQuery(todayISO())), component: TrainingHome })
 
 type Session = TrainingToday['sessions'][number]
 type WeekSession = TrainingToday['week'][number]

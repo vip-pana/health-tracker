@@ -7,10 +7,21 @@ import { MEAL_SLOTS, SLOT_LABELS, dailyRange, type MealSlot } from '@/shared/nut
 import { CenterHeader, OneScreen, OneScreenSkeleton, Row, Rows } from '@/web/components/OneScreen'
 import { Sheet } from '@/web/components/Sheet'
 import { useProfile } from '@/web/lib/profile'
-import { useActivatePlan, useActivePlan, useCreateOption, useDeletePlan, usePlans, useSavePlan, WEEKDAYS, type FullPlan } from '@/web/lib/plans'
+import {
+  activePlanQuery,
+  useActivatePlan,
+  useActivePlan,
+  useCreateOption,
+  useDeletePlan,
+  usePlans,
+  useSavePlan,
+  WEEKDAYS,
+  type FullPlan,
+} from '@/web/lib/plans'
 import { ask } from '@/web/components/Confirm'
+import { prefetch } from '@/web/lib/query'
 
-export const Route = createFileRoute('/piano/')({ component: PlanPage })
+export const Route = createFileRoute('/piano/')({ loader: () => prefetch(activePlanQuery()), component: PlanPage })
 
 function PlanPage() {
   const active = useActivePlan()

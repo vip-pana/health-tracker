@@ -171,6 +171,15 @@
   body {
     @apply bg-white font-sans text-neutral-900 antialiased;
   }
+  /* Taps answer at once: no grey iOS flash (the controls have their own pressed look) and no wait to
+     tell a tap from a double-tap zoom. */
+  a,
+  button,
+  [role='button'],
+  label {
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
+  }
   /* Display type for page titles: tall, condensed, uppercase. */
   h1 {
     @apply font-display text-4xl leading-none font-extrabold tracking-tight uppercase;
@@ -229,6 +238,51 @@
   to {
     opacity: 1;
     transform: none;
+  }
+}
+
+/* Bottom sheets (Sheet, ask()): the dark backdrop fades, the panel slides up from the bottom edge.
+   The `-out` pair plays on close (Sheet.tsx calls onClose when it ends). */
+@keyframes backdrop-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes backdrop-out {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes sheet-in {
+  from {
+    transform: translateY(100%);
+  }
+}
+@keyframes sheet-out {
+  to {
+    transform: translateY(100%);
+  }
+}
+@utility backdrop-in {
+  animation: backdrop-in 0.2s ease-out both;
+}
+@utility backdrop-out {
+  animation: backdrop-out 0.18s ease-in both;
+}
+@utility sheet-in {
+  animation: sheet-in 0.28s cubic-bezier(0.32, 0.72, 0, 1) both;
+}
+@utility sheet-out {
+  animation: sheet-out 0.18s ease-in both;
+}
+
+/* Reduced motion: the sheet animations still run (Sheet waits for animationend) but take no visible time. */
+@media (prefers-reduced-motion: reduce) {
+  .backdrop-in,
+  .backdrop-out,
+  .sheet-in,
+  .sheet-out {
+    animation-duration: 1ms;
   }
 }
 

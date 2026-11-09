@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { InferRequestType, InferResponseType } from 'hono/client'
 import { api, unwrap } from './api'
 import { useProfile } from './profile'
@@ -24,23 +24,22 @@ export const useExercises = (q: string) =>
     placeholderData: (prev) => prev,
   })
 
-export const usePrograms = () => useQuery({ queryKey: ['training', 'programs'], queryFn: async () => unwrap(await t.programs.$get()) })
+export const programsQuery = () => queryOptions({ queryKey: ['training', 'programs'], queryFn: async () => unwrap(await t.programs.$get()) })
+export const usePrograms = () => useQuery(programsQuery())
 
 export const useProgram = (programId: number) =>
   useQuery({ queryKey: ['training', 'program', programId], queryFn: async () => unwrap(await t.programs[':id'].$get(id(programId))) })
 
-export const useTrainingToday = (date: string) =>
-  useQuery({ queryKey: ['training', 'today', date], queryFn: async () => unwrap(await t.today[':date'].$get({ param: { date } })) })
+export const trainingTodayQuery = (date: string) =>
+  queryOptions({ queryKey: ['training', 'today', date], queryFn: async () => unwrap(await t.today[':date'].$get({ param: { date } })) })
+export const useTrainingToday = (date: string) => useQuery(trainingTodayQuery(date))
 
 export const useSession = (sessionId: number) =>
   useQuery({ queryKey: ['training', 'session', sessionId], queryFn: async () => unwrap(await t.sessions[':id'].$get(id(sessionId))) })
 
-export const useTrainingStats = (from: string, to: string) =>
-  useQuery({
-    queryKey: ['training', 'stats', from, to],
-    queryFn: async () => unwrap(await t.stats.$get({ query: { from, to } })),
-    placeholderData: (prev) => prev,
-  })
+export const trainingStatsQuery = (from: string, to: string) =>
+  queryOptions({ queryKey: ['training', 'stats', from, to], queryFn: async () => unwrap(await t.stats.$get({ query: { from, to } })) })
+export const useTrainingStats = (from: string, to: string) => useQuery({ ...trainingStatsQuery(from, to), placeholderData: (prev) => prev })
 
 // Training changes move the diary (day type, target) too.
 function useTrainingMutation<V, R>(fn: (v: V) => Promise<R>) {

@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.18.0](https://github.com/vip-pana/health-tracker/compare/v1.17.0...v1.18.0) (2026-11-09)
+
+
+### Features
+
+* snappier app — preload on touch, optimistic diary, animated sheets ([#49](https://github.com/vip-pana/health-tracker/issues/49)) ([4247292](https://github.com/vip-pana/health-tracker/commit/42472924cff5305110cafbc26e6ced6cb3c584b5))
+
 ## [1.17.0](https://github.com/vip-pana/health-tracker/compare/v1.16.0...v1.17.0) (2026-11-09)
 
 

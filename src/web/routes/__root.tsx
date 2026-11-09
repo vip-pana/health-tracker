@@ -108,20 +108,19 @@ function AppLayout() {
         <div className="flex items-center gap-2">
           <div className="flex flex-1 rounded-full bg-neutral-100 p-1">
             {SECTIONS.map(({ value, label }) => (
-              <button
+              <Link
                 key={value}
-                type="button"
+                to={SECTION_HOME[value]}
                 // Each tab wears its own area's color.
                 data-section={value}
-                onClick={() => navigate({ to: SECTION_HOME[value] })}
                 className={
                   value === section
-                    ? 'flex-1 rounded-full bg-accent-600 py-2.5 text-[11px] font-bold tracking-wide text-white uppercase'
-                    : 'flex-1 rounded-full py-2.5 text-[11px] font-semibold tracking-wide text-neutral-500 uppercase'
+                    ? 'flex-1 rounded-full bg-accent-600 py-2.5 text-center text-[11px] font-bold tracking-wide text-white uppercase'
+                    : 'flex-1 rounded-full py-2.5 text-center text-[11px] font-semibold tracking-wide text-neutral-500 uppercase transition active:scale-95'
                 }
               >
                 {label}
-              </button>
+              </Link>
             ))}
           </div>
         </div>
@@ -172,7 +171,7 @@ function NavLink({ item: { to, label, Icon, exact, also }, path }: { item: NavIt
     <li className="min-w-0 flex-1">
       <Link
         to={to}
-        className={`flex flex-col items-center gap-1 pt-2.5 pb-2 text-[10px] font-semibold tracking-wide uppercase ${on ? 'text-accent-600' : 'text-neutral-500'}`}
+        className={`flex flex-col items-center gap-1 pt-2.5 pb-2 text-[10px] font-semibold tracking-wide uppercase transition active:scale-90 ${on ? 'text-accent-600' : 'text-neutral-500'}`}
       >
         <Icon className="size-6" />
         <span className="max-w-full truncate">{label}</span>

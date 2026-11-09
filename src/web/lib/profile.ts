@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { InferRequestType, InferResponseType } from 'hono/client'
 import { api, unwrap } from './api'
 import { parseDecimal } from './num'
@@ -30,7 +30,8 @@ export const PLACES = [
 
 export const EXPERIENCE_LABELS = { principiante: 'Principiante', intermedio: 'Intermedio', avanzato: 'Avanzato' } as const
 
-export const useProfile = () => useQuery({ queryKey: ['profile'], queryFn: async () => unwrap(await api.profile.$get()) })
+export const profileQuery = () => queryOptions({ queryKey: ['profile'], queryFn: async () => unwrap(await api.profile.$get()) })
+export const useProfile = () => useQuery(profileQuery())
 
 export function useSaveProfile() {
   const qc = useQueryClient()

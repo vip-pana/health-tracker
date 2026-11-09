@@ -5,9 +5,10 @@ import { WeightSection } from '@/web/components/WeightSection'
 import { TodayWeight } from '@/web/components/TodayWeight'
 import { Kicker, Metric, Ring } from '@/web/components/ui'
 import { GOAL_LABELS } from '@/shared/energy'
-import { MEASURE_LABELS, signed, useProgress, type MeasureKey, type ProgressSummary } from '@/web/lib/progress'
+import { MEASURE_LABELS, signed, progressQuery, useProgress, type MeasureKey, type ProgressSummary } from '@/web/lib/progress'
+import { prefetch } from '@/web/lib/query'
 
-export const Route = createFileRoute('/progressi/')({ component: Progress })
+export const Route = createFileRoute('/progressi/')({ loader: () => prefetch(progressQuery()), component: Progress })
 
 const kg = (n: number) => n.toLocaleString(intl, { maximumFractionDigits: 1 })
 
