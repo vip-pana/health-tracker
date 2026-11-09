@@ -6,10 +6,17 @@ import { shortDate } from '@/web/components/WeekPicker'
 import { addDays, mondayOf } from '@/shared/nutrition'
 import { onTarget } from '@/shared/stats'
 import { todayISO } from '@/web/lib/diary'
-import { useHistory } from '@/web/lib/history'
+import { historyQuery, useHistory } from '@/web/lib/history'
 import { WEEKDAYS } from '@/web/lib/plans'
+import { prefetch } from '@/web/lib/query'
 
-export const Route = createFileRoute('/storico')({ component: History })
+export const Route = createFileRoute('/storico')({
+  loader: () => {
+    const monday = mondayOf(todayISO())
+    prefetch(historyQuery(monday, addDays(monday, 6)))
+  },
+  component: History,
+})
 
 // One week of kcal vs target, laid out like Oggi: summary card, then a row per day (tap = that day's diary).
 function History() {

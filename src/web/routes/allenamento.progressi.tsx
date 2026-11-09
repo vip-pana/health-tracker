@@ -4,12 +4,17 @@ import { useState } from 'react'
 import { WeekPicker, shortDate as fmt } from '@/web/components/WeekPicker'
 import { addDays, mondayOf } from '@/shared/nutrition'
 import { formatDay, todayISO } from '@/web/lib/diary'
-import { useTrainingStats, useTrainingToday } from '@/web/lib/training'
+import { trainingStatsQuery, useTrainingStats, useTrainingToday } from '@/web/lib/training'
 import { Loading } from '@/web/components/ui'
 import { Effort } from '@/web/components/Effort'
 import { LEVEL_LABELS, PLACE_LABELS, activityOf, type Level } from '@/shared/training'
+import { prefetch } from '@/web/lib/query'
 
 export const Route = createFileRoute('/allenamento/progressi')({
+  loader: () => {
+    const monday = mondayOf(todayISO())
+    prefetch(trainingStatsQuery(monday, addDays(monday, 6)))
+  },
   component: Progress,
 })
 

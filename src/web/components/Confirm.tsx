@@ -36,11 +36,11 @@ export function ConfirmHost() {
   )
   if (!req) return null
   return (
-    <div className="fixed inset-0 z-50 flex items-end bg-black/60" onClick={() => settle(false)}>
+    <div className="fixed inset-0 z-50 flex backdrop-in items-end bg-black/60" onClick={() => settle(false)}>
       <div
         role="alertdialog"
         aria-label={req.title}
-        className="mx-auto w-full max-w-xl space-y-4 rounded-t-3xl bg-neutral-50 p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))]"
+        className="mx-auto w-full max-w-xl sheet-in space-y-4 rounded-t-3xl bg-neutral-50 p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))]"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="space-y-1">

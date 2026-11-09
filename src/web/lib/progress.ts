@@ -1,5 +1,5 @@
 import { intl } from '@/web/lib/i18n'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { InferRequestType, InferResponseType } from 'hono/client'
 import { api, unwrap } from './api'
 
@@ -17,9 +17,12 @@ export const MEASURE_LABELS = {
 } as const
 export type MeasureKey = keyof typeof MEASURE_LABELS
 
-export const useProgress = () => useQuery({ queryKey: ['progress'], queryFn: async () => unwrap(await api.progress.$get()) })
+export const progressQuery = () => queryOptions({ queryKey: ['progress'], queryFn: async () => unwrap(await api.progress.$get()) })
+export const useProgress = () => useQuery(progressQuery())
 
-export const useMeasurements = () => useQuery({ queryKey: ['progress', 'measurements'], queryFn: async () => unwrap(await api.progress.measurements.$get()) })
+export const measurementsQuery = () =>
+  queryOptions({ queryKey: ['progress', 'measurements'], queryFn: async () => unwrap(await api.progress.measurements.$get()) })
+export const useMeasurements = () => useQuery(measurementsQuery())
 
 export function useSaveMeasurements(date: string) {
   const qc = useQueryClient()

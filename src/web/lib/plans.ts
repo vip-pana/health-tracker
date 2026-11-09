@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { InferRequestType, InferResponseType } from 'hono/client'
 import { api, unwrap } from './api'
 
@@ -13,7 +13,8 @@ const id = (n: number) => ({ param: { id: String(n) } })
 
 export const usePlans = () => useQuery({ queryKey: ['plans', 'list'], queryFn: async () => unwrap(await api.plans.$get()) })
 
-export const useActivePlan = () => useQuery({ queryKey: ['plans', 'active'], queryFn: async () => unwrap(await api.plans.active.$get()) })
+export const activePlanQuery = () => queryOptions({ queryKey: ['plans', 'active'], queryFn: async () => unwrap(await api.plans.active.$get()) })
+export const useActivePlan = () => useQuery(activePlanQuery())
 
 export const usePlan = (planId: number) => useQuery({ queryKey: ['plans', planId], queryFn: async () => unwrap(await api.plans[':id'].$get(id(planId))) })
 

@@ -1,8 +1,9 @@
 import { Link, createFileRoute } from '@tanstack/react-router'
-import { useActivateProgram, usePrograms } from '@/web/lib/training'
+import { programsQuery, useActivateProgram, usePrograms } from '@/web/lib/training'
 import { Loading } from '@/web/components/ui'
+import { prefetch } from '@/web/lib/query'
 
-export const Route = createFileRoute('/allenamento/schede/')({ component: Programs })
+export const Route = createFileRoute('/allenamento/schede/')({ loader: () => prefetch(programsQuery()), component: Programs })
 
 function Programs() {
   const { data, isLoading } = usePrograms()

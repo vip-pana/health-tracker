@@ -5,10 +5,13 @@ import { Arrow, CenterHeader, OneScreen, Rows } from '@/web/components/OneScreen
 import { Loading, Metric, Ring } from '@/web/components/ui'
 import { MEAL_SLOTS, addDays, catchUpFactor, rankOptions, sumMacros, weekdayOf, type MealSlot } from '@/shared/nutrition'
 import { useCoachStatus } from '@/web/lib/coach'
-import { formatDay, todayISO, useDay, useSetDayType, type DayView } from '@/web/lib/diary'
+import { dayQuery, formatDay, todayISO, useDay, useSetDayType, type DayView } from '@/web/lib/diary'
+import { prefetch } from '@/web/lib/query'
 
 export const Route = createFileRoute('/alimentazione')({
   validateSearch: (s: Record<string, unknown>): { d?: string } => (typeof s.d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s.d) ? { d: s.d } : {}),
+  loaderDeps: ({ search }) => ({ d: search.d }),
+  loader: ({ deps }) => prefetch(dayQuery(deps.d ?? todayISO())),
   component: Today,
 })
 

@@ -2,10 +2,11 @@ import { intl } from '@/web/lib/i18n'
 import { Link, createFileRoute } from '@tanstack/react-router'
 import { shortDate } from '@/web/components/WeekPicker'
 import { Pager, Screen } from '@/web/components/Pager'
-import { MEASURE_LABELS, signed, useMeasurements, type MeasureKey, type Measurement } from '@/web/lib/progress'
+import { MEASURE_LABELS, measurementsQuery, signed, useMeasurements, type MeasureKey, type Measurement } from '@/web/lib/progress'
 import { Loading } from '@/web/components/ui'
+import { prefetch } from '@/web/lib/query'
 
-export const Route = createFileRoute('/progressi/misure/')({ component: Measures })
+export const Route = createFileRoute('/progressi/misure/')({ loader: () => prefetch(measurementsQuery()), component: Measures })
 
 const KEYS = Object.keys(MEASURE_LABELS) as MeasureKey[]
 const fmt = (n: number) => n.toLocaleString(intl, { maximumFractionDigits: 1 })

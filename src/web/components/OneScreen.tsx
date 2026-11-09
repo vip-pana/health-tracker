@@ -66,7 +66,14 @@ export function Row({
   children?: ReactNode
 }) {
   return (
-    <div className={mark ? 'flex min-w-0 rounded-2xl bg-neutral-50 ring-1 ring-accent-600/60' : 'flex min-w-0 rounded-2xl bg-neutral-50'}>
+    // Pressed: the row sinks a little, so the tap is acknowledged before the sheet or page shows up.
+    <div
+      className={
+        mark
+          ? 'flex min-w-0 rounded-2xl bg-neutral-50 ring-1 ring-accent-600/60 transition-transform duration-100 has-[>button:active]:scale-[0.98]'
+          : 'flex min-w-0 rounded-2xl bg-neutral-50 transition-transform duration-100 has-[>button:active]:scale-[0.98]'
+      }
+    >
       <button
         type="button"
         aria-haspopup={link ? undefined : 'dialog'}
