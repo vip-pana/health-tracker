@@ -13,6 +13,7 @@ import { reviewFacts } from '../coach/review'
 import { COACH_LIMITS, coachBusy, expireStale, proposalBlock, proposalsToday, takeQuickCall } from '../coach/limits'
 import { acceptSuggestion, listMessages, runAction, sendMessage } from '../coach/chat'
 import { uid } from '../auth/user'
+import { coachText } from '../coach/texts'
 
 const idParam = z.object({ id: z.coerce.number().int().positive() })
 const KINDS = ['piano_alimentare', 'scheda'] as const
@@ -147,7 +148,7 @@ export const coachRoutes = new Hono()
         if (e instanceof CoachError) send('error', { error: e.message })
         else {
           console.error('chat failed', e)
-          send('error', { error: 'Qualcosa è andato storto: riprova' })
+          send('error', { error: coachText().errors.generic })
         }
       }
       await queue

@@ -2,9 +2,10 @@ import { createFileRoute, useNavigate } from '@tanstack/react-router'
 import { useState, type ReactNode } from 'react'
 import { Button, Chips, Field, Input, Segmented, TextArea } from '@/web/components/ui'
 import { IconDumbbell, IconMeal, IconSparkle } from '@/web/components/icons'
-import { ACTIVITY, ACTIVITY_LEVELS, DEFAULT_RATE, GOALS, GOAL_LABELS, plausibleBirthDate, type ActivityLevel, type Goal } from '@/shared/energy'
+import { ACTIVITY_LEVELS, DEFAULT_RATE, GOALS, plausibleBirthDate, type ActivityLevel, type Goal } from '@/shared/energy'
 import { todayISO, useSaveWeight } from '@/web/lib/diary'
 import { parseDecimal } from '@/web/lib/num'
+import { intl, t } from '@/web/lib/i18n'
 import { useRequestProposal } from '@/web/lib/coach'
 import { EquipmentByPlaceInput } from '@/web/components/EquipmentByPlace'
 import {
@@ -14,6 +15,7 @@ import {
   rangeIssue,
   useProfile,
   useSaveProfile,
+  warningText,
   type EquipmentByPlace,
   type ProfileInput,
   type ProfileSnapshot,
@@ -21,13 +23,6 @@ import {
 import { levelMinutes } from '@/shared/training'
 
 export const Route = createFileRoute('/benvenuto')({ component: Onboarding })
-
-const GOAL_HINTS: Record<Goal, string> = {
-  dimagrire: 'Perdere grasso con un deficit calorico moderato.',
-  mantenere: 'Restare al peso attuale, migliorando forma e abitudini.',
-  massa: 'Aumentare muscoli con un piccolo surplus.',
-  ricomposizione: 'Meno grasso e più muscolo restando circa allo stesso peso.',
-}
 
 type State = {
   sex: 'm' | 'f'
@@ -51,17 +46,15 @@ type State = {
 }
 
 // One screen per step, no vertical scrolling: long topics are split across steps.
-const STEPS = [
-  { id: 'welcome', label: 'Benvenuto' },
-  { id: 'me', label: 'Chi sei' },
-  { id: 'goal', label: 'Obiettivo' },
-  { id: 'food', label: 'Alimentazione' },
-  { id: 'training', label: 'Allenamento' },
-  { id: 'why', label: 'Il tuo obiettivo' },
-  { id: 'done', label: 'Il tuo piano' },
-] as const
-type StepId = (typeof STEPS)[number]['id']
+const STEPS = ['welcome', 'me', 'goal', 'food', 'training', 'why', 'done'] as const
+type StepId = (typeof STEPS)[number]
 const QUESTIONS = STEPS.length - 2
+const o = t.auth.onboarding
+// The short, medium and long versions of a workout, in minutes.
+const versions = (session: number) => {
+  const m = levelMinutes(session)
+  return o.training.versions(m[1], m[2], m[3])
+}
 
 function Onboarding() {
   const { data } = useProfile()
@@ -109,7 +102,7 @@ function Wizard({ snap }: { snap: ProfileSnapshot }) {
   const saving = saveWeight.isPending || saveProfile.isPending
   const error = saveWeight.error?.message ?? saveProfile.error?.message
 
-  const id: StepId = STEPS[step]!.id
+  const id: StepId = STEPS[step]!
   const hasRate = s.goal === 'dimagrire' || s.goal === 'massa'
   // Numbers out of the server's ranges, checked on the step that asks for them (not at the final save).
   const issues = (
@@ -182,71 +175,62 @@ function Wizard({ snap }: { snap: ProfileSnapshot }) {
           </div>
           {id !== 'done' && (
             <button type="button" className="text-sm text-neutral-400" onClick={skip}>
-              Salta
+              {t.auth.onboarding.skip}
             </button>
           )}
         </div>
         <p className="mt-3 px-4 text-xs font-semibold tracking-wide text-accent-700 uppercase">
-          {id !== 'welcome' && id !== 'done' ? `Passo ${step} di ${QUESTIONS} · ` : ''}
-          {STEPS[step]!.label}
+          {id !== 'welcome' && id !== 'done' ? o.stepOf(step, QUESTIONS) : ''}
+          {o.steps[id]}
         </p>
 
         {/* Steps are sized to fit a phone screen; scrolling here is only a fallback for tiny screens. */}
         <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-4 py-4 [@media(max-height:700px)]:space-y-3 [@media(max-height:700px)]:py-3">
           {id === 'welcome' && (
             <>
-              <h1 className="text-[2.75rem] [@media(max-height:700px)]:text-4xl">Ciao! Prepariamo l'app per te.</h1>
-              <p className="text-neutral-600 [@media(max-height:700px)]:text-sm">
-                Qualche domanda (2 minuti): l'app calcola i tuoi target e il coach costruisce piano e scheda.
-              </p>
-              <Feature icon={<IconMeal />} title="Alimentazione" text="Pasti rispetto al target, piano settimanale e lista della spesa." />
-              <Feature
-                icon={<IconDumbbell />}
-                title="Allenamento"
-                text="Scheda corta, media o lunga, adatta a palestra, casa o corsa e all'attrezzatura che hai."
-                tone="allenamento"
-              />
-              <Feature icon={<IconSparkle />} title="Coach AI" text="Propone piano e scheda e li rivede ogni settimana. Niente cambia senza il tuo ok." />
+              <h1 className="text-[2.75rem] [@media(max-height:700px)]:text-4xl">{o.welcome.title}</h1>
+              <p className="text-neutral-600 [@media(max-height:700px)]:text-sm">{o.welcome.intro}</p>
+              <Feature icon={<IconMeal />} title={o.welcome.food.title} text={o.welcome.food.text} />
+              <Feature icon={<IconDumbbell />} title={o.welcome.training.title} text={o.welcome.training.text} tone="allenamento" />
+              <Feature icon={<IconSparkle />} title={o.welcome.coach.title} text={o.welcome.coach.text} />
             </>
           )}
 
           {id === 'me' && (
             <>
-              <Title text="Chi sei" sub="Servono per calcolare il tuo fabbisogno calorico." />
+              <Title text={o.me.title} sub={o.me.sub} />
               <Segmented
                 value={s.sex}
                 options={[
-                  { value: 'm', label: 'Uomo' },
-                  { value: 'f', label: 'Donna' },
+                  { value: 'm', label: o.me.man },
+                  { value: 'f', label: o.me.woman },
                 ]}
                 onChange={(v) => set('sex', v)}
               />
-              <Field label="Data di nascita">
+              <Field label={o.me.birthDate}>
                 <Input type="date" max={todayISO()} {...text('birthDate')} />
               </Field>
-              {s.birthDate && !plausibleBirthDate(s.birthDate, todayISO()) && (
-                <p className="text-sm text-amber-600">Controlla la data di nascita: tocca il campo e scorri fino al tuo anno.</p>
-              )}
+              {s.birthDate && !plausibleBirthDate(s.birthDate, todayISO()) && <p className="text-sm text-amber-600">{o.me.birthDateCheck}</p>}
               <div className="grid grid-cols-2 gap-3">
-                <Field label="Altezza" hint="cm">
+                <Field label={o.me.height} hint="cm">
                   <Input inputMode="decimal" placeholder="178" {...text('heightCm')} />
                 </Field>
-                <Field label="Peso di oggi" hint="kg">
-                  <Input inputMode="decimal" placeholder="80,5" {...text('weightKg')} />
+                <Field label={o.me.weight} hint="kg">
+                  <Input inputMode="decimal" placeholder={(80.5).toLocaleString(intl)} {...text('weightKg')} />
                 </Field>
               </div>
-              <Field label="Giornata tipo" hint="senza contare l'allenamento">
+              <Field label={o.me.day} hint={o.me.dayHint}>
                 <div className="space-y-2">
                   <Chips
                     scroll
-                    options={ACTIVITY_LEVELS.map((a) => ({ value: a, label: ACTIVITY[a].label.split(' (')[0]! }))}
+                    options={ACTIVITY_LEVELS.map((a) => ({ value: a, label: t.labels.activityLevels[a].label }))}
                     value={[s.activityLevel]}
                     onChange={(v) => {
                       const next = v.find((a) => a !== s.activityLevel)
                       if (next) set('activityLevel', next as ActivityLevel)
                     }}
                   />
-                  <p className="text-xs text-neutral-500">{ACTIVITY[s.activityLevel].label.split(' (')[1]?.replace(')', '')}</p>
+                  <p className="text-xs text-neutral-500">{t.labels.activityLevels[s.activityLevel].hint}</p>
                 </div>
               </Field>
             </>
@@ -254,47 +238,45 @@ function Wizard({ snap }: { snap: ProfileSnapshot }) {
 
           {id === 'goal' && (
             <>
-              <Title text="Qual è il tuo obiettivo?" />
+              <Title text={o.goal.title} />
               <div className="space-y-1.5">
                 {GOALS.map((g) => (
-                  <Choice key={g} selected={s.goal === g} title={GOAL_LABELS[g]} text={GOAL_HINTS[g]} onClick={() => set('goal', g)} />
+                  <Choice key={g} selected={s.goal === g} title={t.labels.goals[g]} text={o.goal.hints[g]} onClick={() => set('goal', g)} />
                 ))}
               </div>
               <div className="grid grid-cols-2 gap-3">
                 {hasRate && (
-                  <Field label="Ritmo" hint="kg/sett.">
-                    <Input inputMode="decimal" placeholder={String(DEFAULT_RATE[s.goal]).replace('.', ',')} {...text('rateKgPerWeek')} />
+                  <Field label={o.goal.rate} hint={o.goal.rateUnit}>
+                    <Input inputMode="decimal" placeholder={DEFAULT_RATE[s.goal].toLocaleString(intl)} {...text('rateKgPerWeek')} />
                   </Field>
                 )}
-                <Field label="Peso obiettivo" hint="kg">
-                  <Input inputMode="decimal" placeholder="facoltativo" {...text('targetWeightKg')} />
+                <Field label={o.goal.target} hint="kg">
+                  <Input inputMode="decimal" placeholder={o.goal.optional} {...text('targetWeightKg')} />
                 </Field>
               </div>
-              {s.goal === 'dimagrire' && (
-                <p className="text-xs text-neutral-500">Consigliato 0,3–0,7 kg a settimana. L'app non scende mai sotto il tuo metabolismo basale.</p>
-              )}
+              {s.goal === 'dimagrire' && <p className="text-xs text-neutral-500">{o.goal.advice((0.3).toLocaleString(intl), (0.7).toLocaleString(intl))}</p>}
             </>
           )}
 
           {id === 'food' && (
             <>
-              <Title text="Cosa mangi volentieri?" sub="Il coach ne tiene conto quando ti propone i pasti." />
-              <Field label="Cosa non mangi" hint="allergie, intolleranze, cibi che non ti piacciono">
-                <TextArea placeholder="es. lattosio, frutti di mare, coriandolo" {...area('excludedFoods')} />
+              <Title text={o.food.title} sub={o.food.sub} />
+              <Field label={o.food.excluded} hint={o.food.excludedHint}>
+                <TextArea placeholder={o.food.excludedPlaceholder} {...area('excludedFoods')} />
               </Field>
-              <Field label="Preferenze e abitudini">
-                <TextArea rows={3} placeholder="es. colazione dolce, pranzo veloce in ufficio, cucino la sera" {...area('foodPreferences')} />
+              <Field label={o.food.preferences}>
+                <TextArea rows={3} placeholder={o.food.preferencesPlaceholder} {...area('foodPreferences')} />
               </Field>
-              <Field label="Note" hint="facoltativo">
-                <TextArea placeholder="es. mangio fuori il venerdì, non faccio spuntini" {...area('nutritionNotes')} />
+              <Field label={o.food.notes} hint={o.goal.optional}>
+                <TextArea placeholder={o.food.notesPlaceholder} {...area('nutritionNotes')} />
               </Field>
             </>
           )}
 
           {id === 'training' && (
             <>
-              <Title text="Come vuoi allenarti?" />
-              <Field label="Esperienza">
+              <Title text={o.training.title} />
+              <Field label={o.training.experience}>
                 <Segmented
                   value={s.experience}
                   options={(['principiante', 'intermedio', 'avanzato'] as const).map((x) => ({ value: x, label: EXPERIENCE_LABELS[x] }))}
@@ -302,35 +284,30 @@ function Wizard({ snap }: { snap: ProfileSnapshot }) {
                 />
               </Field>
               <div className="grid grid-cols-2 gap-3">
-                <Field label="Giorni a settimana">
+                <Field label={o.training.days}>
                   <Input inputMode="numeric" {...text('trainingDaysPerWeek')} />
                 </Field>
-                <Field label="Minuti a sessione">
+                <Field label={o.training.minutes}>
                   <Input inputMode="numeric" {...text('sessionMinutes')} />
                 </Field>
               </div>
-              {!!parseDecimal(s.sessionMinutes) && (
-                <p className="text-xs text-neutral-500">
-                  Ogni allenamento in tre versioni: corta ~{levelMinutes(parseDecimal(s.sessionMinutes)!)[1]}', media ~
-                  {levelMinutes(parseDecimal(s.sessionMinutes)!)[2]}', lunga ~{levelMinutes(parseDecimal(s.sessionMinutes)!)[3]}'.
-                </p>
-              )}
-              <Field label="Dove ti alleni" hint="anche più di uno; la corsa è all'aperto">
-                <Chips scroll options={[...PLACES]} value={s.trainingPlaces} onChange={(v) => set('trainingPlaces', v)} />
+              {!!parseDecimal(s.sessionMinutes) && <p className="text-xs text-neutral-500">{versions(parseDecimal(s.sessionMinutes)!)}</p>}
+              <Field label={o.training.places} hint={o.training.placesHint}>
+                <Chips scroll options={PLACES} value={s.trainingPlaces} onChange={(v) => set('trainingPlaces', v)} />
               </Field>
-              {isGym && <p className="text-xs text-neutral-500">In palestra c'è tutto: non serve indicare l'attrezzatura.</p>}
+              {isGym && <p className="text-xs text-neutral-500">{o.training.gym}</p>}
               <EquipmentByPlaceInput places={s.trainingPlaces} value={s.equipmentByPlace} onChange={(v) => set('equipmentByPlace', v)} />
             </>
           )}
 
           {id === 'why' && (
             <>
-              <Title text="Cosa vuoi ottenere?" sub="Il coach costruisce la scheda su questo." />
-              <Field label="Il tuo obiettivo">
-                <TextArea rows={4} placeholder="es. correre una 10 km sotto i 50' a marzo, fare 10 trazioni, tornare in forma" {...area('trainingNotes')} />
+              <Title text={o.why.title} sub={o.why.sub} />
+              <Field label={o.why.goal}>
+                <TextArea rows={4} placeholder={o.why.goalPlaceholder} {...area('trainingNotes')} />
               </Field>
-              <Field label="Infortuni o limitazioni" hint="facoltativo">
-                <TextArea rows={3} placeholder="es. spalla destra, niente salti" {...area('injuries')} />
+              <Field label={o.why.injuries} hint={o.goal.optional}>
+                <TextArea rows={3} placeholder={o.why.injuriesPlaceholder} {...area('injuries')} />
               </Field>
             </>
           )}
@@ -348,11 +325,11 @@ function Wizard({ snap }: { snap: ProfileSnapshot }) {
           <div className="flex gap-2 px-4">
             {step > 0 && (
               <Button variant="secondary" onClick={() => setStep(step - 1)}>
-                Indietro
+                {t.common.back}
               </Button>
             )}
             <Button className="flex-1 py-3 text-base" disabled={!valid || saving} onClick={() => (id === 'why' ? finish() : setStep(step + 1))}>
-              {id === 'welcome' ? 'Iniziamo' : id === 'why' ? (saving ? 'Calcolo…' : 'Calcola il mio piano') : 'Avanti'}
+              {id === 'welcome' ? o.start : id === 'why' ? (saving ? o.computing : o.compute) : t.common.next}
             </Button>
           </div>
         )}
@@ -365,40 +342,39 @@ function Wizard({ snap }: { snap: ProfileSnapshot }) {
 function Done({ snap }: { snap: ProfileSnapshot }) {
   const navigate = useNavigate()
   const ask = useRequestProposal()
-  const t = snap.targets
-  if (!t) return <p className="text-sm text-neutral-600">Profilo salvato. Manca il peso per calcolare i target.</p>
+  const d = o.done
+  const tg = snap.targets
+  if (!tg) return <p className="text-sm text-neutral-600">{d.noWeight}</p>
 
   // The targets are already live (they come from the profile): one tap asks the coach for a program.
   const start = () => ask.mutate({ kind: 'scheda', request: null }, { onSuccess: (p) => navigate({ to: '/coach/$id', params: { id: String(p.id) } }) })
 
   return (
     <>
-      <Title text="Ecco i tuoi numeri" sub="Calcolati dall'app con formule standard e limiti di sicurezza." />
+      <Title text={d.title} sub={d.sub} />
       <div className="grid grid-cols-3 gap-2 text-center">
-        <Num label="Metabolismo basale" value={t.bmr} />
-        <Num label="Fabbisogno" value={t.tdee} />
-        <Num label="Target giornaliero" value={t.kcalTarget} strong />
+        <Num label={d.bmr} value={tg.bmr} />
+        <Num label={d.tdee} value={tg.tdee} />
+        <Num label={d.target} value={tg.kcalTarget} strong />
       </div>
       <p className="text-center text-sm">
-        Proteine <b>{t.protein} g</b> · Carboidrati <b>{t.carbs} g</b> · Grassi <b>{t.fat} g</b>
+        {d.protein} <b>{tg.protein} g</b> · {d.carbs} <b>{tg.carbs} g</b> · {d.fat} <b>{tg.fat} g</b>
       </p>
-      {t.warnings.map((w) => (
-        <p key={w} className="text-sm text-amber-700">
-          {w}
+      {tg.warnings.map((w) => (
+        <p key={w.code} className="text-sm text-amber-700">
+          {warningText(w)}
         </p>
       ))}
       <div className="space-y-2 rounded-xl bg-accent-50 p-4 text-sm text-accent-900">
-        <p className="font-semibold">Prossimo passo</p>
-        <p>
-          Questi target sono già attivi in tutta l'app. Ora chiedo al coach una scheda di allenamento su misura: in 1–2 minuti avrai una bozza da approvare.
-        </p>
+        <p className="font-semibold">{d.nextTitle}</p>
+        <p>{d.next}</p>
       </div>
       {ask.error && <p className="text-sm text-red-600">{ask.error.message}</p>}
       <Button className="w-full py-3 text-base" disabled={ask.isPending} onClick={start}>
-        Crea la mia scheda con il coach
+        {d.createProgram}
       </Button>
       <Button variant="secondary" className="w-full" onClick={() => navigate({ to: '/progressi' })}>
-        Più tardi, vado all'app
+        {d.later}
       </Button>
     </>
   )

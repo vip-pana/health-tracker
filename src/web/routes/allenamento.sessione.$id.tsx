@@ -1,4 +1,4 @@
-import { intl } from '@/web/lib/i18n'
+import { intl, t } from '@/web/lib/i18n'
 import { Link, createFileRoute, useNavigate } from '@tanstack/react-router'
 import { keepAwake } from '@/web/lib/wake-lock'
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
@@ -9,7 +9,7 @@ import { ExercisePicker } from '@/web/components/ExercisePicker'
 import { RoutineCard } from '@/web/components/RoutineCard'
 import { Sheet } from '@/web/components/Sheet'
 import { Button, Loading, Metric } from '@/web/components/ui'
-import { DEFAULT_HOLD_SEC, KIND_LABELS, LEVEL_LABELS, PLACE_LABELS, activityOf, pace, type Level } from '@/shared/training'
+import { DEFAULT_HOLD_SEC, activityOf, pace, type Level } from '@/shared/training'
 import { formatDay } from '@/web/lib/diary'
 import { parseDecimal } from '@/web/lib/num'
 import { go as goSound, isMuted, setMuted, tick, unlockAudio } from '@/web/lib/sound'
@@ -17,6 +17,8 @@ import { buzz } from '@/web/lib/haptics'
 import { holdOverrun } from '@/web/lib/workout-prefs'
 import { cancelTimerPush, enablePush, pushEnabled, pushSupported, scheduleTimerPush } from '@/web/lib/push'
 import {
+  progressionNote,
+  sessionLabel,
   targetLabel,
   useAddSet,
   useDeleteSession,
@@ -29,6 +31,8 @@ import {
   type SessionItem,
   type SessionView,
 } from '@/web/lib/training'
+
+const w = t.training.session
 
 export const Route = createFileRoute('/allenamento/sessione/$id')({ component: SessionPage })
 
@@ -76,7 +80,7 @@ function SessionPage() {
         <Loading />
       </div>
     )
-  if (error || !data) return <Shell back>Sessione non trovata.</Shell>
+  if (error || !data) return <Shell back>{w.notFound}</Shell>
   return <Story view={data} />
 }
 
@@ -86,7 +90,7 @@ function Shell({ back, children }: { back?: boolean; children: ReactNode }) {
       {children}
       {back && (
         <Link to="/allenamento" className="text-accent-700">
-          Torna a Oggi
+          {t.training.backToToday}
         </Link>
       )}
     </div>
@@ -172,12 +176,12 @@ function Story({ view }: { view: SessionView }) {
         <div className="flex items-center gap-3">
           <Link
             to="/allenamento"
-            aria-label="Chiudi"
+            aria-label={t.common.close}
             className="flex size-9 shrink-0 items-center justify-center rounded-full bg-neutral-100 text-lg leading-none"
           >
             ✕
           </Link>
-          <p className="min-w-0 flex-1 truncate text-xs font-bold tracking-wider uppercase">{session.label}</p>
+          <p className="min-w-0 flex-1 truncate text-xs font-bold tracking-wider uppercase">{sessionLabel(session)}</p>
           {finished ? (
             <span className="text-xs font-semibold text-neutral-500 capitalize">{formatDay(session.date)}</span>
           ) : (
@@ -187,7 +191,7 @@ function Story({ view }: { view: SessionView }) {
         </div>
         {/* One segment per exercise, filled by the sets done; the last one is the finish. */}
         <div className={intro === 'activity' ? 'hidden' : 'flex gap-1'}>
-          {routines && <RoutineSegment label="Riscaldamento" done={session.warmupDone} active={active === 0} onClick={() => go(0)} />}
+          {routines && <RoutineSegment label={t.training.warmup} done={session.warmupDone} active={active === 0} onClick={() => go(0)} />}
           {cards.map((c, i) => (
             <button key={itemKey(c)} type="button" aria-label={c.exercise.name} className="flex-1 py-1" onClick={() => go(pre + i)}>
               <span
@@ -202,8 +206,8 @@ function Story({ view }: { view: SessionView }) {
               </span>
             </button>
           ))}
-          {routines && <RoutineSegment label="Defaticamento" done={session.cooldownDone} active={active === cool} onClick={() => go(cool)} />}
-          <button type="button" aria-label="Fine" className="w-5 py-1" onClick={() => go(last)}>
+          {routines && <RoutineSegment label={t.training.cooldown} done={session.cooldownDone} active={active === cool} onClick={() => go(cool)} />}
+          <button type="button" aria-label={w.end} className="w-5 py-1" onClick={() => go(last)}>
             <span className={last === active ? 'block h-1.5 rounded-full bg-neutral-300' : 'block h-1 rounded-full bg-neutral-200'}>
               <span className={finished ? 'block h-full rounded-full bg-accent-600' : 'hidden'} />
             </span>
@@ -283,11 +287,13 @@ function Story({ view }: { view: SessionView }) {
           <div className="h-full w-full shrink-0 snap-center snap-always px-4">
             <Card>
               <div>
-                <p className="text-[11px] font-bold tracking-wider text-accent-600 uppercase">{activity?.label ?? 'Sessione libera'}</p>
-                <p className="mt-1 font-display text-4xl leading-[0.95] font-extrabold uppercase">Da cosa parti?</p>
+                <p className="text-[11px] font-bold tracking-wider text-accent-600 uppercase">
+                  {activity ? t.labels.activities[activity.id] : t.training.freeSession}
+                </p>
+                <p className="mt-1 font-display text-4xl leading-[0.95] font-extrabold uppercase">{w.pickFirst}</p>
               </div>
-              <p className="text-sm text-neutral-500">Scegli il primo esercizio: poi ne aggiungi altri dall'ultima card, quando vuoi.</p>
-              <ExercisePicker placeholder="Cerca un esercizio" onPick={(e) => setExtra((x) => [...x, e])} />
+              <p className="text-sm text-neutral-500">{w.pickFirstHint}</p>
+              <ExercisePicker placeholder={t.training.searchExercise} onPick={(e) => setExtra((x) => [...x, e])} />
             </Card>
           </div>
         )}
@@ -299,9 +305,9 @@ function Story({ view }: { view: SessionView }) {
       </div>
 
       {adding && (
-        <Sheet title="Fuori scheda" onClose={() => setAdding(false)}>
+        <Sheet title={w.offPlan} onClose={() => setAdding(false)}>
           <ExercisePicker
-            placeholder="Cerca un esercizio"
+            placeholder={t.training.searchExercise}
             onPick={(e) => {
               setAdding(false)
               const at = cards.findIndex((c) => c.exercise.id === e.id)
@@ -331,7 +337,7 @@ function SoundToggle() {
   return (
     <button
       type="button"
-      aria-label={muted ? 'Attiva i suoni' : 'Disattiva i suoni'}
+      aria-label={muted ? w.soundOn : w.soundOff}
       className={
         muted
           ? 'flex size-9 shrink-0 items-center justify-center rounded-full bg-neutral-100 text-neutral-500'
@@ -365,8 +371,8 @@ function SoundToggle() {
 function useNow(ms: number) {
   const [now, setNow] = useState(() => Date.now())
   useEffect(() => {
-    const t = setInterval(() => setNow(Date.now()), ms)
-    return () => clearInterval(t)
+    const timer = setInterval(() => setNow(Date.now()), ms)
+    return () => clearInterval(timer)
   }, [ms])
   return now
 }
@@ -464,7 +470,7 @@ function ExerciseCard({
   }
 
   const n = sets.length + 1
-  const setLabel = isCardio ? 'Salva' : planned && n <= planned ? `Serie ${n} di ${planned} fatta` : `Serie ${n} fatta`
+  const setLabel = isCardio ? t.common.save : planned && n <= planned ? w.setOfDone(n, planned) : w.setDone(n)
   const showInputs = !readOnly && !rest && (!done || more)
 
   return (
@@ -473,7 +479,7 @@ function ExerciseCard({
       <div>
         <div className="flex items-center justify-between gap-2">
           <p className="truncate text-[11px] font-bold tracking-wider text-accent-600 uppercase">
-            Esercizio {index + 1}/{count} · {KIND_LABELS[exercise.kind]}
+            {w.exerciseOf(index + 1, count)} · {t.labels.kinds[exercise.kind]}
           </p>
           {!readOnly && target && (
             <button
@@ -481,19 +487,15 @@ function ExerciseCard({
               className="shrink-0 rounded-full bg-neutral-100 px-2.5 py-1 text-xs font-semibold text-neutral-600"
               onClick={() => setSwapping(true)}
             >
-              Cambia
+              {w.swap}
             </button>
           )}
         </div>
         <p className="mt-0.5 line-clamp-2 font-display text-4xl leading-[0.95] font-extrabold uppercase">{exercise.name}</p>
-        {original && <p className="truncate text-xs text-accent-700">al posto di {original.name}</p>}
+        {original && <p className="truncate text-xs text-accent-700">{t.training.instead(original.name)}</p>}
       </div>
 
-      {missing && (
-        <p className="rounded-2xl bg-amber-500/10 px-3 py-2 text-xs text-amber-600">
-          Qui manca l'attrezzatura e non c'è un'alternativa: fallo se puoi, oppure salta.
-        </p>
-      )}
+      {missing && <p className="rounded-2xl bg-amber-500/10 px-3 py-2 text-xs text-amber-600">{w.missing}</p>}
 
       <div className="space-y-0.5 text-sm">
         <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
@@ -501,7 +503,7 @@ function ExerciseCard({
             <button type="button" onClick={() => setExplain(true)} className="flex min-w-0 items-center gap-1.5 text-left font-semibold">
               <span className="truncate">{targetLabel({ ...target, exercise }, { long: true })}</span>
               <span
-                aria-label="Cosa significa"
+                aria-label={w.whatMeans}
                 className="flex size-4 shrink-0 items-center justify-center rounded-full border border-neutral-400 text-[10px] font-bold text-neutral-500"
               >
                 i
@@ -511,18 +513,11 @@ function ExerciseCard({
           <SetDots item={item} />
         </div>
         {target?.notes && <p className="truncate text-xs text-neutral-500">{target.notes}</p>}
-        {suggestion && !readOnly && !done && <p className="line-clamp-2 text-xs text-accent-700">{suggestion.note}</p>}
-        {isCardio && !readOnly && cardio.lastWeekKm > 0 && (
-          <p className="text-xs text-neutral-500">
-            Ultimi 7 giorni {cardio.lastWeekKm} km: resta sotto {cardio.weekCapKm} km questa settimana.
-          </p>
-        )}
+        {suggestion && !readOnly && !done && <p className="line-clamp-2 text-xs text-accent-700">{progressionNote(suggestion.note)}</p>}
+        {isCardio && !readOnly && cardio.lastWeekKm > 0 && <p className="text-xs text-neutral-500">{w.weekCap(cardio.lastWeekKm, cardio.weekCapKm)}</p>}
       </div>
 
-      <SetTrack
-        item={item}
-        onDelete={readOnly ? undefined : (setId, i) => ask(`Eliminare la serie ${i + 1}?`).then((ok) => void (ok && remove.mutate(setId)))}
-      />
+      <SetTrack item={item} onDelete={readOnly ? undefined : (setId, i) => ask(w.deleteSet(i + 1)).then((ok) => void (ok && remove.mutate(setId)))} />
 
       {/* The movement in photos takes the free room between the info and the inputs. */}
       {exercise.media ? (
@@ -530,7 +525,7 @@ function ExerciseCard({
       ) : exercise.notes ? (
         // No photos for this one: how to do it, in words.
         <div className="flex flex-1 flex-col justify-center rounded-2xl bg-neutral-100 p-4">
-          <p className="text-[11px] font-bold tracking-wider text-neutral-500 uppercase">Come si fa</p>
+          <p className="text-[11px] font-bold tracking-wider text-neutral-500 uppercase">{w.howTo}</p>
           <p className="mt-1 text-sm leading-snug text-neutral-800">{exercise.notes}</p>
         </div>
       ) : (
@@ -539,7 +534,7 @@ function ExerciseCard({
 
       <div className="space-y-3">
         {rest ? (
-          <RestTimer key={rest.until} until={rest.until} total={rest.total} next={planned ? `Serie ${n} di ${planned}` : `Serie ${n}`} onDone={onRestEnd} />
+          <RestTimer key={rest.until} until={rest.until} total={rest.total} next={planned ? w.setOf(n, planned) : w.set(n)} onDone={onRestEnd} />
         ) : done && !more ? (
           <Completed sets={sets.length} planned={planned} readOnly={readOnly} />
         ) : null}
@@ -548,7 +543,7 @@ function ExerciseCard({
           <Hold
             seconds={parseDecimal(reps) ?? DEFAULT_HOLD_SEC}
             onSeconds={(s) => setReps(String(s))}
-            set={planned && !done ? `Serie ${n} di ${planned}` : `Serie ${n}`}
+            set={planned && !done ? w.setOf(n, planned) : w.set(n)}
             extra={done}
             pending={add.isPending}
             sided={exercise.sided}
@@ -559,20 +554,20 @@ function ExerciseCard({
           !timed &&
           (isCardio ? (
             <div className="grid grid-cols-3 gap-2">
-              <NumberField label="Minuti" value={minutes} onChange={setMinutes} placeholder={String(elapsedSince(startedAt))} />
-              <NumberField label="Km" value={km} onChange={setKm} />
-              <NumberField label="FC media" value={hr} onChange={setHr} numeric />
+              <NumberField label={w.minutes} value={minutes} onChange={setMinutes} placeholder={String(elapsedSince(startedAt))} />
+              <NumberField label={w.km} value={km} onChange={setKm} />
+              <NumberField label={w.avgHr} value={hr} onChange={setHr} numeric />
             </div>
           ) : editing || !reps ? (
             // Editing (or nothing to suggest): reps first and bigger, the load beside it.
             <div className="space-y-1.5">
               <div className="grid grid-cols-[3fr_2fr] gap-2">
-                <Stepper label="Ripetizioni" value={reps} onChange={setReps} step={1} />
-                <Stepper label={exercise.kind === 'pesi' ? 'Kg' : 'Kg extra'} value={load} onChange={setLoad} step={exercise.kind === 'pesi' ? 2.5 : 1} small />
+                <Stepper label={w.reps} value={reps} onChange={setReps} step={1} />
+                <Stepper label={exercise.kind === 'pesi' ? w.kg : w.kgExtra} value={load} onChange={setLoad} step={exercise.kind === 'pesi' ? 2.5 : 1} small />
               </div>
               {reps && (
                 <button type="button" className="w-full py-0.5 text-center text-xs font-semibold text-neutral-500" onClick={() => setEditing(false)}>
-                  Fatto
+                  {t.common.done}
                 </button>
               )}
             </div>
@@ -582,7 +577,8 @@ function ExerciseCard({
               <span className="flex min-w-0 flex-1 items-baseline gap-1.5 tabular-nums">
                 <span className="font-display text-5xl leading-none font-extrabold">{reps}</span>
                 <span className="text-sm font-semibold text-neutral-500">
-                  rip.{exercise.sided && parseDecimal(reps) ? ` · ${Math.ceil(parseDecimal(reps)! / 2)} per lato` : ''}
+                  {w.repsShort}
+                  {exercise.sided && parseDecimal(reps) ? ` · ${w.perSide(Math.ceil(parseDecimal(reps)! / 2))}` : ''}
                 </span>
                 {parseDecimal(load) ? (
                   <>
@@ -592,7 +588,7 @@ function ExerciseCard({
                   </>
                 ) : null}
               </span>
-              <span className="shrink-0 text-xs font-semibold text-accent-700">Modifica</span>
+              <span className="shrink-0 text-xs font-semibold text-accent-700">{t.common.edit}</span>
             </button>
           ))}
         {add.error && <p className="text-sm text-red-600">{add.error.message}</p>}
@@ -607,17 +603,17 @@ function ExerciseCard({
               )
             ) : (
               <Button className="w-full py-4 text-base" onClick={onNext}>
-                {index + 1 < count ? 'Prossimo esercizio →' : 'Chiudi l’allenamento →'}
+                {index + 1 < count ? w.nextExercise : w.closeWorkout}
               </Button>
             )}
             {done && !more && !isCardio ? (
               <button type="button" className="w-full py-1 text-center text-sm text-neutral-500" onClick={() => setMore(true)}>
-                + Serie extra
+                {w.extraSet}
               </button>
             ) : (
               (!done || more) && (
                 <button type="button" className="w-full py-1 text-center text-sm text-neutral-500" onClick={more ? () => setMore(false) : onNext}>
-                  {more ? 'Basta così' : missing || !planned ? 'Prossimo esercizio →' : 'Salta esercizio'}
+                  {more ? w.enough : missing || !planned ? w.nextExercise : w.skipExercise}
                 </button>
               )
             )}
@@ -637,7 +633,7 @@ function SetDots({ item }: { item: SessionItem }) {
   const done = item.sets.length
   if (!planned) return null
   return (
-    <span className="flex shrink-0 items-center gap-1.5" aria-label={`${Math.min(done, planned)} serie su ${planned}`}>
+    <span className="flex shrink-0 items-center gap-1.5" aria-label={w.setsOf(Math.min(done, planned), planned)}>
       {Array.from({ length: Math.max(planned, done) }, (_, i) => (
         <span
           key={i}
@@ -685,8 +681,8 @@ function SetTrack({ item, onDelete }: { item: SessionItem; onDelete?: (setId: nu
             : exercise.timed
               ? `${s.reps ?? '?'} s`
               : s.reps == null
-                ? `Serie ${i + 1}${s.loadKg ? ` · ${s.loadKg} kg` : ''}`
-                : `${s.reps}${s.loadKg ? ` × ${s.loadKg} kg` : ' rip.'}`}
+                ? `${w.set(i + 1)}${s.loadKg ? ` · ${s.loadKg} kg` : ''}`
+                : `${s.reps}${s.loadKg ? ` × ${s.loadKg} kg` : ` ${w.repsShort}`}`}
           {onDelete && <span className="ml-1.5 text-neutral-400">✕</span>}
         </button>
       ))}
@@ -699,14 +695,8 @@ function Completed({ sets, planned, readOnly }: { sets: number; planned: number 
     <div className="flex items-center gap-4 rounded-2xl bg-accent-600/10 p-4">
       <span className="flex size-12 shrink-0 items-center justify-center rounded-full bg-accent-600 text-2xl font-bold text-white">✓</span>
       <div>
-        <p className="font-display text-2xl leading-none font-extrabold uppercase">Esercizio completato</p>
-        <p className="mt-1 text-xs text-neutral-600">
-          {readOnly
-            ? `${sets} ${sets === 1 ? 'serie' : 'serie'}`
-            : planned
-              ? `${sets} serie su ${planned}: basta così, passa al prossimo.`
-              : 'Fatto: passa al prossimo.'}
-        </p>
+        <p className="font-display text-2xl leading-none font-extrabold uppercase">{w.completed}</p>
+        <p className="mt-1 text-xs text-neutral-600">{readOnly ? t.training.sets(sets) : planned ? w.completedHint(sets, planned) : w.completedFree}</p>
       </div>
     </div>
   )
@@ -716,8 +706,8 @@ function RestTimer({ until, total, next, onDone }: { until: number; total: numbe
   const [now, setNow] = useState(() => Date.now())
   const [end, setEnd] = useState(until)
   useEffect(() => {
-    const t = setInterval(() => setNow(Date.now()), 250)
-    return () => clearInterval(t)
+    const timer = setInterval(() => setNow(Date.now()), 250)
+    return () => clearInterval(timer)
   }, [])
   const left = Math.max(0, Math.ceil((end - now) / 1000))
   const ending = left > 0 && left <= 3
@@ -727,7 +717,7 @@ function RestTimer({ until, total, next, onDone }: { until: number; total: numbe
   const [notify, setNotify] = useState(pushEnabled)
   useEffect(() => {
     if (!notify) return
-    const onVisibility = () => (document.hidden ? scheduleTimerPush('rest', end, 'Recupero finito', `Tocca a te: ${next}`) : cancelTimerPush('rest'))
+    const onVisibility = () => (document.hidden ? scheduleTimerPush('rest', end, w.restDone, w.yourTurn(next)) : cancelTimerPush('rest'))
     document.addEventListener('visibilitychange', onVisibility)
     return () => {
       document.removeEventListener('visibilitychange', onVisibility)
@@ -742,16 +732,16 @@ function RestTimer({ until, total, next, onDone }: { until: number; total: numbe
     if (left > 0) return
     goSound()
     buzz([200, 100, 200])
-    const t = setTimeout(onDone, 1200)
-    return () => clearTimeout(t)
+    const timer = setTimeout(onDone, 1200)
+    return () => clearTimeout(timer)
   }, [left, onDone])
 
   return (
     <div className="space-y-3 rounded-2xl bg-accent-600 p-4 text-white">
       <div className="flex items-end justify-between">
         <div>
-          <p className="text-[11px] font-bold tracking-wider uppercase">{left > 0 ? 'Recupero' : 'Vai!'}</p>
-          <p className="text-xs font-semibold opacity-70">Poi: {next}</p>
+          <p className="text-[11px] font-bold tracking-wider uppercase">{left > 0 ? w.rest : w.go}</p>
+          <p className="text-xs font-semibold opacity-70">{w.then(next)}</p>
         </div>
         <p
           key={ending ? left : 'run'}
@@ -770,7 +760,7 @@ function RestTimer({ until, total, next, onDone }: { until: number; total: numbe
           +15″
         </button>
         <button type="button" className="flex-1 rounded-full bg-black py-2.5 text-xs font-bold text-accent-500 uppercase" onClick={onDone}>
-          Salta
+          {w.skip}
         </button>
       </div>
       {!notify && pushSupported() && Notification.permission !== 'denied' && (
@@ -779,7 +769,7 @@ function RestTimer({ until, total, next, onDone }: { until: number; total: numbe
           className="w-full text-center text-[11px] font-semibold underline underline-offset-2 opacity-80"
           onClick={() => void enablePush().then((r) => setNotify(r === 'ok'))}
         >
-          Avvisami anche quando sono in un'altra app
+          {w.notifyMe}
         </button>
       )}
     </div>
@@ -821,8 +811,8 @@ function Hold({
   const [banked, setBanked] = useState(0)
   useEffect(() => {
     if (phase === 'idle') return
-    const t = setInterval(() => setNow(Date.now()), 100)
-    return () => clearInterval(t)
+    const timer = setInterval(() => setNow(Date.now()), 100)
+    return () => clearInterval(timer)
   }, [phase])
   const goal = sided ? Math.ceil(seconds / 2) : seconds
   const countLeft = Math.ceil((zero - now) / 1000)
@@ -853,12 +843,12 @@ function Hold({
     buzz([200, 100, 200])
     if (sided && side === 1) {
       // First side done: switch, with a short countdown before the second.
-      const t = Date.now()
+      const at = Date.now()
       // eslint-disable-next-line react-hooks/set-state-in-effect -- the timer moves on to its next phase when the clock gets there
       setBanked(goal)
       setSide(2)
-      setNow(t)
-      setZero(t + SWITCH_MS)
+      setNow(at)
+      setZero(at + SWITCH_MS)
       setPhase('count')
     } else if (sided || !overrun) {
       setPhase('idle')
@@ -869,30 +859,30 @@ function Hold({
   }, [reached])
 
   const start = () => {
-    const t = Date.now()
+    const at = Date.now()
     setSide(1)
     setBanked(0)
-    setNow(t)
-    setZero(t + 3000)
+    setNow(at)
+    setZero(at + 3000)
     setPhase('count')
   }
   const stop = () => {
     setPhase('idle')
     onStop(banked + held)
   }
-  const sideLabel = sided ? (side === 1 ? 'Primo lato' : 'Secondo lato') : null
+  const sideLabel = sided ? (side === 1 ? w.firstSide : w.secondSide) : null
 
   if (phase === 'count')
     return (
       <div className="space-y-3 text-center">
         <p className="text-[11px] font-bold tracking-wider text-neutral-500 uppercase">
-          {side === 2 ? 'Cambia lato' : sideLabel ? `In posizione · ${sideLabel}` : 'In posizione'}
+          {side === 2 ? w.switchSide : sideLabel ? `${w.inPosition} · ${sideLabel}` : w.inPosition}
         </p>
         <p key={countLeft} className="beat font-display text-[8rem] leading-none font-extrabold text-accent-600 tabular-nums">
           {Math.max(1, countLeft)}
         </p>
         <Button variant="secondary" className="w-full" onClick={side === 2 ? stop : () => setPhase('idle')}>
-          {side === 2 ? 'Basta così' : 'Annulla'}
+          {side === 2 ? w.enough : t.common.cancel}
         </Button>
       </div>
     )
@@ -906,7 +896,7 @@ function Hold({
               reached ? 'text-[11px] font-bold tracking-wider text-accent-600 uppercase' : 'text-[11px] font-bold tracking-wider text-neutral-500 uppercase'
             }
           >
-            {reached ? 'Obiettivo raggiunto ✓ · fermati quando vuoi' : `Tieni · ${sideLabel ? `${sideLabel} · ` : ''}${set}`}
+            {reached ? w.goalReached : `${w.hold} · ${sideLabel ? `${sideLabel} · ` : ''}${set}`}
           </p>
           <p className="font-display leading-none font-extrabold tabular-nums">
             <span key={closing ? held : 'run'} className={closing ? 'inline-block beat text-[7rem] text-accent-600' : 'text-[7rem]'}>
@@ -929,11 +919,13 @@ function Hold({
   return (
     <div className="space-y-3">
       <div className="text-center">
-        <p className="text-[11px] font-bold tracking-wider text-neutral-500 uppercase">{extra ? 'Serie extra' : set} · tieni per</p>
+        <p className="text-[11px] font-bold tracking-wider text-neutral-500 uppercase">
+          {extra ? w.extraSetTitle : set} · {w.holdFor}
+        </p>
         <div className="flex items-center justify-center gap-4">
           <button
             type="button"
-            aria-label={`${step} secondi in meno`}
+            aria-label={w.lessSec(step)}
             className="flex size-11 items-center justify-center rounded-full bg-neutral-200 text-xl font-bold"
             onClick={() => onSeconds(Math.max(step, seconds - step))}
           >
@@ -945,17 +937,17 @@ function Hold({
           </p>
           <button
             type="button"
-            aria-label={`${step} secondi in più`}
+            aria-label={w.moreSec(step)}
             className="flex size-11 items-center justify-center rounded-full bg-neutral-200 text-xl font-bold"
             onClick={() => onSeconds(seconds + step)}
           >
             +
           </button>
         </div>
-        {sided && <p className="mt-1 text-xs font-semibold text-neutral-500">{Math.ceil(seconds / 2)} s per lato</p>}
+        {sided && <p className="mt-1 text-xs font-semibold text-neutral-500">{w.secPerSide(Math.ceil(seconds / 2))}</p>}
       </div>
       <Button className="w-full py-4 text-base" onClick={start}>
-        ▶ Via
+        {w.start}
       </Button>
     </div>
   )
@@ -971,7 +963,7 @@ function Stepper({ label, value, onChange, step, small }: { label: string; value
       <div className="flex items-center">
         <button
           type="button"
-          aria-label={`${label} meno`}
+          aria-label={w.less(label)}
           className="flex size-10 shrink-0 items-center justify-center rounded-full bg-neutral-200 text-xl font-bold"
           onClick={() => bump(-step)}
         >
@@ -992,7 +984,7 @@ function Stepper({ label, value, onChange, step, small }: { label: string; value
         />
         <button
           type="button"
-          aria-label={`${label} più`}
+          aria-label={w.more(label)}
           className="flex size-10 shrink-0 items-center justify-center rounded-full bg-neutral-200 text-xl font-bold"
           onClick={() => bump(step)}
         >
@@ -1036,12 +1028,8 @@ function SwapSheet({ sessionId, item, onClose }: { sessionId: number; item: Sess
   const swap = useSwap(sessionId)
   const target = item.target!
   return (
-    <Sheet title="Cambia esercizio" onClose={onClose}>
-      {item.alternatives.length > 0 ? (
-        <p>Stesso movimento, con l'attrezzatura che hai qui.</p>
-      ) : (
-        <p>Nessuna alternativa per lo stesso movimento con l'attrezzatura di qui: cercane uno qualsiasi.</p>
-      )}
+    <Sheet title={w.swapTitle} onClose={onClose}>
+      {item.alternatives.length > 0 ? <p>{w.swapHint}</p> : <p>{w.swapNone}</p>}
       {item.alternatives.length > 0 && (
         <ul className="divide-y divide-neutral-200 rounded-2xl bg-neutral-100">
           {item.alternatives.map((a) => (
@@ -1056,9 +1044,9 @@ function SwapSheet({ sessionId, item, onClose }: { sessionId: number; item: Sess
               >
                 <span>{a.name}</span>
                 {a.id === item.exercise.id ? (
-                  <span className="text-xs font-semibold text-accent-700">attuale</span>
+                  <span className="text-xs font-semibold text-accent-700">{w.current}</span>
                 ) : (
-                  a.id === target.exerciseId && <span className="text-xs text-neutral-500">come da scheda</span>
+                  a.id === target.exerciseId && <span className="text-xs text-neutral-500">{w.asPlanned}</span>
                 )}
               </button>
             </li>
@@ -1067,9 +1055,9 @@ function SwapSheet({ sessionId, item, onClose }: { sessionId: number; item: Sess
       )}
       {/* Any exercise of the catalog, also one already done today: its sets count for this card. */}
       <div className="space-y-1">
-        <p className="text-xs font-semibold tracking-wider text-neutral-500 uppercase">Un altro esercizio</p>
+        <p className="text-xs font-semibold tracking-wider text-neutral-500 uppercase">{w.anotherExercise}</p>
         <ExercisePicker
-          placeholder="Cerca nel catalogo esercizi"
+          placeholder={w.searchCatalog}
           onPick={(e) => swap.mutate({ plannedExerciseId: target.exerciseId, exerciseId: e.id === target.exerciseId ? null : e.id }, { onSuccess: onClose })}
         />
       </div>
@@ -1097,17 +1085,17 @@ function FinishCard({ view, cards, onAdd }: { view: SessionView; cards: SessionI
   return (
     <Card>
       <div>
-        <p className="text-[11px] font-bold tracking-wider text-accent-600 uppercase">Fine</p>
-        <p className="mt-1 font-display text-4xl leading-[0.95] font-extrabold uppercase">Hai finito?</p>
+        <p className="text-[11px] font-bold tracking-wider text-accent-600 uppercase">{w.end}</p>
+        <p className="mt-1 font-display text-4xl leading-[0.95] font-extrabold uppercase">{w.finishedQ}</p>
       </div>
       <div className="grid grid-cols-3 gap-3">
-        <Metric value={`${doneCount}/${cards.length}`} label="Esercizi" />
-        <Metric value={setCount} label="Serie" />
-        <Metric value={elapsed} unit="min" label="Finora" />
+        <Metric value={`${doneCount}/${cards.length}`} label={w.exercisesLabel} />
+        <Metric value={setCount} label={t.training.setsLabel} />
+        <Metric value={elapsed} unit="min" label={w.soFar} />
       </div>
       {doneCount < cards.length && (
         <p className="text-sm text-neutral-500">
-          {cards.length - doneCount === 1 ? 'Manca un esercizio' : `Mancano ${cards.length - doneCount} esercizi`}: puoi tornare indietro o chiudere qui.
+          {w.left(cards.length - doneCount)}: {w.leftHint}
         </p>
       )}
       {finish.error && <p className="text-sm text-red-600">{finish.error.message}</p>}
@@ -1123,18 +1111,18 @@ function FinishCard({ view, cards, onAdd }: { view: SessionView; cards: SessionI
               .catch(() => {})
           }
         >
-          Termina allenamento
+          {w.finishWorkout}
         </Button>
         <div className="flex justify-between text-sm">
           <button type="button" className="py-1 text-neutral-500" onClick={onAdd}>
-            + Esercizio fuori scheda
+            {w.addOffPlan}
           </button>
           <button
             type="button"
             className="py-1 text-red-600"
             disabled={remove.isPending}
             onClick={() =>
-              ask('Eliminare la sessione?', { message: 'Le serie segnate vanno perse.' }).then((ok) => {
+              ask(t.training.deleteSession, { message: t.training.setsLost }).then((ok) => {
                 if (!ok) return
                 // Leave first: this screen is about a session that is going away.
                 navigate({ to: '/allenamento', replace: true })
@@ -1142,7 +1130,7 @@ function FinishCard({ view, cards, onAdd }: { view: SessionView; cards: SessionI
               })
             }
           >
-            Elimina
+            {t.common.delete}
           </button>
         </div>
       </div>
@@ -1163,24 +1151,24 @@ function SessionSummary({ view, cards, onEditEffort }: { view: SessionView; card
     <Card>
       <div>
         <p className="text-[11px] font-bold tracking-wider text-accent-600 uppercase">
-          Completata ✓ · <span className="capitalize">{formatDay(session.date)}</span>
+          {w.completedOn} · <span className="capitalize">{formatDay(session.date)}</span>
         </p>
-        <p className="mt-1 line-clamp-2 font-display text-4xl leading-[0.95] font-extrabold uppercase">{session.label}</p>
+        <p className="mt-1 line-clamp-2 font-display text-4xl leading-[0.95] font-extrabold uppercase">{sessionLabel(session)}</p>
         <p className="mt-1 text-xs text-neutral-500">
           {session.activity
-            ? 'Sessione libera'
-            : [LEVEL_LABELS[session.level as Level], session.place && PLACE_LABELS[session.place]].filter(Boolean).join(' · ')}
+            ? t.training.freeSession
+            : [t.labels.levels[session.level as Level], session.place && t.labels.places[session.place]].filter(Boolean).join(' · ')}
         </p>
       </div>
       <div className="grid grid-cols-4 gap-2">
-        <Metric value={Math.round(session.durationMin ?? 0)} unit="′" label="Durata" />
-        <Metric value={sets} label="Serie" />
+        <Metric value={Math.round(session.durationMin ?? 0)} unit="′" label={t.training.durationLabel} />
+        <Metric value={sets} label={t.training.setsLabel} />
         {km ? (
-          <Metric value={km.toLocaleString(intl)} unit="km" label="Distanza" />
+          <Metric value={km.toLocaleString(intl)} unit="km" label={w.distance} />
         ) : (
-          <Metric value={tonnage ? tonnage.toLocaleString(intl) : '—'} unit={tonnage ? 'kg' : undefined} label="Volume" />
+          <Metric value={tonnage ? tonnage.toLocaleString(intl) : '—'} unit={tonnage ? 'kg' : undefined} label={w.volume} />
         )}
-        <Metric value={session.kcalEst ? Math.round(session.kcalEst) : '—'} label="Kcal" />
+        <Metric value={session.kcalEst ? Math.round(session.kcalEst) : '—'} label={w.kcal} />
       </div>
       <button type="button" onClick={onEditEffort} className="block w-full rounded-2xl bg-neutral-100 p-3 text-left">
         <Effort rpe={session.rpe} />
@@ -1188,7 +1176,7 @@ function SessionSummary({ view, cards, onEditEffort }: { view: SessionView; card
       {session.notes && <p className="rounded-2xl bg-neutral-100 px-3 py-2 text-sm text-neutral-700 italic">“{session.notes}”</p>}
       {view.routines && (
         <p className="text-xs text-neutral-500">
-          Riscaldamento {session.warmupDone ? '✓' : 'saltato'} · Defaticamento {session.cooldownDone ? '✓' : 'saltato'}
+          {w.warmupDone(session.warmupDone)} · {w.cooldownDone(session.cooldownDone)}
         </p>
       )}
 
@@ -1196,8 +1184,8 @@ function SessionSummary({ view, cards, onEditEffort }: { view: SessionView; card
           screens it keeps a few rows and the whole card scrolls instead. */}
       <div className="flex min-h-28 flex-1 flex-col gap-1">
         <p className="text-[11px] font-bold tracking-wider text-neutral-500 uppercase">
-          {worked.length} {worked.length === 1 ? 'esercizio' : 'esercizi'}
-          {skipped > 0 ? ` · ${skipped} saltat${skipped === 1 ? 'o' : 'i'}` : ''}
+          {t.training.exercises(worked.length)}
+          {skipped > 0 ? ` · ${w.skipped(skipped)}` : ''}
         </p>
         <ul className="no-scrollbar min-h-0 flex-1 divide-y divide-neutral-200 overflow-y-auto text-sm">
           {worked.map((c) => (
@@ -1211,10 +1199,10 @@ function SessionSummary({ view, cards, onEditEffort }: { view: SessionView; card
 
       <div className="space-y-2">
         <Link to="/allenamento" className="block rounded-full bg-accent-600 py-4 text-center text-base font-bold tracking-wide text-white uppercase">
-          Torna a Oggi
+          {t.training.backToToday}
         </Link>
         <button type="button" className="w-full py-1 text-center text-sm text-neutral-500" onClick={onEditEffort}>
-          Modifica fatica e note
+          {w.editEffort}
         </button>
       </div>
     </Card>
@@ -1225,12 +1213,12 @@ function SessionSummary({ view, cards, onEditEffort }: { view: SessionView; card
 function setsSummary(c: SessionItem) {
   const { sets, exercise } = c
   if (exercise.kind === 'cardio')
-    return sets.map((x) => [x.distanceKm && `${x.distanceKm} km`, x.durationMin && `${x.durationMin}′`].filter(Boolean).join(' in ')).join(', ')
+    return sets.map((x) => [x.distanceKm && `${x.distanceKm} km`, x.durationMin && `${x.durationMin}′`].filter(Boolean).join(` ${w.in} `)).join(', ')
   const reps = sets.map((x) => x.reps ?? '–').join(' · ')
   if (exercise.timed) return `${reps} s`
   const loads = [...new Set(sets.map((x) => x.loadKg).filter((x): x is number => !!x))]
   return loads.length === 0
-    ? `${reps} rip.`
+    ? `${reps} ${w.repsShort}`
     : loads.length === 1
       ? `${reps} × ${loads[0]} kg`
       : sets.map((x) => `${x.reps ?? '–'}×${x.loadKg ?? 0}`).join(' · ')
@@ -1238,39 +1226,27 @@ function setsSummary(c: SessionItem) {
 
 // What the prescription means, with this exercise's own numbers.
 function PrescriptionSheet({ item, onClose }: { item: SessionItem; onClose: () => void }) {
-  const t = item.target!
+  const p = item.target!
+  const x = w.explain
   const { exercise } = item
   const timed = !!exercise.timed
-  const range = t.repsMin && t.repsMax && t.repsMin !== t.repsMax ? `${t.repsMin}–${t.repsMax}` : (t.repsMax ?? t.repsMin ?? (timed ? DEFAULT_HOLD_SEC : null))
+  const range = p.repsMin && p.repsMax && p.repsMin !== p.repsMax ? `${p.repsMin}–${p.repsMax}` : (p.repsMax ?? p.repsMin ?? (timed ? DEFAULT_HOLD_SEC : null))
   const rows: [string, string][] = []
   if (exercise.kind === 'cardio') {
-    if (t.durationMin) rows.push([`${t.durationMin}′`, 'Durata della corsa o dell’attività, in minuti.'])
-    if (t.distanceKm) rows.push([`${t.distanceKm} km`, 'Distanza da coprire.'])
-    if (t.targetPace) rows.push([t.targetPace, 'Passo: minuti per ogni chilometro.'])
-    if (t.hrZone) rows.push([`Z${t.hrZone}`, 'Zona di frequenza cardiaca (1 molto blanda … 5 massimale). Z2 = puoi ancora parlare.'])
+    if (p.durationMin) rows.push([`${p.durationMin}′`, x.duration])
+    if (p.distanceKm) rows.push([`${p.distanceKm} km`, x.distance])
+    if (p.targetPace) rows.push([p.targetPace, x.pace])
+    if (p.hrZone) rows.push([`Z${p.hrZone}`, x.zone])
   } else {
-    if (t.sets) rows.push([`${t.sets} serie`, `Fai l’esercizio, recupera, ripeti: ${t.sets} volte in tutto.`])
+    if (p.sets) rows.push([t.training.sets(p.sets), x.sets(p.sets)])
     if (range)
-      rows.push(
-        timed
-          ? [`${range} s`, 'Quanti secondi tenere la posizione in ogni serie.']
-          : [
-              `${range} rip`,
-              t.repsMin && t.repsMax && t.repsMin !== t.repsMax
-                ? `Ripetizioni per serie. Scegli il carico per arrivare almeno a ${t.repsMin} e non oltre ${t.repsMax}: quando fai ${t.repsMax} in tutte le serie, la volta dopo l’app ti propone più carico.`
-                : `Ripetizioni per serie.`,
-            ],
-      )
-    if (t.targetLoadKg) rows.push([`${t.targetLoadKg} kg`, 'Carico consigliato.'])
-    if (t.targetRpe)
-      rows.push([
-        `RPE ${t.targetRpe}`,
-        `Fatica a fine serie (10 = non ne fai un’altra): ${t.targetRpe} vuol dire circa ${Math.max(0, 10 - t.targetRpe)} ripetizioni di margine.`,
-      ])
-    if (t.restSec) rows.push([`rec ${t.restSec}″`, 'Secondi di recupero tra una serie e l’altra: il timer parte da solo.'])
+      rows.push(timed ? [`${range} s`, x.hold] : [x.repsKey(range), p.repsMin && p.repsMax && p.repsMin !== p.repsMax ? x.range(p.repsMin, p.repsMax) : x.reps])
+    if (p.targetLoadKg) rows.push([`${p.targetLoadKg} kg`, x.load])
+    if (p.targetRpe) rows.push([`RPE ${p.targetRpe}`, x.rpe(p.targetRpe, Math.max(0, 10 - p.targetRpe))])
+    if (p.restSec) rows.push([`${t.training.target.rest} ${p.restSec}″`, x.rest])
   }
   return (
-    <Sheet title="Cosa significa" onClose={onClose}>
+    <Sheet title={w.explainTitle} onClose={onClose}>
       <dl className="space-y-3">
         {rows.map(([k, v]) => (
           <div key={k} className="flex gap-3">
@@ -1296,11 +1272,9 @@ function ActivityCard({ view, icon }: { view: SessionView; icon: string }) {
         <span className="text-8xl leading-none" aria-hidden>
           {icon}
         </span>
-        <p className="font-display text-4xl leading-none font-extrabold uppercase">{session.label}</p>
+        <p className="font-display text-4xl leading-none font-extrabold uppercase">{sessionLabel(session)}</p>
         <Clock since={session.createdAt} className="text-7xl text-accent-600" />
-        <p className="max-w-64 text-sm text-neutral-500">
-          Il tempo corre da quando hai iniziato. Alla fine dimmi com'è andata: le kcal si stimano da durata e fatica.
-        </p>
+        <p className="max-w-64 text-sm text-neutral-500">{w.activityHint}</p>
       </div>
       {finish.error && <p className="text-sm text-red-600">{finish.error.message}</p>}
       <Button
@@ -1313,20 +1287,20 @@ function ActivityCard({ view, icon }: { view: SessionView; icon: string }) {
             .catch(() => {})
         }
       >
-        Termina
+        {w.finish}
       </Button>
       <button
         type="button"
         className="w-full py-1 text-center text-sm text-red-600"
         onClick={() =>
-          ask('Eliminare la sessione?').then((ok) => {
+          ask(t.training.deleteSession).then((ok) => {
             if (!ok) return
             navigate({ to: '/allenamento', replace: true })
             remove.mutate(session.id)
           })
         }
       >
-        Elimina
+        {t.common.delete}
       </button>
     </Card>
   )

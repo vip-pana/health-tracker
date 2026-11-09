@@ -1,4 +1,4 @@
-import { intl } from '@/web/lib/i18n'
+import { intl, t } from '@/web/lib/i18n'
 import { Link, createFileRoute } from '@tanstack/react-router'
 import { shortDate } from '@/web/components/WeekPicker'
 import { Pager, PagerSkeleton, Screen } from '@/web/components/Pager'
@@ -15,26 +15,24 @@ function Measures() {
   const { data } = useMeasurements()
   const add = (
     <Link to="/progressi/misure/modifica" className="shrink-0 rounded-full bg-accent-600 px-4 py-2 text-xs font-bold tracking-wide text-white uppercase">
-      + Aggiungi
+      {t.progress.addButton}
     </Link>
   )
   if (!data)
     return (
-      <Screen title="Misure" action={add}>
+      <Screen title={t.progress.measuresTitle} action={add}>
         <PagerSkeleton tabs={0} />
       </Screen>
     )
   if (!data.length)
     return (
-      <Screen title="Misure" action={add}>
-        <p className="rounded-3xl bg-neutral-50 p-5 text-sm text-neutral-600">
-          Ancora nessuna misura. Vita, fianchi, braccio… mostrano i cambiamenti del fisico meglio della bilancia.
-        </p>
+      <Screen title={t.progress.measuresTitle} action={add}>
+        <p className="rounded-3xl bg-neutral-50 p-5 text-sm text-neutral-600">{t.progress.noMeasures}</p>
       </Screen>
     )
   const pages = data.map((r, i) => ({ key: r.date, label: shortDate(r.date), content: <Entry row={r} prev={data.slice(0, i)} first={data[0]!} /> })).reverse()
   return (
-    <Screen title="Misure" action={add}>
+    <Screen title={t.progress.measuresTitle} action={add}>
       <Pager pages={pages} />
     </Screen>
   )
@@ -55,9 +53,9 @@ function Entry({ row, prev, first }: { row: Measurement; prev: Measurement[]; fi
               <p className="mt-1 text-[11px] font-semibold tracking-wider text-neutral-500 uppercase">
                 {MEASURE_LABELS[k].label} {MEASURE_LABELS[k].unit}
               </p>
-              {before !== null && <p className="text-xs text-accent-700">{signed(row[k]! - before)} dalla volta prima</p>}
+              {before !== null && <p className="text-xs text-accent-700">{t.progress.sincePrevious(signed(row[k]! - before))}</p>}
               {start != null && first.date !== row.date && before !== start && (
-                <p className="text-xs text-neutral-500">{signed(row[k]! - start)} dall'inizio</p>
+                <p className="text-xs text-neutral-500">{t.progress.sinceFirst(signed(row[k]! - start))}</p>
               )}
             </div>
           )

@@ -1,10 +1,10 @@
 import { useState } from 'react'
-import { KIND_LABELS } from '@/shared/training'
+import { t } from '@/web/lib/i18n'
 import { useCreateExercise, useExercises, type Exercise } from '@/web/lib/training'
 import { Input, Segmented } from './ui'
 
 // Search the exercise catalog; can create a new exercise inline.
-export function ExercisePicker({ onPick, placeholder = 'Aggiungi esercizio' }: { onPick: (e: Exercise) => void; placeholder?: string }) {
+export function ExercisePicker({ onPick, placeholder = t.training.exercisePicker.add }: { onPick: (e: Exercise) => void; placeholder?: string }) {
   const [q, setQ] = useState('')
   const [kind, setKind] = useState<Exercise['kind']>('pesi')
   const { data } = useExercises(q.trim())
@@ -25,7 +25,7 @@ export function ExercisePicker({ onPick, placeholder = 'Aggiungi esercizio' }: {
           {hits.map((e) => (
             <li key={e.id}>
               <button type="button" className="w-full px-3 py-2.5 text-left" onClick={() => pick(e)}>
-                {e.name} <span className="text-xs text-neutral-400">· {KIND_LABELS[e.kind]}</span>
+                {e.name} <span className="text-xs text-neutral-400">· {t.labels.kinds[e.kind]}</span>
               </button>
             </li>
           ))}
@@ -33,7 +33,7 @@ export function ExercisePicker({ onPick, placeholder = 'Aggiungi esercizio' }: {
             <li className="space-y-2 p-3">
               <Segmented
                 value={kind}
-                options={(['pesi', 'corpo_libero', 'cardio'] as const).map((k) => ({ value: k, label: KIND_LABELS[k] }))}
+                options={(['pesi', 'corpo_libero', 'cardio'] as const).map((k) => ({ value: k, label: t.labels.kinds[k] }))}
                 onChange={setKind}
               />
               <button
@@ -42,7 +42,7 @@ export function ExercisePicker({ onPick, placeholder = 'Aggiungi esercizio' }: {
                 disabled={create.isPending}
                 onClick={() => create.mutate({ name: term, kind, compound: false, muscles: [], equipment: [] }, { onSuccess: pick })}
               >
-                + Crea "{term}"
+                {t.training.exercisePicker.create(term)}
               </button>
               {create.error && <p className="text-sm text-red-600">{create.error.message}</p>}
             </li>

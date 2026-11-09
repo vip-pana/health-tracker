@@ -27,12 +27,13 @@ describe('energy targets', () => {
     expect(t).toMatchObject({ age: 36, bmr: 1750, tdee: 2100, protein: 160 })
     // 2100 - 550 = 1550 < BMR 1750: raised to BMR, so the real pace drops to ~0.32 kg/week.
     expect(t).toMatchObject({ kcalTarget: 1750, rateKgPerWeek: 0.32 })
-    expect(t.warnings.join()).toContain('metabolismo basale')
+    expect(t.warnings).toContainEqual({ code: 'bmr_floor' })
   })
 
   test('pace is capped at 1% of body weight per week', () => {
     const t = energyTargets({ ...me, activityLevel: 'molto_attivo', rateKgPerWeek: 1.5 }, '2026-10-31')
     expect(t.rateKgPerWeek).toBe(0.8)
+    expect(t.warnings).toContainEqual({ code: 'rate_cap', kgPerWeek: 0.8 })
     expect(t.kcalTarget).toBe(Math.round((1750 * 1.9 - 880) / 10) * 10)
   })
 
@@ -40,6 +41,7 @@ describe('energy targets', () => {
     const t = energyTargets({ ...me, goal: 'massa', rateKgPerWeek: 1 }, '2026-10-31')
     expect(t.dailyDelta).toBe(315)
     expect(t.kcalTarget).toBe(2420)
+    expect(t.warnings).toContainEqual({ code: 'surplus_cap', kcal: 315 })
   })
 
   test('macros add up to the target', () => {

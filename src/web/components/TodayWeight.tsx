@@ -1,4 +1,4 @@
-import { intl } from '@/web/lib/i18n'
+import { intl, t } from '@/web/lib/i18n'
 import { useState, type FormEvent } from 'react'
 import { Sheet } from './Sheet'
 import { Button, Field, Input } from './ui'
@@ -7,7 +7,7 @@ import { useWeights } from '@/web/lib/history'
 import { parseDecimal } from '@/web/lib/num'
 
 /*
-  Today's weigh-in, next to the Andamento title: "+ Peso di oggi" while missing, "76,3 kg oggi" once
+  Today's weigh-in, next to the Progress title: "+ Today’s weight" while missing, "76.3 kg today" once
   logged (tap to correct). The input opens in a sheet, so the one-screen Progressi page keeps its room.
 */
 export function TodayWeight() {
@@ -19,7 +19,7 @@ export function TodayWeight() {
   const save = useSaveWeight(today)
 
   const show = () => {
-    setValue(logged ? String(logged.weightKg).replace('.', ',') : '')
+    setValue(logged ? logged.weightKg.toLocaleString(intl, { useGrouping: false, maximumFractionDigits: 2 }) : '')
     save.reset()
     setOpen(true)
   }
@@ -40,17 +40,24 @@ export function TodayWeight() {
             : 'shrink-0 rounded-full bg-accent-600 px-3.5 py-2 text-xs font-bold tracking-wide text-white uppercase'
         }
       >
-        {logged ? `${logged.weightKg.toLocaleString(intl)} kg oggi` : '+ Peso di oggi'}
+        {logged ? t.progress.todayLogged(logged.weightKg.toLocaleString(intl)) : t.progress.todayAdd}
       </button>
       {open && (
-        <Sheet title="Peso di oggi" onClose={() => setOpen(false)}>
+        <Sheet title={t.progress.todayTitle} onClose={() => setOpen(false)}>
           <form onSubmit={submit} className="space-y-4">
-            <Field label="Peso" hint="kg">
-              <Input inputMode="decimal" placeholder="Es. 76,3" value={value} onChange={(e) => setValue(e.target.value)} autoFocus required />
+            <Field label={t.progress.weight} hint="kg">
+              <Input
+                inputMode="decimal"
+                placeholder={t.progress.weightPlaceholder}
+                value={value}
+                onChange={(e) => setValue(e.target.value)}
+                autoFocus
+                required
+              />
             </Field>
             {save.error && <p className="text-sm text-red-600">{save.error.message}</p>}
             <Button type="submit" disabled={save.isPending || !parseDecimal(value)} className="mt-3 w-full">
-              {save.isPending ? '…' : 'Salva'}
+              {save.isPending ? '…' : t.common.save}
             </Button>
           </form>
         </Sheet>

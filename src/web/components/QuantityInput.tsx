@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { parseDecimal } from '@/web/lib/num'
 import { unitsFor, type Measured, type QtyUnit } from '@/web/lib/units'
 import { Input, Segmented } from './ui'
+import { locale, t } from '@/web/lib/i18n'
 
 // Number + unit picker (conf. / pieces / g|ml). Reports the quantity in the product's base unit.
 export function QuantityInput({
@@ -34,7 +35,11 @@ export function QuantityInput({
     const next = units.find((u) => u.key === k)!
     setUnitKey(k)
     const n = parseDecimal(text)
-    if (n !== null) setText(String(Math.round(((n * unit.size) / next.size) * 100) / 100).replace('.', ','))
+    // Written back with the decimal separator of the app's language (parseDecimal reads both).
+    if (n !== null) {
+      const v = String(Math.round(((n * unit.size) / next.size) * 100) / 100)
+      setText(locale === 'it' ? v.replace('.', ',') : v)
+    }
   }
 
   if (compact)
@@ -42,7 +47,7 @@ export function QuantityInput({
       <div className="flex shrink-0 items-center gap-1.5">
         <Input
           inputMode="decimal"
-          aria-label="Quantità"
+          aria-label={t.nutrition.quantity}
           className="w-[4.5rem]! px-2.5! py-1.5! text-right"
           value={text}
           autoFocus={autoFocus}

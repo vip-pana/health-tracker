@@ -2,6 +2,7 @@ import { and, eq, lt, sql } from 'drizzle-orm'
 import { db } from '../db/client'
 import { aiCalls, aiProposals } from '../db/schema'
 import { uid } from '../auth/user'
+import { EXPIRED } from './texts'
 
 // Every coach call costs money: one generation at a time and a daily cap, enforced here
 // (the app also disables its buttons, but the server is what actually protects the bill).
@@ -12,10 +13,11 @@ export const COACH_LIMITS = { proposalsPerDay: 10, chatPerDay: 50, generationSec
 
 // A generation that never came back (server restart, provider hang) must not block forever: a minute
 // past its deadline it is marked failed, so the chat card offers "Riprova" and new requests can start.
+// The error is a code (EXPIRED): this runs for every user, whatever the language of the request.
 export const expireStale = () =>
   db
     .update(aiProposals)
-    .set({ status: 'errore', error: 'Tempo scaduto: il servizio AI non ha risposto in tempo', updatedAt: sql`(unixepoch())` })
+    .set({ status: 'errore', error: EXPIRED, updatedAt: sql`(unixepoch())` })
     .where(and(eq(aiProposals.status, 'in_corso'), lt(aiProposals.createdAt, sql`(unixepoch() - ${COACH_LIMITS.generationSeconds + 60})`)))
     .run()
 

@@ -5,6 +5,7 @@ import { estimateMeal, useAddEntries, type MealEstimate } from '@/web/lib/diary'
 import { parseDecimal } from '@/web/lib/num'
 import { Button, Input, TextArea } from './ui'
 import { WAITS, Waiting } from './Waiting'
+import { t } from '@/web/lib/i18n'
 
 type Line = MealEstimate['items'][number] & { key: number }
 
@@ -38,18 +39,13 @@ export function DescribeMeal({ date, slot, onClose }: { date: string; slot: Meal
   if (!lines)
     return (
       <div className="space-y-2">
-        <TextArea
-          rows={3}
-          placeholder="es. antipasto di crudi, spaghetti alle vongole, frittura mista, due fette di pane, un calice di bianco"
-          value={text}
-          onChange={(e) => setText(e.target.value)}
-        />
-        <p className="text-xs text-neutral-500">L'AI stima porzioni da ristorante, olio compreso: poi controlli ogni piatto.</p>
+        <TextArea rows={3} placeholder={t.nutrition.describe.placeholder} value={text} onChange={(e) => setText(e.target.value)} />
+        <p className="text-xs text-neutral-500">{t.nutrition.describe.hint}</p>
         {estimate.isPending && <Waiting {...WAITS.stima} compact />}
         {estimate.error && <p className="text-sm text-red-600">{estimate.error.message}</p>}
         <div className="flex gap-2 pt-3">
           <Button className="flex-1" disabled={text.trim().length < 3 || estimate.isPending} onClick={() => estimate.mutate(text.trim())}>
-            Stima
+            {t.nutrition.describe.estimate}
           </Button>
         </div>
       </div>
@@ -58,7 +54,7 @@ export function DescribeMeal({ date, slot, onClose }: { date: string; slot: Meal
   return (
     <div className="space-y-2">
       {lines.length === 0 ? (
-        <p className="text-sm text-neutral-500">{note || 'Nessun piatto riconosciuto: riscrivi la descrizione.'}</p>
+        <p className="text-sm text-neutral-500">{note || t.nutrition.describe.noDishes}</p>
       ) : (
         <ul className="divide-y divide-neutral-200 rounded-2xl bg-neutral-50 px-3">
           {lines.map((l) => (
@@ -66,12 +62,13 @@ export function DescribeMeal({ date, slot, onClose }: { date: string; slot: Meal
               <div className="min-w-0 flex-1">
                 <p className="text-sm leading-snug font-medium">{l.label}</p>
                 <p className="text-xs text-neutral-500">
-                  {l.portion && `${l.portion} · `}P {l.protein} · C {l.carbs} · G {l.fat}
+                  {l.portion && `${l.portion} · `}
+                  {t.nutrition.macroLine(l.protein, l.carbs, l.fat)}
                 </p>
               </div>
               <Input
                 inputMode="numeric"
-                aria-label={`kcal di ${l.label}`}
+                aria-label={t.nutrition.describe.kcalOf(l.label)}
                 className="w-[4.5rem]! px-2.5! py-1.5! text-right"
                 value={String(l.kcal)}
                 onChange={(e) => setKcal(l.key, e.target.value)}
@@ -79,7 +76,7 @@ export function DescribeMeal({ date, slot, onClose }: { date: string; slot: Meal
               <span className="text-xs text-neutral-500">kcal</span>
               <button
                 type="button"
-                aria-label={`Togli ${l.label}`}
+                aria-label={t.nutrition.removeItem(l.label)}
                 className="px-1 text-sm text-red-600"
                 onClick={() => setLines((ls) => (ls ?? []).filter((x) => x.key !== l.key))}
               >
@@ -90,11 +87,11 @@ export function DescribeMeal({ date, slot, onClose }: { date: string; slot: Meal
         </ul>
       )}
       {note && lines.length > 0 && <p className="text-xs text-neutral-500">{note}</p>}
-      <p className="text-xs text-neutral-500">È una stima dell'AI: al ristorante può sbagliare del 20–30%.</p>
+      <p className="text-xs text-neutral-500">{t.nutrition.describe.warning}</p>
       {add.error && <p className="text-sm text-red-600">{add.error.message}</p>}
       <div className="flex gap-2 pt-3">
         <Button variant="secondary" onClick={() => setLines(null)}>
-          Riscrivi
+          {t.nutrition.describe.rewrite}
         </Button>
         <Button
           className="flex-1"
@@ -117,7 +114,7 @@ export function DescribeMeal({ date, slot, onClose }: { date: string; slot: Meal
             )
           }
         >
-          Aggiungi · {Math.round(total)} kcal
+          {t.common.add} · {Math.round(total)} kcal
         </Button>
       </div>
     </div>

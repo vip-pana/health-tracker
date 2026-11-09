@@ -1,5 +1,6 @@
 import { Sheet } from './Sheet'
 import { ACTIVITIES, type ActivityId } from '@/shared/training'
+import { t } from '@/web/lib/i18n'
 
 // "Sessione libera": what are you doing? Each tile starts a session of that kind. Also the first
 // step of "Registra attività" (something done outside the app), with its own title and hint.
@@ -7,8 +8,8 @@ export function ActivityPicker({
   onPick,
   onClose,
   disabled,
-  title = 'Cosa fai oggi?',
-  hint = 'Corsa, camminata, bici e corda registrano minuti e km; le altre solo il tempo. Le kcal si stimano da attività, durata e fatica.',
+  title = t.training.picker.title,
+  hint = t.training.picker.hint,
 }: {
   onPick: (id: ActivityId) => void
   onClose: () => void
@@ -30,7 +31,7 @@ export function ActivityPicker({
             <span className="text-3xl leading-none" aria-hidden>
               {a.icon}
             </span>
-            <span className="text-xs leading-tight font-semibold text-neutral-900">{a.label}</span>
+            <span className="text-xs leading-tight font-semibold text-neutral-900">{t.labels.activities[a.id]}</span>
           </button>
         ))}
       </div>

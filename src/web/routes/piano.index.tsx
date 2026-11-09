@@ -3,7 +3,7 @@ import { Link, createFileRoute, useNavigate } from '@tanstack/react-router'
 import { useState } from 'react'
 import { PlanForm } from '@/web/components/PlanForm'
 import { Button, Macros } from '@/web/components/ui'
-import { MEAL_SLOTS, SLOT_LABELS, dailyRange, type MealSlot } from '@/shared/nutrition'
+import { MEAL_SLOTS, dailyRange, type MealSlot } from '@/shared/nutrition'
 import { CenterHeader, OneScreen, OneScreenSkeleton, Row, Rows } from '@/web/components/OneScreen'
 import { Sheet } from '@/web/components/Sheet'
 import { useProfile } from '@/web/lib/profile'
@@ -15,11 +15,12 @@ import {
   useDeletePlan,
   usePlans,
   useSavePlan,
-  WEEKDAYS,
+  WEEKDAYS_SHORT,
   type FullPlan,
 } from '@/web/lib/plans'
 import { ask } from '@/web/components/Confirm'
 import { prefetch } from '@/web/lib/query'
+import { t } from '@/web/lib/i18n'
 
 export const Route = createFileRoute('/piano/')({ loader: () => prefetch(activePlanQuery()), component: PlanPage })
 
@@ -31,7 +32,7 @@ function PlanPage() {
   if (active.isLoading)
     return (
       <OneScreen>
-        <CenterHeader title="Piano" />
+        <CenterHeader title={t.nutrition.plan.title} />
         <OneScreenSkeleton rows={MEAL_SLOTS.length} />
       </OneScreen>
     )
@@ -39,7 +40,7 @@ function PlanPage() {
   if (!active.data || creating) {
     return (
       <section className="space-y-4">
-        <h1>Nuovo piano</h1>
+        <h1>{t.nutrition.plan.newTitle}</h1>
         <PlanForm
           submitting={create.isPending}
           error={create.error?.message}
@@ -66,12 +67,12 @@ function ActivePlan({ full, onNew }: { full: FullPlan; onNew: () => void }) {
   return (
     <OneScreen>
       <CenterHeader
-        title="Piano"
+        title={t.nutrition.plan.title}
         subtitle={plan.name}
         right={
           <button
             type="button"
-            aria-label="Gestisci piano"
+            aria-label={t.nutrition.plan.manage}
             className="grid size-11 place-items-center rounded-full bg-neutral-100 text-xl leading-none font-bold text-neutral-700"
             onClick={() => setManage(true)}
           >
@@ -82,7 +83,7 @@ function ActivePlan({ full, onNew }: { full: FullPlan; onNew: () => void }) {
 
       <div className="shrink-0 space-y-3 rounded-3xl bg-neutral-50 p-4">
         <div>
-          <p className="text-[11px] font-semibold tracking-wider text-neutral-500 uppercase">Al giorno, secondo le opzioni</p>
+          <p className="text-[11px] font-semibold tracking-wider text-neutral-500 uppercase">{t.nutrition.plan.perDay}</p>
           <p className="text-sm text-neutral-500">
             <b className={`font-display text-3xl leading-none font-extrabold ${inRange ? 'text-neutral-900' : 'text-amber-500'}`}>
               {Math.round(range.min)}–{Math.round(range.max)}
@@ -91,12 +92,16 @@ function ActivePlan({ full, onNew }: { full: FullPlan; onNew: () => void }) {
           </p>
           {targets ? (
             <p className="text-xs text-neutral-500">
-              Obiettivo <b className="font-semibold text-neutral-800">{targets.kcalTarget} kcal</b>{' '}
-              {inRange ? <span className="text-accent-700">· ✓ ci rientra</span> : <span className="text-amber-600">· fuori range</span>}
+              {t.nutrition.target} <b className="font-semibold text-neutral-800">{targets.kcalTarget} kcal</b>{' '}
+              {inRange ? (
+                <span className="text-accent-700">{t.nutrition.plan.inRange}</span>
+              ) : (
+                <span className="text-amber-600">{t.nutrition.plan.outOfRange}</span>
+              )}
             </p>
           ) : (
             <Link to="/benvenuto" className="text-xs text-accent-700">
-              Completa il profilo per avere l'obiettivo
+              {t.nutrition.plan.noTarget}
             </Link>
           )}
         </div>
@@ -104,9 +109,9 @@ function ActivePlan({ full, onNew }: { full: FullPlan; onNew: () => void }) {
           <div className="grid grid-cols-3 gap-3 text-xs">
             {(
               [
-                ['Proteine', targets.protein],
-                ['Carboidrati', targets.carbs],
-                ['Grassi', targets.fat],
+                [t.nutrition.macros.protein, targets.protein],
+                [t.nutrition.macros.carbs, targets.carbs],
+                [t.nutrition.macros.fat, targets.fat],
               ] as const
             ).map(([label, g]) => (
               <p key={label} className="min-w-0">
@@ -118,29 +123,27 @@ function ActivePlan({ full, onNew }: { full: FullPlan; onNew: () => void }) {
         )}
         <div className="grid grid-cols-2 gap-2 text-xs">
           <Link to="/piano/settimana" className="rounded-full bg-neutral-100 py-2 text-center font-semibold text-neutral-800">
-            Settimana
+            {t.nutrition.plan.week}
           </Link>
           {/* The shopping list comes from this plan: it lives here, not in the bottom bar. */}
           <Link to="/spesa" className="rounded-full bg-neutral-100 py-2 text-center font-semibold text-neutral-800">
-            Lista della spesa
+            {t.nutrition.plan.shoppingList}
           </Link>
         </div>
       </div>
 
       {/* Not today's menu: every option of a meal can be eaten on any day (the week only suggests one). */}
-      <p className="-mb-1 shrink-0 px-1 text-[11px] font-semibold tracking-wider text-neutral-500 uppercase">Opzioni per ogni pasto · tutti i giorni</p>
+      <p className="-mb-1 shrink-0 px-1 text-[11px] font-semibold tracking-wider text-neutral-500 uppercase">{t.nutrition.plan.optionsHeading}</p>
       <Rows count={slots.length}>
         {slots.map((s) => {
           const kcal = s.options.map((o) => o.totals.kcal)
           return (
             <Row
               key={s.slot}
-              title={SLOT_LABELS[s.slot]}
+              title={t.labels.slots[s.slot]}
               dim={s.options.length === 0}
               detail={
-                s.options.length
-                  ? `${s.options.length === 1 ? '1 opzione' : `${s.options.length} opzioni`} · ${s.options.map((o) => o.name).join(', ')}`
-                  : 'Nessuna opzione'
+                s.options.length ? `${t.nutrition.plan.optionCount(s.options.length)} · ${s.options.map((o) => o.name).join(', ')}` : t.nutrition.plan.noOptions
               }
               value={
                 kcal.length > 0 && (
@@ -155,7 +158,7 @@ function ActivePlan({ full, onNew }: { full: FullPlan; onNew: () => void }) {
               onClick={() => setOpenSlot(s.slot)}
             >
               {openSlot === s.slot && (
-                <Sheet title={SLOT_LABELS[s.slot]} onClose={() => setOpenSlot(null)}>
+                <Sheet title={t.labels.slots[s.slot]} onClose={() => setOpenSlot(null)}>
                   <SlotOptions planId={plan.id} slot={s.slot} options={s.options} schedule={full.schedule} />
                 </Sheet>
               )}
@@ -165,7 +168,7 @@ function ActivePlan({ full, onNew }: { full: FullPlan; onNew: () => void }) {
       </Rows>
 
       {manage && (
-        <Sheet title="Gestisci piano" onClose={() => setManage(false)}>
+        <Sheet title={t.nutrition.plan.manage} onClose={() => setManage(false)}>
           <ManagePlan
             full={full}
             onClose={() => setManage(false)}
@@ -198,20 +201,16 @@ function SlotOptions({
       .filter((c) => c.mealSlot === slot && c.mealOptionId === id)
       .map((c) => c.weekday)
       .sort((a, b) => a - b)
-      .map((d) => WEEKDAYS[d - 1]!.slice(0, 3).toLowerCase())
+      .map((d) => WEEKDAYS_SHORT[d - 1]!)
   const navigate = useNavigate()
   const create = useCreateOption(planId)
   // Next free letter: "Pranzo A", "Pranzo B", …
-  const name = `${SLOT_LABELS[slot]} ${String.fromCharCode(65 + options.length)}`
+  const name = `${t.labels.slots[slot]} ${String.fromCharCode(65 + options.length)}`
   const open = (optionId: number) => navigate({ to: '/piano/$planId/opzioni/$optionId', params: { planId: String(planId), optionId: String(optionId) } })
 
   return (
     <div className="space-y-2">
-      <p className="text-xs text-neutral-500">
-        {options.length === 0
-          ? 'Nessuna opzione per questo pasto.'
-          : `Le alternative tra cui scegliere a ${SLOT_LABELS[slot].toLowerCase()}, valide tutti i giorni. La settimana ne suggerisce una per giorno.`}
-      </p>
+      <p className="text-xs text-neutral-500">{options.length === 0 ? t.nutrition.plan.noOptionsForSlot : t.nutrition.plan.optionsIntro(slot)}</p>
       {options.map((o) => (
         <button key={o.id} type="button" className="flex w-full items-center gap-3 rounded-2xl bg-neutral-100 p-3 text-left" onClick={() => open(o.id)}>
           <span className="min-w-0 flex-1">
@@ -220,13 +219,13 @@ function SlotOptions({
             <OptionItems items={o.items} />
             <span className="mt-1 block truncate text-[11px] font-semibold text-accent-700">
               {daysOf(o.id).length === 7
-                ? 'Suggerita tutti i giorni'
+                ? t.nutrition.plan.suggestedEveryDay
                 : daysOf(o.id).length
-                  ? `Suggerita: ${daysOf(o.id).join(' · ')}`
-                  : 'Mai suggerita in settimana'}
+                  ? t.nutrition.plan.suggestedOn(daysOf(o.id).join(' · '))
+                  : t.nutrition.plan.neverSuggested}
             </span>
           </span>
-          <span className="shrink-0 text-xs font-semibold text-accent-700">Modifica</span>
+          <span className="shrink-0 text-xs font-semibold text-accent-700">{t.common.edit}</span>
         </button>
       ))}
       <Button
@@ -235,7 +234,7 @@ function SlotOptions({
         disabled={create.isPending}
         onClick={() => create.mutate({ mealSlot: slot, name }, { onSuccess: (o) => open(o.id) })}
       >
-        + Nuova opzione
+        {t.nutrition.plan.newOption}
       </Button>
     </div>
   )
@@ -255,7 +254,7 @@ function ManagePlan({ full, onClose, onNew }: { full: FullPlan; onClose: () => v
       <PlanForm initial={plan} submitting={save.isPending} error={save.error?.message} onSubmit={(input) => save.mutate(input, { onSuccess: onClose })} />
       {others.length > 0 && (
         <div>
-          <p className="text-[11px] font-semibold tracking-wider text-neutral-500 uppercase">Altri piani</p>
+          <p className="text-[11px] font-semibold tracking-wider text-neutral-500 uppercase">{t.nutrition.plan.otherPlans}</p>
           <ul className="divide-y divide-neutral-200 text-sm">
             {others.map((p) => (
               <li key={p.id} className="flex items-center justify-between py-1.5">
@@ -266,7 +265,7 @@ function ManagePlan({ full, onClose, onNew }: { full: FullPlan; onClose: () => v
                   disabled={activate.isPending}
                   onClick={() => activate.mutate(p.id, { onSuccess: onClose })}
                 >
-                  Attiva
+                  {t.nutrition.plan.activate}
                 </button>
               </li>
             ))}
@@ -274,21 +273,21 @@ function ManagePlan({ full, onClose, onNew }: { full: FullPlan; onClose: () => v
         </div>
       )}
       <Button variant="secondary" className="w-full" onClick={onNew}>
-        + Nuovo piano
+        {t.nutrition.plan.newPlan}
       </Button>
       <Button
         variant="danger"
         className="w-full"
         disabled={remove.isPending}
         onClick={() =>
-          ask(`Eliminare il piano "${plan.name}"?`, { message: 'Con tutte le sue opzioni.' }).then((ok) => {
+          ask(t.nutrition.plan.deleteAsk(plan.name), { message: t.nutrition.plan.deleteMessage }).then((ok) => {
             if (!ok) return
             onClose()
             remove.mutate(plan.id)
           })
         }
       >
-        Elimina piano
+        {t.nutrition.plan.delete}
       </Button>
     </div>
   )

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { factDeck, type FactTopic } from '@/web/lib/facts'
+import { t } from '@/web/lib/i18n'
 
 /*
   While the AI works (a plan takes minutes, an estimate or a reply some seconds): an estimated
@@ -33,15 +34,15 @@ export function Waiting({
   const [skip, setSkip] = useState(0)
 
   useEffect(() => {
-    const t = setInterval(() => setNow(Date.now()), 1000)
-    return () => clearInterval(t)
+    const timer = setInterval(() => setNow(Date.now()), 1000)
+    return () => clearInterval(timer)
   }, [])
 
   const elapsed = Math.max(0, (now - start) / 1000)
   // Eases towards 95%: fast at first, never "done" before the reply is.
   const progress = Math.min(0.95, 1 - Math.exp((-1.6 * elapsed) / expectedSec))
   const late = elapsed > expectedSec * 1.2
-  const step = late ? 'Ci vuole più del solito, quasi pronto…' : steps[Math.min(steps.length - 1, Math.floor((elapsed / expectedSec) * steps.length))]
+  const step = late ? t.coach.waiting.late : steps[Math.min(steps.length - 1, Math.floor((elapsed / expectedSec) * steps.length))]
   const fact = deck.length ? deck[(Math.floor(elapsed / FACT_EVERY) + skip) % deck.length] : null
   const left = Math.max(0, Math.round(expectedSec - elapsed))
 
@@ -61,11 +62,11 @@ export function Waiting({
       </div>
       {fact && (
         <button type="button" className="block w-full rounded-2xl bg-accent-50 p-3.5 text-left ring-1 ring-accent-200" onClick={() => setSkip((s) => s + 1)}>
-          <span className="text-[10px] font-bold tracking-wider text-accent-700 uppercase">Lo sapevi?</span>
+          <span className="text-[10px] font-bold tracking-wider text-accent-700 uppercase">{t.coach.waiting.didYouKnow}</span>
           <span key={fact} className="mt-1 block animate-[fade-in_400ms_ease] text-sm text-neutral-800">
             {fact}
           </span>
-          <span className="mt-1.5 block text-right text-[10px] text-neutral-400">tocca per un'altra</span>
+          <span className="mt-1.5 block text-right text-[10px] text-neutral-400">{t.coach.waiting.another}</span>
         </button>
       )}
     </div>
@@ -75,33 +76,7 @@ export function Waiting({
 // Typical waits with GLM 5.2 (see SPEC §9.3): what each AI call is probably doing meanwhile.
 // Not for the chat: its reply streams in within a second, so it only shows three dots until then.
 export const WAITS = {
-  piano_alimentare: {
-    title: 'Il coach prepara il piano',
-    expectedSec: 150,
-    topics: ['cibo'] as FactTopic[],
-    steps: [
-      'Legge profilo, target e stagione',
-      'Sceglie gli alimenti di stagione',
-      'Compone i piatti della settimana',
-      'Scrive le preparazioni',
-      "L'app controlla calorie, proteine e ripetizioni",
-    ],
-  },
-  scheda: {
-    title: 'Il coach prepara la scheda',
-    expectedSec: 150,
-    topics: ['allenamento'] as FactTopic[],
-    steps: [
-      'Legge profilo, attrezzatura e infortuni',
-      'Sceglie gli esercizi per i tuoi posti',
-      'Imposta serie, ripetizioni e recuperi',
-      "L'app controlla tempi e attrezzatura",
-    ],
-  },
-  stima: {
-    title: 'Stimo il pasto',
-    expectedSec: 3,
-    topics: ['cibo'] as FactTopic[],
-    steps: ['Riconosce i piatti', 'Stima porzioni e cotture da ristorante', 'Calcola kcal e macro'],
-  },
+  piano_alimentare: { ...t.coach.waiting.piano_alimentare, expectedSec: 150, topics: ['cibo'] as FactTopic[] },
+  scheda: { ...t.coach.waiting.scheda, expectedSec: 150, topics: ['allenamento'] as FactTopic[] },
+  stima: { ...t.coach.waiting.stima, expectedSec: 3, topics: ['cibo'] as FactTopic[] },
 } as const

@@ -4,24 +4,18 @@
 export const ACTIVITY_LEVELS = ['sedentario', 'leggero', 'moderato', 'attivo', 'molto_attivo'] as const
 export type ActivityLevel = (typeof ACTIVITY_LEVELS)[number]
 
-// Activity outside training (job, steps). Training is added on top on training days.
-export const ACTIVITY: Record<ActivityLevel, { factor: number; label: string }> = {
-  sedentario: { factor: 1.2, label: 'Sedentario (scrivania, pochi passi)' },
-  leggero: { factor: 1.375, label: 'Leggero (in piedi spesso, 6–8k passi)' },
-  moderato: { factor: 1.55, label: 'Moderato (10k passi, lavoro attivo)' },
-  attivo: { factor: 1.725, label: 'Attivo (lavoro fisico)' },
-  molto_attivo: { factor: 1.9, label: 'Molto attivo (lavoro fisico pesante)' },
+// Activity outside training (job, steps). Training is added on top on training days. Names in the
+// web dictionaries (labels.activityLevels).
+export const ACTIVITY: Record<ActivityLevel, { factor: number }> = {
+  sedentario: { factor: 1.2 },
+  leggero: { factor: 1.375 },
+  moderato: { factor: 1.55 },
+  attivo: { factor: 1.725 },
+  molto_attivo: { factor: 1.9 },
 }
 
 export const GOALS = ['dimagrire', 'mantenere', 'massa', 'ricomposizione'] as const
 export type Goal = (typeof GOALS)[number]
-
-export const GOAL_LABELS: Record<Goal, string> = {
-  dimagrire: 'Dimagrire',
-  mantenere: 'Mantenere',
-  massa: 'Aumentare massa',
-  ricomposizione: 'Ricomposizione',
-}
 
 // Default pace in kg/week when the profile does not set one.
 export const DEFAULT_RATE: Record<Goal, number> = { dimagrire: 0.5, mantenere: 0, massa: 0.25, ricomposizione: 0 }
@@ -63,7 +57,25 @@ export type EnergyResult = {
   protein: number
   carbs: number
   fat: number
-  warnings: string[]
+  warnings: EnergyWarning[]
+}
+
+// A safety limit applied to the target, as a code with its values: the web words it in the user's
+// language (warningText in web/lib/profile.ts), the coach gets energyWarningIt().
+export type EnergyWarning = { code: 'rate_cap'; kgPerWeek: number } | { code: 'surplus_cap'; kcal: number } | { code: 'bmr_floor' } | { code: 'low_carbs' }
+
+/** Italian wording of a warning, for the coach's prompts. */
+export function energyWarningIt(w: EnergyWarning) {
+  switch (w.code) {
+    case 'rate_cap':
+      return `Ritmo ridotto a ${w.kgPerWeek.toFixed(1)} kg/settimana (massimo 1% del peso).`
+    case 'surplus_cap':
+      return `Surplus limitato al 15% del fabbisogno (${w.kcal} kcal).`
+    case 'bmr_floor':
+      return 'Target alzato al metabolismo basale (sotto non si scende): il ritmo reale è più lento.'
+    case 'low_carbs':
+      return 'Carboidrati sotto i 100 g: valuta un target meno aggressivo.'
+  }
 }
 
 export function ageOn(birthDate: string, today: string) {
@@ -89,7 +101,7 @@ export const bmrOf = (sex: 'm' | 'f', weightKg: number, heightCm: number, age: n
  * - surplus at most +15% of TDEE.
  */
 export function energyTargets(p: EnergyInput, today: string): EnergyResult {
-  const warnings: string[] = []
+  const warnings: EnergyWarning[] = []
   const age = ageOn(p.birthDate, today)
   const bmr = bmrOf(p.sex, p.weightKg, p.heightCm, age)
   const tdee = bmr * ACTIVITY[p.activityLevel].factor
@@ -99,7 +111,7 @@ export function energyTargets(p: EnergyInput, today: string): EnergyResult {
   if (p.goal === 'dimagrire') {
     const maxRate = p.weightKg * 0.01
     if (rate > maxRate) {
-      warnings.push(`Ritmo ridotto a ${maxRate.toFixed(1)} kg/settimana (massimo 1% del peso).`)
+      warnings.push({ code: 'rate_cap', kgPerWeek: Math.round(maxRate * 10) / 10 })
       rate = maxRate
     }
     delta = -(rate * KCAL_PER_KG) / 7
@@ -108,7 +120,7 @@ export function energyTargets(p: EnergyInput, today: string): EnergyResult {
     if (delta > tdee * 0.15) {
       delta = tdee * 0.15
       rate = (delta * 7) / KCAL_PER_KG
-      warnings.push(`Surplus limitato al 15% del fabbisogno (${Math.round(delta)} kcal).`)
+      warnings.push({ code: 'surplus_cap', kcal: Math.round(delta) })
     }
   } else if (p.goal === 'ricomposizione') {
     // Small deficit: enough to lose fat slowly while protein and training build muscle.
@@ -120,7 +132,7 @@ export function energyTargets(p: EnergyInput, today: string): EnergyResult {
 
   let kcal = tdee + delta
   if (kcal < bmr) {
-    warnings.push('Target alzato al metabolismo basale (sotto non si scende): il ritmo reale è più lento.')
+    warnings.push({ code: 'bmr_floor' })
     kcal = bmr
     delta = kcal - tdee
     rate = (-delta * 7) / KCAL_PER_KG
@@ -130,7 +142,7 @@ export function energyTargets(p: EnergyInput, today: string): EnergyResult {
   const protein = Math.round(PROTEIN_G_PER_KG[p.goal] * p.weightKg)
   const fat = Math.round(Math.max(0.8 * p.weightKg, (kcal * 0.25) / 9))
   const carbs = Math.max(0, Math.round((kcal - protein * 4 - fat * 9) / 4))
-  if (carbs < 100) warnings.push('Carboidrati sotto i 100 g: valuta un target meno aggressivo.')
+  if (carbs < 100) warnings.push({ code: 'low_carbs' })
 
   return {
     age,
@@ -147,6 +159,6 @@ export function energyTargets(p: EnergyInput, today: string): EnergyResult {
 }
 
 // Same targets with a different kcal: protein and fat stay, carbs absorb the difference.
-export function withKcal(t: EnergyResult, kcal: number): EnergyResult {
+export function withKcal<T extends Pick<EnergyResult, 'kcalTarget' | 'protein' | 'fat' | 'carbs'>>(t: T, kcal: number): T {
   return { ...t, kcalTarget: kcal, carbs: Math.max(0, Math.round((kcal - t.protein * 4 - t.fat * 9) / 4)) }
 }

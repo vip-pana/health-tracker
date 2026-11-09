@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useVisibleViewport } from '@/web/lib/viewport'
+import { t } from '@/web/lib/i18n'
 
 // Bottom sheet over the page (the page itself never scrolls). It sits on the visible viewport, so with the
 // keyboard open it stays right above it, and the focused field is kept in view inside the sheet.
@@ -31,7 +32,7 @@ export function Sheet({ title, onClose, children }: { title: string; onClose: ()
         <div className="flex items-center justify-between">
           <h2 className="font-display text-2xl font-extrabold text-neutral-900 uppercase">{title}</h2>
           <button type="button" className="rounded-full bg-neutral-100 px-3 py-1.5 text-xs font-bold uppercase" onClick={close}>
-            Chiudi
+            {t.common.close}
           </button>
         </div>
         {children}

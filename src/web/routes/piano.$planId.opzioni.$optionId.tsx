@@ -2,10 +2,11 @@ import { Link, createFileRoute, useNavigate } from '@tanstack/react-router'
 import { useState } from 'react'
 import { ItemsEditor, rowMacros, rowsFromItems, rowsValid } from '@/web/components/ItemsEditor'
 import { Button, Field, Input, Loading, Macros } from '@/web/components/ui'
-import { SLOT_LABELS, sumMacros } from '@/shared/nutrition'
+import { sumMacros } from '@/shared/nutrition'
 import { useDeleteOption, useDuplicateOption, usePlan, useSaveOption, type PlanOption } from '@/web/lib/plans'
 import { ask } from '@/web/components/Confirm'
 import { Prep } from '@/web/components/Prep'
+import { t } from '@/web/lib/i18n'
 
 export const Route = createFileRoute('/piano/$planId/opzioni/$optionId')({ component: OptionPage })
 
@@ -15,7 +16,7 @@ function OptionPage() {
   const option = data?.slots.flatMap((s) => s.options).find((o) => o.id === Number(optionId))
 
   if (isLoading) return <Loading />
-  if (!option) return <p className="text-sm text-red-600">Opzione non trovata.</p>
+  if (!option) return <p className="text-sm text-red-600">{t.nutrition.plan.optionNotFound}</p>
   return <OptionEditor key={option.id} option={option} />
 }
 
@@ -35,9 +36,9 @@ function OptionEditor({ option }: { option: PlanOption }) {
   return (
     <section className="space-y-5">
       <Link to="/piano" className="text-sm text-neutral-500">
-        ← Piano · {SLOT_LABELS[option.mealSlot]}
+        {t.nutrition.plan.back} · {t.labels.slots[option.mealSlot]}
       </Link>
-      <Field label="Nome opzione">
+      <Field label={t.nutrition.plan.optionName}>
         <Input value={name} onChange={(e) => setName(e.target.value)} />
       </Field>
 
@@ -55,7 +56,7 @@ function OptionEditor({ option }: { option: PlanOption }) {
         disabled={!valid || save.isPending}
         onClick={() => save.mutate({ name: name.trim(), items: rows.map((r) => ({ productId: r.productId, quantity: r.quantity! })) }, { onSuccess: back })}
       >
-        Salva
+        {t.common.save}
       </Button>
       <div className="flex gap-2">
         <Button
@@ -68,21 +69,21 @@ function OptionEditor({ option }: { option: PlanOption }) {
             })
           }
         >
-          Duplica
+          {t.nutrition.plan.duplicate}
         </Button>
         <Button
           variant="danger"
           className="flex-1"
           disabled={remove.isPending}
           onClick={() =>
-            ask(`Eliminare "${option.name}"?`).then((ok) => {
+            ask(t.nutrition.deleteAsk(option.name)).then((ok) => {
               if (!ok) return
               back()
               remove.mutate(option.id)
             })
           }
         >
-          Elimina
+          {t.common.delete}
         </Button>
       </div>
     </section>

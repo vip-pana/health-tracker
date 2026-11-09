@@ -5,12 +5,13 @@ import { profileSnapshot, serverToday } from '../profile'
 import { exercisesForCoach, userContext } from './context'
 import { currentMonth, foodsForCoach, monthName, seasonOf } from './foods'
 import { CoachError, chat, coachConfig, extractJson, type ChatMessage } from './llm'
-import { NUTRITION_SYSTEM, applyNutrition, nutritionOutput, validateNutrition, type NutritionDraft } from './nutrition'
+import { applyNutrition, nutritionSystem, nutritionOutput, validateNutrition, type NutritionDraft } from './nutrition'
 import { withKcal } from '../../shared/energy'
 import { COACH_LIMITS } from './limits'
 import { reviewFacts, type ReviewFacts } from './review'
-import { TRAINING_SYSTEM, applyTraining, trainingOutput, validateTraining, type TrainingDraft } from './training'
+import { applyTraining, trainingSystem, trainingOutput, validateTraining, type TrainingDraft } from './training'
 import { uid } from '../auth/user'
+import { coachText, replyLanguage } from './texts'
 
 const MAX_RETRIES = 2
 
@@ -60,7 +61,7 @@ export function buildMessages(kind: ProposalKind, request: string | null, origin
       ? `Weekly review. Look at PERSON.history (weight trend vs the goal pace, adherence, sessions, RPE) and the current ${kind === 'piano_alimentare' ? 'activePlan' : 'activeProgram'}. Produce an improved version: keep what works, change only what the data says should change, and explain the changes in "explanation".`
       : `Build a new ${kind === 'piano_alimentare' ? 'weekly meal plan' : 'training program'} for PERSON.`
   return [
-    { role: 'system', content: kind === 'piano_alimentare' ? NUTRITION_SYSTEM : TRAINING_SYSTEM },
+    { role: 'system', content: (kind === 'piano_alimentare' ? nutritionSystem : trainingSystem)(replyLanguage()) },
     {
       role: 'user',
       content: [
@@ -91,21 +92,21 @@ export async function generate(
   const deadline = Date.now() + (opts.timeoutMs ?? COACH_LIMITS.generationSeconds * 1000)
   const snap = profileSnapshot()
   const profile = snap.profile
-  if (!profile || !snap.targets) throw new CoachError('Profilo o peso mancanti')
+  if (!profile || !snap.targets) throw new CoachError(coachText().errors.noProfile)
   const targets = opts.kcalTarget ? withKcal(snap.targets, opts.kcalTarget) : snap.targets
   const convo = [...messages]
   let last: Outcome | null = null
   let reply = ''
   let pending: string[] = []
   const keepLast = (attempts: number) => {
-    if (!last) throw new CoachError('Il modello non ha prodotto una proposta valida')
-    return { ...last, warnings: [...last.warnings, ...pending.map((p) => `Non risolto: ${p}`)], reply, attempts }
+    if (!last) throw new CoachError(coachText().errors.noDraft)
+    return { ...last, warnings: [...last.warnings, ...pending.map((p) => coachText().unresolved(p))], reply, attempts }
   }
   for (let attempt = 0; attempt <= MAX_RETRIES; attempt++) {
     const left = deadline - Date.now()
     if (left < 1000) {
       if (last) return keepLast(attempt)
-      throw new CoachError('Il servizio AI non ha risposto in tempo')
+      throw new CoachError(coachText().errors.late)
     }
     // Meal plans: no thinking. With the per-dish preparation the reasoning alone used up 8k+ tokens
     // (empty replies); without it the plan comes in ~30 s and ~5k tokens, and the validation loop
@@ -219,7 +220,7 @@ export function approve(p: AiProposal) {
       db.update(userProfile)
         .set({
           kcalAdjustment: kcal,
-          kcalAdjustmentNote: kcal ? `Revisione del coach del ${serverToday()}: ${kcal > 0 ? '+' : ''}${kcal} kcal` : null,
+          kcalAdjustmentNote: kcal ? coachText().adjustmentNote(serverToday(), kcal) : null,
           updatedAt: sql`(unixepoch())`,
         })
         .where(and(eq(userProfile.userId, uid()), eq(userProfile.id, profile.id)))

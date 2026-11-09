@@ -134,3 +134,24 @@ describe('sign-in with an emailed code', () => {
     expect((await app.request('/api/auth/me', { headers: { authorization: `Bearer ${b}` } })).status).toBe(200)
   })
 })
+
+describe('email language', () => {
+  test('the email follows the app’s Accept-Language: English when asked, Italian by default', async () => {
+    const en = { 'accept-language': 'en-GB,en;q=0.9' }
+    await signUpFriend('english@example.com', en)
+    const signup = outbox.find((e) => e.to === 'english@example.com')!
+    expect(signup.subject).toMatch(/^\d{6} is your code to sign up for NunMollapp$/)
+    expect(signup.text).toStartWith('Hi,')
+    expect(signup.text).toContain('Or open this link:')
+
+    await post('/auth/email/start', { email: 'english@example.com' }, null, en)
+    await settle()
+    expect(lastCode('english@example.com').mail?.subject).toMatch(/is your code to sign in to NunMollapp$/)
+
+    await post('/auth/email/start', { email: 'english@example.com' })
+    await settle()
+    const { mail } = lastCode('english@example.com')
+    expect(mail?.subject).toMatch(/è il tuo codice per entrare in NunMollapp$/)
+    expect(mail?.text).toStartWith('Ciao,')
+  })
+})

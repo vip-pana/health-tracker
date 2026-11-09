@@ -1,2 +1,92 @@
-// Italian texts of the shell area (see it.ts).
-export const shell = {}
+// Italian texts of the shell area (see it.ts): the app frame, shared components and Impostazioni.
+export const shell = {
+  // The three areas (lib/section.ts), in the tabs at the top.
+  sections: { alimentazione: 'Alimentazione', progressi: 'Progressi', allenamento: 'Allenamento' },
+  // Bottom bar items.
+  nav: {
+    today: 'Oggi',
+    plan: 'Piano',
+    history: 'Storico',
+    trend: 'Andamento',
+    measures: 'Misure',
+    profile: 'Profilo',
+    programs: 'Schede',
+    stats: 'Statistiche',
+    // "Impostazioni" does not fit five items on a 375 pt screen.
+    settings: 'Opzioni',
+    askCoach: 'Chiedi al coach',
+  },
+  loading: 'Caricamento',
+  // Protein, carbs, fat initials in a macro line.
+  macros: { protein: 'P', carbs: 'C', fat: 'G' },
+  testPush: 'Le notifiche funzionano',
+  settings: {
+    title: 'Impostazioni',
+    appearance: 'Aspetto',
+    themes: { dark: 'Scuro', light: 'Chiaro', auto: 'Sistema' },
+    training: 'Allenamento',
+    sound: { label: 'Suoni dei timer', hint: 'Ultimi secondi di recupero e tenute' },
+    haptics: { label: 'Vibrazione', hint: 'Fine recupero, 3-2-1, slider fatica' },
+    restPush: {
+      label: 'Notifica a fine recupero',
+      hint: 'Quando sei in un’altra app',
+      homeOnly: 'Solo con l’app aggiunta alla schermata Home',
+      on: 'Attive: ti ho mandato una prova',
+      denied: 'Permesso negato: abilitalo nelle impostazioni del telefono',
+      addToHome: 'Aggiungi l’app alla schermata Home',
+      failed: 'Non riuscito: riprova',
+    },
+    overrun: { label: 'Plank oltre il tempo', on: 'Il tempo continua finché premi Stop', off: 'Si ferma da solo e parte il recupero' },
+    other: 'Altro',
+    editProfile: 'Dati, obiettivo e preferenze',
+    redoSetup: 'Rifai la configurazione guidata',
+    update: 'Aggiorna l’app',
+    updating: 'Aggiorno l’app…',
+    version: (when: string) => `Versione del ${when}`,
+    account: 'Account',
+    logoutOthers: {
+      label: 'Esci dagli altri dispositivi',
+      ended: (n: number) => (n === 1 ? 'Disconnesso 1 dispositivo' : `Disconnessi ${n} dispositivi`),
+      none: 'Nessun altro dispositivo connesso',
+      ask: 'Uscire da tutti gli altri dispositivi?',
+      askMessage: 'Resti connesso solo qui.',
+      confirm: 'Esci dagli altri',
+    },
+    google: {
+      link: 'Collega Google',
+      linked: 'Google collegato',
+      unlink: 'Scollega',
+      ask: 'Scollegare Google?',
+      askMessage: 'Potrai sempre entrare con un codice via email.',
+    },
+    export: {
+      label: 'Scarica i miei dati',
+      hint: 'Un file con tutto quello che l’app sa di te',
+      busy: 'Preparo il file…',
+      failed: 'Non riuscito: riprova',
+      file: (day: string) => `nunmollapp-dati-${day}.json`,
+    },
+    deleteAccount: {
+      owner: 'L’account principale non si elimina da qui: contiene i dati originali dell’app e gli inviti.',
+      row: 'Elimina account e dati',
+      title: 'Elimina account',
+      body: 'Spariscono subito profilo, pesate, misure, diario, piani, schede, allenamenti e chat con il coach; dalle copie di sicurezza entro 30 giorni. Non si può annullare. Se vuoi tenerne una copia, prima usa “Scarica i miei dati”.',
+      sendCode: 'Mandami il codice per confermare',
+      code: 'Codice ricevuto via email',
+      confirm: 'Elimina tutto',
+    },
+    invite: {
+      label: 'Invita un amico',
+      creating: 'Creo l’invito…',
+      hint: 'Un link per iscriversi, valido una volta',
+      counts: (joined: number, open: number) =>
+        `${joined === 1 ? '1 iscritto' : `${joined} iscritti`} · ${open === 1 ? '1 invito aperto' : `${open} inviti aperti`}`,
+      shareTitle: 'Invito a NunMollapp',
+      shareText: (link: string) => `Ti invito su NunMollapp, l’app per alimentazione e allenamento: ${link}`,
+      copied: 'Link copiato: mandalo a chi vuoi (vale una volta, 14 giorni)',
+      shared: 'Il link vale una volta, per 14 giorni',
+    },
+    privacy: 'Informativa privacy',
+    logout: { label: 'Esci', ask: 'Uscire da questo account?' },
+  },
+}

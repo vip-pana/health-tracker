@@ -1,4 +1,4 @@
-import { intl } from '@/web/lib/i18n'
+import { intl, t } from '@/web/lib/i18n'
 import { queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { InferRequestType, InferResponseType } from 'hono/client'
 import { api, unwrap } from './api'
@@ -7,13 +7,14 @@ export type ProgressSummary = InferResponseType<typeof api.progress.$get, 200>
 export type Measurement = InferResponseType<typeof api.progress.measurements.$get, 200>[number]
 export type MeasurementInput = InferRequestType<(typeof api.progress.measurements)[':date']['$put']>['json']
 
+const m = t.progress.measures
 export const MEASURE_LABELS = {
-  waistCm: { label: 'Vita', unit: 'cm' },
-  hipsCm: { label: 'Fianchi', unit: 'cm' },
-  chestCm: { label: 'Petto', unit: 'cm' },
-  armCm: { label: 'Braccio', unit: 'cm' },
-  thighCm: { label: 'Coscia', unit: 'cm' },
-  bodyFatPct: { label: 'Grasso', unit: '%' },
+  waistCm: { label: m.waistCm, unit: 'cm' },
+  hipsCm: { label: m.hipsCm, unit: 'cm' },
+  chestCm: { label: m.chestCm, unit: 'cm' },
+  armCm: { label: m.armCm, unit: 'cm' },
+  thighCm: { label: m.thighCm, unit: 'cm' },
+  bodyFatPct: { label: m.bodyFatPct, unit: '%' },
 } as const
 export type MeasureKey = keyof typeof MEASURE_LABELS
 
@@ -40,5 +41,5 @@ export function useDeleteMeasurements() {
   })
 }
 
-// "+1,5" / "−0,8" with Italian decimals.
+// "+1,5" / "−0,8", with the decimal separator of the current language.
 export const signed = (n: number, digits = 1) => `${n > 0 ? '+' : n < 0 ? '−' : '±'}${Math.abs(n).toLocaleString(intl, { maximumFractionDigits: digits })}`

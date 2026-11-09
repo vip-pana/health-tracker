@@ -4,6 +4,7 @@ import { bodyWeights, diaryDays, diaryEntries, exercises, workoutSessions, worko
 import { activePlan, loadPlan } from '../plans'
 import { profileSnapshot, serverToday } from '../profile'
 import { activeProgramId, loadProgram } from '../training'
+import { energyWarningIt } from '../../shared/energy'
 import { addDays, mondayOf } from '../../shared/nutrition'
 import { doableWith, equipmentAt, levelMinutes, type Place } from '../../shared/training'
 import { uid } from '../auth/user'
@@ -167,7 +168,7 @@ export function userContext() {
     },
     weight,
     // Computed by the app (Mifflin-St Jeor + safety limits). Constraints, not suggestions.
-    targets,
+    targets: targets && { ...targets, warnings: targets.warnings.map(energyWarningIt) },
     activePlan: plan ? loadPlan(plan.id) : null,
     activeProgram: programId ? loadProgram(programId) : null,
     history: recentHistory(),

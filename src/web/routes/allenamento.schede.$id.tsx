@@ -5,10 +5,11 @@ import { ExercisePicker } from '@/web/components/ExercisePicker'
 import { Pager, Screen } from '@/web/components/Pager'
 import { Sheet } from '@/web/components/Sheet'
 import { Button, Input, Loading, TextArea } from '@/web/components/ui'
-import { DEFAULT_HOLD_SEC, KIND_LABELS, LEVEL_RANGES, levelRangeLabel } from '@/shared/training'
+import { DEFAULT_HOLD_SEC, LEVEL_RANGES } from '@/shared/training'
+import { t } from '@/web/lib/i18n'
 import { parseDecimal } from '@/web/lib/num'
-import { WEEKDAYS } from '@/web/lib/plans'
 import {
+  levelRangeLabel,
   targetLabel,
   useActivateProgram,
   useDeleteProgram,
@@ -18,7 +19,10 @@ import {
   type FullProgram,
   type ProgramDay,
   type ProgramInput,
+  weekdayName,
 } from '@/web/lib/training'
+
+const w = t.training.program
 
 export const Route = createFileRoute('/allenamento/schede/$id')({ component: ProgramPage })
 
@@ -36,7 +40,7 @@ function ProgramPage() {
 function ExistingProgram({ id }: { id: number }) {
   const { data, isLoading } = useProgram(id)
   if (isLoading) return <Loading />
-  if (!data) return <p className="text-sm text-red-600">Scheda non trovata.</p>
+  if (!data) return <p className="text-sm text-red-600">{w.notFound}</p>
   return <ProgramView full={data} />
 }
 
@@ -97,7 +101,9 @@ function ProgramView({ full }: { full: FullProgram }) {
   const apply = (change: (p: ProgramInput) => ProgramInput) => save.mutateAsync(change(toInput(full))).then(close)
   const changeDay = (day: number, f: (d: DayInput) => DayInput) => apply((p) => ({ ...p, days: p.days.map((d, i) => (i === day ? f(d) : d)) }))
   const { program, days } = full
-  const meta = [program.goal, program.weeks && `${program.weeks} settimane`, program.source === 'ai' && 'dal Coach'].filter(Boolean).join(' · ')
+  const meta = [program.goal, program.weeks && t.training.programs.weeks(program.weeks), program.source === 'ai' && t.training.programs.fromCoach]
+    .filter(Boolean)
+    .join(' · ')
 
   return (
     <Screen
@@ -108,23 +114,27 @@ function ProgramView({ full }: { full: FullProgram }) {
           onClick={() => setEditing({ kind: 'program' })}
           className="shrink-0 rounded-full bg-neutral-100 px-4 py-2 text-xs font-bold tracking-wide uppercase"
         >
-          Dettagli
+          {w.details}
         </button>
       }
     >
       <div className="-mt-1 flex items-center gap-2 text-xs text-neutral-500">
         <Link to="/allenamento/schede" className="shrink-0">
-          ← Schede
+          {w.back}
         </Link>
         {meta && <span className="truncate">· {meta}</span>}
-        {program.isActive && <span className="ml-auto shrink-0 rounded-full bg-accent-600 px-2 py-0.5 text-[10px] font-bold text-white uppercase">Attiva</span>}
+        {program.isActive && (
+          <span className="ml-auto shrink-0 rounded-full bg-accent-600 px-2 py-0.5 text-[10px] font-bold text-white uppercase">
+            {t.training.programs.active}
+          </span>
+        )}
       </div>
       <Pager
         maxTabs={5}
         pages={[
           ...days.map((d, i) => ({
             key: String(d.id),
-            label: d.weekday ? WEEKDAYS[d.weekday - 1]!.slice(0, 3) : d.name,
+            label: d.weekday ? weekdayName(d.weekday, 'short') : d.name,
             content: (
               <DayCard
                 day={d}
@@ -139,17 +149,17 @@ function ProgramView({ full }: { full: FullProgram }) {
             label: '+',
             content: (
               <div className="flex h-full flex-col items-center justify-center gap-3 rounded-3xl bg-neutral-50 p-5 text-center">
-                <p className="text-sm text-neutral-500">Aggiungi un giorno alla scheda.</p>
+                <p className="text-sm text-neutral-500">{w.addDayHint}</p>
                 <Button
                   disabled={save.isPending}
                   onClick={() =>
                     apply((p) => ({
                       ...p,
-                      days: [...p.days, { id: null, name: `Giorno ${String.fromCharCode(65 + p.days.length)}`, weekday: null, exercises: [] }],
+                      days: [...p.days, { id: null, name: w.dayName(String.fromCharCode(65 + p.days.length)), weekday: null, exercises: [] }],
                     }))
                   }
                 >
-                  + Giorno
+                  {w.addDay}
                 </Button>
               </div>
             ),
@@ -165,19 +175,19 @@ function ProgramView({ full }: { full: FullProgram }) {
           onClose={close}
           onSave={(row) => changeDay(editing.day, (d) => ({ ...d, exercises: d.exercises.map((e, i) => (i === editing.index ? { ...e, ...row } : e)) }))}
           onRemove={() =>
-            ask(`Togliere "${days[editing.day]!.exercises[editing.index]!.exercise.name}"?`, { confirmLabel: 'Togli' }).then(
+            ask(w.removeExercise(days[editing.day]!.exercises[editing.index]!.exercise.name), { confirmLabel: w.remove }).then(
               (ok) => void (ok && changeDay(editing.day, (d) => ({ ...d, exercises: d.exercises.filter((_, i) => i !== editing.index) }))),
             )
           }
         />
       )}
       {editing?.kind === 'add' && (
-        <Sheet title="Aggiungi esercizio" onClose={close}>
+        <Sheet title={w.addExercise} onClose={close}>
           <ExercisePicker
-            placeholder="Cerca un esercizio"
+            placeholder={t.training.searchExercise}
             onPick={(ex) => void changeDay(editing.day, (d) => ({ ...d, exercises: [...d.exercises, defaultsFor(ex)] }))}
           />
-          <p className="text-xs text-neutral-500">Entra con 3 serie e un recupero standard: poi toccalo per regolarlo.</p>
+          <p className="text-xs text-neutral-500">{w.addHint}</p>
         </Sheet>
       )}
       {editing?.kind === 'day' && (
@@ -188,7 +198,7 @@ function ProgramView({ full }: { full: FullProgram }) {
           onClose={close}
           onSave={(patch) => changeDay(editing.day, (d) => ({ ...d, ...patch }))}
           onRemove={() =>
-            ask(`Eliminare "${days[editing.day]!.name}"?`, { message: 'Le sessioni già fatte restano.' }).then(
+            ask(w.deleteDay(days[editing.day]!.name), { message: w.sessionsStay }).then(
               (ok) => void (ok && apply((p) => ({ ...p, days: p.days.filter((_, i) => i !== editing.day) }))),
             )
           }
@@ -207,12 +217,12 @@ function DayCard({ day, onExercise, onAdd, onEditDay }: { day: ProgramDay; onExe
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <p className="text-[11px] font-bold tracking-wider text-accent-600 uppercase">
-            {day.weekday ? WEEKDAYS[day.weekday - 1] : 'Giorno libero'} · {day.exercises.length} esercizi
+            {day.weekday ? weekdayName(day.weekday) : w.freeDay} · {t.training.exercises(day.exercises.length)}
           </p>
           <p className="line-clamp-2 font-display text-3xl leading-none font-extrabold uppercase">{day.name}</p>
         </div>
         <button type="button" onClick={onEditDay} className="shrink-0 rounded-full bg-neutral-100 px-3 py-1.5 text-xs font-semibold text-neutral-600">
-          Modifica
+          {t.common.edit}
         </button>
       </div>
       <ol className="no-scrollbar min-h-0 flex-1 divide-y divide-neutral-200 overflow-y-auto">
@@ -230,10 +240,10 @@ function DayCard({ day, onExercise, onAdd, onEditDay }: { day: ProgramDay; onExe
             </li>
           )
         })}
-        {!day.exercises.length && <li className="py-3 text-sm text-neutral-500">Nessun esercizio: aggiungine uno.</li>}
+        {!day.exercises.length && <li className="py-3 text-sm text-neutral-500">{w.noExercises}</li>}
       </ol>
       <Button variant="secondary" className="w-full" onClick={onAdd}>
-        + Esercizio
+        {w.addExerciseButton}
       </Button>
     </div>
   )
@@ -321,29 +331,29 @@ function ExerciseSheet({
   return (
     <Sheet title={exercise.name} onClose={onClose}>
       <p className="-mt-2 text-xs text-neutral-500">
-        {KIND_LABELS[exercise.kind]} · ora: {targetLabel(entry, { long: true }) || '—'}
+        {t.labels.kinds[exercise.kind]} · {w.now(targetLabel(entry, { long: true }) || '—')}
       </p>
       {cardio ? (
         <>
           <div className="grid grid-cols-4 gap-2">
-            <Num label="Minuti" value={v.durationMin} onChange={set('durationMin')} />
-            <Num label="Km" value={v.distanceKm} onChange={set('distanceKm')} />
-            <Num label="Passo" value={v.targetPace} onChange={set('targetPace')} placeholder="6:00" text />
-            <Num label="Zona" value={v.hrZone} onChange={set('hrZone')} placeholder="1–5" />
+            <Num label={w.minutes} value={v.durationMin} onChange={set('durationMin')} />
+            <Num label={w.km} value={v.distanceKm} onChange={set('distanceKm')} />
+            <Num label={w.pace} value={v.targetPace} onChange={set('targetPace')} placeholder="6:00" text />
+            <Num label={w.zone} value={v.hrZone} onChange={set('hrZone')} placeholder="1–5" />
           </div>
-          <Num label="Tipo" value={v.cardioType} onChange={set('cardioType')} placeholder="es. fondo lento, 6×400 m" text />
+          <Num label={w.type} value={v.cardioType} onChange={set('cardioType')} placeholder={w.typePlaceholder} text />
         </>
       ) : (
         <div className={timed ? 'grid grid-cols-4 gap-2' : 'grid grid-cols-5 gap-2'}>
-          <Num label="Serie" value={v.sets} onChange={set('sets')} />
-          <Num label={timed ? 'Sec min' : 'Rip min'} value={v.repsMin} onChange={set('repsMin')} placeholder={timed ? String(DEFAULT_HOLD_SEC) : undefined} />
-          <Num label={timed ? 'Sec max' : 'Rip max'} value={v.repsMax} onChange={set('repsMax')} />
-          {!timed && <Num label="Kg" value={v.targetLoadKg} onChange={set('targetLoadKg')} placeholder="–" />}
-          <Num label="Rec. s" value={v.restSec} onChange={set('restSec')} />
+          <Num label={w.sets} value={v.sets} onChange={set('sets')} />
+          <Num label={timed ? w.secMin : w.repsMin} value={v.repsMin} onChange={set('repsMin')} placeholder={timed ? String(DEFAULT_HOLD_SEC) : undefined} />
+          <Num label={timed ? w.secMax : w.repsMax} value={v.repsMax} onChange={set('repsMax')} />
+          {!timed && <Num label={w.kg} value={v.targetLoadKg} onChange={set('targetLoadKg')} placeholder="–" />}
+          <Num label={w.restSec} value={v.restSec} onChange={set('restSec')} />
         </div>
       )}
       <label className="block space-y-1">
-        <span className="block text-[11px] font-semibold tracking-wider text-neutral-500 uppercase">In quali versioni</span>
+        <span className="block text-[11px] font-semibold tracking-wider text-neutral-500 uppercase">{w.versions}</span>
         <div className="flex flex-wrap gap-1.5">
           {LEVEL_RANGES.map((r) => {
             const key = `${r.min}-${r.max}`
@@ -358,18 +368,18 @@ function ExerciseSheet({
                     : 'rounded-full bg-neutral-100 px-3 py-1.5 text-xs font-semibold text-neutral-600'
                 }
               >
-                {r.label}
+                {t.labels.levelRanges[key as keyof typeof t.labels.levelRanges]}
               </button>
             )
           })}
         </div>
       </label>
-      <Num label="Note tecniche" value={v.notes} onChange={set('notes')} placeholder="es. scapole addotte" text />
+      <Num label={w.techNotes} value={v.notes} onChange={set('notes')} placeholder={w.techPlaceholder} text />
       <Button className="w-full" disabled={pending} onClick={submit}>
-        Salva
+        {t.common.save}
       </Button>
       <button type="button" className="w-full py-1 text-center text-sm text-red-600" disabled={pending} onClick={onRemove}>
-        Togli dalla scheda
+        {w.removeFromProgram}
       </button>
     </Sheet>
   )
@@ -407,21 +417,21 @@ function DaySheet({
     </button>
   )
   return (
-    <Sheet title="Giorno" onClose={onClose}>
-      <Num label="Nome" value={name} onChange={setName} text />
+    <Sheet title={w.day} onClose={onClose}>
+      <Num label={w.name} value={name} onChange={setName} text />
       <div className="space-y-1">
-        <p className="text-[11px] font-semibold tracking-wider text-neutral-500 uppercase">Giorno suggerito</p>
+        <p className="text-[11px] font-semibold tracking-wider text-neutral-500 uppercase">{w.suggestedDay}</p>
         <div className="flex flex-wrap gap-1.5">
-          {chip(null, 'Qualsiasi')}
-          {WEEKDAYS.map((w, i) => chip(i + 1, w.slice(0, 3)))}
+          {chip(null, w.anyDay)}
+          {[1, 2, 3, 4, 5, 6, 7].map((n) => chip(n, weekdayName(n, 'short')))}
         </div>
       </div>
       <Button className="w-full" disabled={pending || !name.trim()} onClick={() => void onSave({ name: name.trim(), weekday }).catch(() => {})}>
-        Salva
+        {t.common.save}
       </Button>
       {canRemove && (
         <button type="button" className="w-full py-1 text-center text-sm text-red-600" disabled={pending} onClick={onRemove}>
-          Elimina giorno
+          {w.deleteDayButton}
         </button>
       )}
     </Sheet>
@@ -448,14 +458,14 @@ function ProgramSheet({
   const [weeks, setWeeks] = useState(str(program.weeks))
   const [notes, setNotes] = useState(program.notes ?? '')
   return (
-    <Sheet title="Scheda" onClose={onClose}>
-      <Num label="Nome" value={name} onChange={setName} text />
+    <Sheet title={t.training.programs.program} onClose={onClose}>
+      <Num label={w.name} value={name} onChange={setName} text />
       <div className="grid grid-cols-[1fr_5.5rem] gap-2">
-        <Num label="Obiettivo" value={goal} onChange={setGoal} placeholder="es. forza + 10 km" text />
-        <Num label="Settimane" value={weeks} onChange={setWeeks} />
+        <Num label={w.goal} value={goal} onChange={setGoal} placeholder={w.goalPlaceholder} text />
+        <Num label={w.weeks} value={weeks} onChange={setWeeks} />
       </div>
       <label className="block space-y-1">
-        <span className="block text-[11px] font-semibold tracking-wider text-neutral-500 uppercase">Note</span>
+        <span className="block text-[11px] font-semibold tracking-wider text-neutral-500 uppercase">{w.notes}</span>
         <TextArea value={notes} onChange={(e) => setNotes(e.target.value)} />
       </label>
       <Button
@@ -463,7 +473,7 @@ function ProgramSheet({
         disabled={pending || !name.trim()}
         onClick={() => void onSave({ name: name.trim(), goal: goal.trim() || null, weeks: parseDecimal(weeks), notes: notes.trim() || null }).catch(() => {})}
       >
-        Salva
+        {t.common.save}
       </Button>
       {!program.isActive && (
         <Button
@@ -477,7 +487,7 @@ function ProgramSheet({
               .catch(() => {})
           }
         >
-          Rendi attiva
+          {w.makeActive}
         </Button>
       )}
       <button
@@ -485,7 +495,7 @@ function ProgramSheet({
         className="w-full py-1 text-center text-sm text-red-600"
         disabled={remove.isPending}
         onClick={() =>
-          ask(`Eliminare la scheda "${program.name}"?`, { message: 'Le sessioni fatte restano.' }).then((ok) => {
+          ask(w.deleteProgram(program.name), { message: w.sessionsDoneStay }).then((ok) => {
             if (!ok) return
             // Leave first: refetching a program that no longer exists would retry for seconds.
             navigate({ to: '/allenamento/schede', replace: true })
@@ -493,7 +503,7 @@ function ProgramSheet({
           })
         }
       >
-        Elimina scheda
+        {w.deleteProgramButton}
       </button>
     </Sheet>
   )
@@ -506,21 +516,21 @@ function NewProgram() {
   const [name, setName] = useState('')
   const create = () =>
     save
-      .mutateAsync({ name: name.trim(), days: [{ name: 'Giorno A', exercises: [] }] })
+      .mutateAsync({ name: name.trim(), days: [{ name: w.dayName('A'), exercises: [] }] })
       // POST answers with the new program row.
       .then((p) => navigate({ to: '/allenamento/schede/$id', params: { id: String((p as { id: number }).id) }, replace: true }))
       .catch(() => {})
   return (
-    <Screen title="Nuova scheda">
+    <Screen title={w.newTitle}>
       <Panel>
-        <Num label="Nome" value={name} onChange={setName} placeholder="es. Full body 3 giorni" text />
-        <p className="text-xs text-neutral-500">Poi aggiungi giorni ed esercizi uno alla volta. Oppure chiedila al coach dalla bolla in basso.</p>
+        <Num label={w.name} value={name} onChange={setName} placeholder={w.namePlaceholder} text />
+        <p className="text-xs text-neutral-500">{w.newHint}</p>
         {save.error && <p className="text-sm text-red-600">{save.error.message}</p>}
         <Button className="w-full" disabled={!name.trim() || save.isPending} onClick={create}>
-          Crea
+          {w.create}
         </Button>
         <Link to="/allenamento/schede" className="block text-center text-sm text-neutral-500">
-          Annulla
+          {t.common.cancel}
         </Link>
       </Panel>
     </Screen>

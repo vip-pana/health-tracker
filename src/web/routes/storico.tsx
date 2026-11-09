@@ -7,8 +7,9 @@ import { addDays, mondayOf } from '@/shared/nutrition'
 import { onTarget } from '@/shared/stats'
 import { todayISO } from '@/web/lib/diary'
 import { historyQuery, useHistory } from '@/web/lib/history'
-import { WEEKDAYS } from '@/web/lib/plans'
+import { WEEKDAYS_SHORT } from '@/web/lib/plans'
 import { prefetch } from '@/web/lib/query'
+import { t } from '@/web/lib/i18n'
 
 export const Route = createFileRoute('/storico')({
   loader: () => {
@@ -38,34 +39,34 @@ function History() {
   return (
     <OneScreen>
       <CenterHeader
-        title={thisWeek ? 'Settimana' : 'Storico'}
+        title={thisWeek ? t.nutrition.history.week : t.nutrition.history.title}
         subtitle={`${shortDate(monday)} – ${shortDate(sunday)}`}
-        left={<Arrow dir="prev" label="Settimana precedente" onClick={() => setMonday(addDays(monday, -7))} />}
-        right={<Arrow dir="next" label="Settimana successiva" onClick={() => setMonday(addDays(monday, 7))} />}
+        left={<Arrow dir="prev" label={t.nutrition.history.prevWeek} onClick={() => setMonday(addDays(monday, -7))} />}
+        right={<Arrow dir="next" label={t.nutrition.history.nextWeek} onClick={() => setMonday(addDays(monday, 7))} />}
       />
 
       <div className="flex shrink-0 items-center gap-4 rounded-3xl bg-neutral-50 p-4">
         <Ring value={logged.length ? hits / logged.length : 0} size={92}>
           <p className="font-display text-3xl leading-none font-extrabold">{logged.length ? `${hits}/${logged.length}` : '—'}</p>
           <p className="mt-0.5 text-[9px] leading-tight font-semibold tracking-wider text-neutral-500 uppercase">
-            giorni
+            {t.nutrition.history.days}
             <br />
-            in target
+            {t.nutrition.history.onTarget}
           </p>
         </Ring>
         <div className="min-w-0 flex-1 space-y-2">
           <div>
-            <p className="text-[11px] font-semibold tracking-wider text-neutral-500 uppercase">Media al giorno</p>
+            <p className="text-[11px] font-semibold tracking-wider text-neutral-500 uppercase">{t.nutrition.history.dailyAverage}</p>
             <p className="text-sm text-neutral-500">
               <b className="font-display text-3xl leading-none font-extrabold text-neutral-900">{avg ?? '—'}</b> kcal
             </p>
           </div>
           {avgTarget && (
             <p className="text-xs text-neutral-500">
-              Obiettivo <b className="font-semibold text-neutral-800">{avgTarget} kcal</b>
+              {t.nutrition.target} <b className="font-semibold text-neutral-800">{avgTarget} kcal</b>
             </p>
           )}
-          <p className="text-[11px] text-neutral-400">In target = entro ±10%. Oggi conta da domani.</p>
+          <p className="text-[11px] text-neutral-400">{t.nutrition.history.note}</p>
         </div>
       </div>
 
@@ -78,8 +79,8 @@ function History() {
             <Row
               key={date}
               link
-              title={WEEKDAYS[i]!.slice(0, 3)}
-              mark={date === today ? 'Oggi' : undefined}
+              title={WEEKDAYS_SHORT[i]!}
+              mark={date === today ? t.common.today : undefined}
               dim={date > today}
               detail={
                 d ? (
@@ -94,7 +95,7 @@ function History() {
                 ) : date > today ? (
                   shortDate(date)
                 ) : (
-                  `${shortDate(date)} · niente registrato`
+                  `${shortDate(date)} · ${t.nutrition.history.nothingLogged}`
                 )
               }
               value={

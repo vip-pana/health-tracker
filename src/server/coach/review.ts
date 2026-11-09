@@ -3,8 +3,9 @@ import { db } from '../db/client'
 import { bodyWeights, diaryDays, diaryEntries, workoutSessions, workoutSets } from '../db/schema'
 import { profileSnapshot, serverToday } from '../profile'
 import { activeProgramId, loadProgram } from '../training'
-import { addDays } from '../../shared/nutrition'
+import { addDays, type MealSlot } from '../../shared/nutrition'
 import { uid } from '../auth/user'
+import { coachText } from './texts'
 
 const KCAL_PER_KG = 7700
 // One review never moves the target by more than this.
@@ -89,6 +90,7 @@ export function reviewFacts(today = serverToday()) {
   const programId = activeProgramId()
   const plannedSessions = programId ? (loadProgram(programId)?.days.length ?? 0) : null
 
+  const say = coachText().review
   const notes: string[] = []
   let weeklyChangeKg: number | null = null
   let observedTdee: number | null = null
@@ -116,40 +118,30 @@ export function reviewFacts(today = serverToday()) {
     const gap = weeklyChangeKg - expected // >0: gaining more / losing less than planned
     const adherent = last.avgKcal !== null && Math.abs(last.avgKcal - targets.kcalTarget) <= targets.kcalTarget * 0.1 && last.loggedDays >= 5
     if (!adherent) {
-      notes.push('Aderenza al target insufficiente o pochi giorni registrati: prima di cambiare il target conviene rispettare quello attuale.')
+      notes.push(say.lowAdherence)
     } else if (Math.abs(gap) >= 0.2) {
       // Correct by the energy the gap represents, capped per review, never below BMR.
       const step = Math.max(-MAX_STEP, Math.min(MAX_STEP, Math.round((-gap * KCAL_PER_KG) / 7 / 10) * 10))
       suggestedKcalTarget = Math.max(targets.bmr, targets.kcalTarget + step)
-      notes.push(
-        `Peso ${weeklyChangeKg > 0 ? '+' : ''}${weeklyChangeKg} kg/settimana contro ${expected > 0 ? '+' : ''}${expected} attesi con buona aderenza: target ${step > 0 ? '+' : ''}${suggestedKcalTarget - targets.kcalTarget} kcal.`,
-      )
+      notes.push(say.offPace(weeklyChangeKg, expected, suggestedKcalTarget - targets.kcalTarget))
     } else {
-      notes.push("Andamento del peso in linea con l'obiettivo: il target resta invariato.")
+      notes.push(say.onPace)
     }
   } else {
-    notes.push("Servono pesate in entrambe le ultime due settimane per valutare l'andamento del peso.")
+    notes.push(say.needWeights)
   }
-  if (targets && last.avgProtein !== null && last.avgProtein < targets.protein * 0.85)
-    notes.push(`Proteine medie ${last.avgProtein} g contro ${targets.protein} g di target.`)
-  if (last.estimatedMeals > 0)
-    notes.push(
-      `${last.estimatedMeals} ${last.estimatedMeals === 1 ? 'pasto stimato' : 'pasti stimati'} dall'AI (ristorante o simili): le kcal di quei pasti sono approssimate.`,
-    )
+  if (targets && last.avgProtein !== null && last.avgProtein < targets.protein * 0.85) notes.push(say.lowProtein(last.avgProtein, targets.protein))
+  if (last.estimatedMeals > 0) notes.push(say.estimated(last.estimatedMeals))
   if (last.daysWithSkip > 0) {
     const which = Object.entries(last.skippedMeals)
-      .map(([slot, n]) => `${slot} ×${n}`)
+      .map(([slot, n]) => `${coachText().slots[slot as MealSlot] ?? slot} ×${n}`)
       .join(', ')
     const short = last.skipDaysAvgKcal !== null && last.skipDaysAvgTarget !== null && last.skipDaysAvgKcal < last.skipDaysAvgTarget * 0.9
-    notes.push(
-      short
-        ? `Pasti saltati (${which}): in quei giorni ${last.skipDaysAvgKcal} kcal contro ${last.skipDaysAvgTarget} di target, le kcal non vengono recuperate: pasti rimanenti più abbondanti, proteine prima di tutto.`
-        : `Pasti saltati (${which}), ma le kcal di quei giorni sono state recuperate: va bene così.`,
-    )
+    notes.push(short ? say.skippedShort(which, last.skipDaysAvgKcal!, last.skipDaysAvgTarget!) : say.skippedOk(which))
   }
-  if (plannedSessions !== null && last.sessions < plannedSessions) notes.push(`${last.sessions} sessioni fatte su ${plannedSessions} previste.`)
-  if (last.avgRpe !== null && last.avgRpe >= 9) notes.push(`Fatica media alta (RPE ${last.avgRpe}): valutare uno scarico.`)
-  if (prev.km && last.km && last.km > prev.km * 1.1) notes.push(`Corsa: ${last.km} km contro ${prev.km} della settimana prima (oltre +10%).`)
+  if (plannedSessions !== null && last.sessions < plannedSessions) notes.push(say.sessions(last.sessions, plannedSessions))
+  if (last.avgRpe !== null && last.avgRpe >= 9) notes.push(say.highRpe(last.avgRpe))
+  if (prev.km && last.km && last.km > prev.km * 1.1) notes.push(say.running(last.km, prev.km))
 
   return {
     lastWeek: last,

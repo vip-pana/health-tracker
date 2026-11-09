@@ -119,5 +119,6 @@ describe('plans API', () => {
     expect(shopAmount(173, { baseUnit: 'g', pieceLabel: null, pieceSize: null })).toBe('180 g')
     expect(shopAmount(1210, { baseUnit: 'g', pieceLabel: 'fetta', pieceSize: 40 })).toBe('1,25 kg')
     expect(shopAmount(1400, { baseUnit: 'ml', pieceLabel: null, pieceSize: null })).toBe('1,4 l')
+    expect(shopAmount(1210, { baseUnit: 'g', pieceLabel: null, pieceSize: null }, 'en-GB')).toBe('1.25 kg')
   })
 })

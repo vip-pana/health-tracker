@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { InferRequestType } from 'hono/client'
 import { api, unwrap } from './api'
 import { isNative } from './native'
+import { t } from './i18n'
 
 /*
   Rest-timer notifications. When the app goes to background the rest timer asks for a notification at
@@ -100,7 +101,7 @@ const idOf = (tag: string) => [...tag].reduce((h, ch) => (h * 31 + ch.charCodeAt
 export async function testPush() {
   if (!isNative) return (await api.push.test.$post()).json()
   await LocalNotifications.schedule({
-    notifications: [{ id: idOf('test'), title: 'NunMollapp', body: 'Le notifiche funzionano', schedule: { at: new Date(Date.now() + 1500) } }],
+    notifications: [{ id: idOf('test'), title: 'NunMollapp', body: t.shell.testPush, schedule: { at: new Date(Date.now() + 1500) } }],
   })
 }
 

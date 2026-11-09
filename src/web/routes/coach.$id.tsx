@@ -5,17 +5,35 @@ import { Prep } from '@/web/components/Prep'
 import { Sheet } from '@/web/components/Sheet'
 import { Button, Loading, Segmented } from '@/web/components/ui'
 import { WAITS, Waiting } from '@/web/components/Waiting'
-import { SLOT_LABELS, type MealSlot } from '@/shared/nutrition'
-import { LEVELS, PLACE_LABELS, inLevel, type Level, type Place } from '@/shared/training'
-import { STATUS_LABELS, useApprove, useDiscard, useProposal, useRetry, type NutritionDraft, type Proposal, type TrainingDraft } from '@/web/lib/coach'
+import type { MealSlot } from '@/shared/nutrition'
+import { LEVELS, inLevel, type Level, type Place } from '@/shared/training'
+import {
+  STATUS_LABELS,
+  proposalError,
+  useApprove,
+  useDiscard,
+  useProposal,
+  useRetry,
+  type NutritionDraft,
+  type Proposal,
+  type TrainingDraft,
+} from '@/web/lib/coach'
 import { todayISO } from '@/web/lib/diary'
-import { WEEKDAYS, useActivePlan } from '@/web/lib/plans'
+import { intl, t } from '@/web/lib/i18n'
+import { useActivePlan } from '@/web/lib/plans'
 import { useProfile } from '@/web/lib/profile'
 import { targetLabel, useExercises, usePlaceResolver, useTrainingToday } from '@/web/lib/training'
 
 export const Route = createFileRoute('/coach/$id')({ component: ProposalPage })
 
 type Exercise = { id: number; name: string; kind: string }
+
+// Weekday 1-7 (1 = Monday) in the app's language, capitalised (1 Jan 2024 was a Monday). Inside a
+// sentence use weekdayFormat.long as it is ("lunedì", "Monday").
+const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
+const weekdayFormat = { long: new Intl.DateTimeFormat(intl, { weekday: 'long' }), short: new Intl.DateTimeFormat(intl, { weekday: 'short' }) }
+const dayName = (n: number, style: 'long' | 'short' = 'long') => capital(weekdayFormat[style].format(new Date(2024, 0, n)).replace('.', ''))
+const WEEK = [1, 2, 3, 4, 5, 6, 7]
 
 /*
   A draft on one screen: a summary card (why, warnings, what changes) and one card per training
@@ -31,14 +49,14 @@ function ProposalPage() {
   const [sheet, setSheet] = useState<{ title: string; body: ReactNode } | null>(null)
 
   if (isLoading) return <Loading />
-  if (!data) return <p className="text-sm text-red-600">Proposta non trovata.</p>
+  if (!data) return <p className="text-sm text-red-600">{t.coach.proposal.notFound}</p>
 
   const back = (
     <Link to="/coach/chat" className="shrink-0 rounded-full bg-neutral-100 px-4 py-2 text-xs font-bold tracking-wide uppercase">
-      ← Chat
+      {t.coach.proposal.backToChat}
     </Link>
   )
-  const title = data.kind === 'scheda' ? 'Scheda proposta' : 'Piano proposto'
+  const title = data.kind === 'scheda' ? t.coach.proposal.titleProgram : t.coach.proposal.titlePlan
 
   if (data.status === 'in_corso' || data.status === 'errore' || data.draft == null)
     return (
@@ -46,7 +64,7 @@ function ProposalPage() {
         {data.status === 'in_corso' ? (
           <div className="space-y-3">
             <Waiting {...WAITS[data.kind]} startedAt={data.createdAt} />
-            <p className="text-center text-xs text-neutral-500">Puoi lasciare la pagina: la bozza ti aspetta in chat.</p>
+            <p className="text-center text-xs text-neutral-500">{t.coach.proposal.canLeave}</p>
           </div>
         ) : (
           <Failed p={data} />
@@ -57,7 +75,7 @@ function ProposalPage() {
   const byId = new Map((catalog ?? []).map((e) => [e.id, e]))
   const summary: Page = {
     key: 'summary',
-    label: 'Sintesi',
+    label: t.coach.proposal.summary,
     content: <Summary p={data} open={setSheet} />,
   }
   const pages: Page[] =
@@ -66,17 +84,17 @@ function ProposalPage() {
           summary,
           ...(data.draft as TrainingDraft).days.map((day, i) => ({
             key: `day-${i}`,
-            label: day.weekday ? WEEKDAYS[day.weekday - 1]!.slice(0, 3) : `G${i + 1}`,
+            label: day.weekday ? dayName(day.weekday, 'short') : t.coach.proposal.dayShort(i + 1),
             content: <DayCard day={day} minutes={(data.draft as TrainingDraft).estimatedMinutes[i]} byId={byId} />,
           })),
         ]
       : [
           summary,
           // The week as it would be eaten: one card per day, Monday to Sunday.
-          ...WEEKDAYS.map((w, i) => ({
-            key: `day-${i + 1}`,
-            label: w.slice(0, 3),
-            content: <DayMenu d={data.draft as NutritionDraft} weekday={i + 1} />,
+          ...WEEK.map((w) => ({
+            key: `day-${w}`,
+            label: dayName(w, 'short'),
+            content: <DayMenu d={data.draft as NutritionDraft} weekday={w} />,
           })),
         ]
 
@@ -88,7 +106,7 @@ function ProposalPage() {
           {(approve.error || discard.error) && <p className="text-sm text-red-600">{(approve.error ?? discard.error)!.message}</p>}
           <div className="flex gap-2">
             <Button variant="secondary" disabled={discard.isPending} onClick={() => discard.mutate(data.id)}>
-              Scarta
+              {t.coach.proposal.discard}
             </Button>
             <Button
               className="flex-1"
@@ -100,7 +118,7 @@ function ProposalPage() {
                 })
               }
             >
-              Approva e attiva
+              {t.coach.proposal.approve}
             </Button>
           </div>
         </div>
@@ -111,10 +129,10 @@ function ProposalPage() {
           params={data.kind === 'scheda' ? { id: String(data.appliedId) } : undefined}
           className="block rounded-full bg-neutral-100 py-3 text-center text-sm font-bold tracking-wide uppercase"
         >
-          Approvata · apri {data.kind === 'scheda' ? 'la scheda' : 'il piano'}
+          {t.coach.proposal.approved(data.kind === 'scheda')}
         </Link>
       )}
-      {data.status === 'scartata' && <p className="text-center text-sm text-neutral-500">Proposta scartata.</p>}
+      {data.status === 'scartata' && <p className="text-center text-sm text-neutral-500">{t.coach.proposal.discarded}</p>}
       {sheet && (
         <Sheet title={sheet.title} onClose={() => setSheet(null)}>
           {sheet.body}
@@ -126,28 +144,36 @@ function ProposalPage() {
 
 // --- Summary
 
-// "All'aperto: "X" non ha un'alternativa…" repeated for many exercises → one line per place.
-function groupWarnings(warnings: string[]) {
+// Exercises with no alternative at a place → one line per place. Since 2026-11-09 they come as data
+// (draft.noAlternative); older drafts carry them as Italian warnings ("Casa: "X" non ha un'alternativa…").
+function groupWarnings(p: Proposal) {
   const groups = new Map<string, string[]>()
+  const add = (place: string, name: string) => groups.set(place, [...(groups.get(place) ?? []), name])
+  if (p.kind === 'scheda') for (const m of (p.draft as TrainingDraft).noAlternative ?? []) add(t.labels.places[m.place], m.exercise)
   const other: string[] = []
-  for (const w of warnings) {
+  for (const w of p.warnings) {
     const m = w.match(/^(.+?): "(.+?)" non ha un'alternativa/)
-    if (m) groups.set(m[1]!, [...(groups.get(m[1]!) ?? []), m[2]!])
-    else other.push(w.replace(/^Non risolto: /, ''))
+    if (m) add(m[1]!, m[2]!)
+    else other.push(w.replace(/^(Non risolto|Unresolved): /, ''))
   }
   return [
-    ...[...groups].map(([place, names]) => ({
-      title: `${place}: ${names.length} ${names.length === 1 ? 'esercizio' : 'esercizi'} senza alternativa`,
-      items: names,
-    })),
+    ...[...groups].map(([place, names]) => ({ title: t.coach.proposal.noAlternative(place, names.length), items: names })),
     ...other.map((w) => ({ title: w, items: [] as string[] })),
   ]
 }
 
+// The season a plan was made for: from its month when the draft has it, else the stored Italian text.
+function seasonLabel(d: NutritionDraft) {
+  if (!d.month) return d.season
+  const m = d.month
+  const season = m === 12 || m <= 2 ? 'inverno' : m <= 5 ? 'primavera' : m <= 8 ? 'estate' : 'autunno'
+  return `${t.coach.proposal.seasons[season]} · ${new Intl.DateTimeFormat(intl, { month: 'long' }).format(new Date(2024, m - 1, 1))}`
+}
+
 function Summary({ p, open }: { p: Proposal; open: (s: { title: string; body: ReactNode }) => void }) {
   const changes = useChanges(p)
-  const warnings = groupWarnings(p.warnings)
-  const t = p.kind === 'scheda' ? (p.draft as TrainingDraft) : null
+  const warnings = groupWarnings(p)
+  const tr = p.kind === 'scheda' ? (p.draft as TrainingDraft) : null
   const n = p.kind === 'piano_alimentare' ? (p.draft as NutritionDraft) : null
 
   return (
@@ -156,18 +182,21 @@ function Summary({ p, open }: { p: Proposal; open: (s: { title: string; body: Re
       <div className="shrink-0 space-y-2 rounded-3xl bg-neutral-50 p-4">
         <p className="text-[11px] font-bold tracking-wider text-accent-600 uppercase">
           {STATUS_LABELS[p.status]}
-          {p.origin === 'revisione' ? ' · revisione' : ''}
+          {p.origin === 'revisione' ? ` · ${t.coach.review}` : ''}
         </p>
-        <p className="font-display text-3xl leading-none font-extrabold uppercase">{t?.name ?? n?.name}</p>
+        <p className="font-display text-3xl leading-none font-extrabold uppercase">{tr?.name ?? n?.name}</p>
         <p className="text-sm text-neutral-500">
-          {t
-            ? [t.goal, t.weeks && `${t.weeks} settimane`, `${t.days.length} giorni`].filter(Boolean).join(' · ')
-            : n && [`${n.kcalTarget} kcal · P ${n.protein} · C ${n.carbs} · G ${n.fat} g`, n.season && `di stagione: ${n.season}`].filter(Boolean).join(' · ')}
+          {tr
+            ? [tr.goal, tr.weeks && t.coach.proposal.weeks(tr.weeks), t.coach.proposal.days(tr.days.length)].filter(Boolean).join(' · ')
+            : n &&
+              [t.coach.proposal.macros(n.kcalTarget, n.protein, n.carbs, n.fat), seasonLabel(n) && t.coach.proposal.inSeason(seasonLabel(n)!)]
+                .filter(Boolean)
+                .join(' · ')}
         </p>
         {p.request && <p className="text-sm">“{p.request}”</p>}
       </div>
 
-      {p.explanation && <Explanation text={p.explanation} onOpen={() => open({ title: 'Perché', body: <Why p={p} /> })} />}
+      {p.explanation && <Explanation text={p.explanation} onOpen={() => open({ title: t.coach.proposal.why, body: <Why p={p} /> })} />}
 
       {warnings.length > 0 && (
         <button
@@ -175,7 +204,7 @@ function Summary({ p, open }: { p: Proposal; open: (s: { title: string; body: Re
           className="block w-full shrink-0 space-y-1 rounded-2xl bg-amber-50 p-4 text-left text-sm text-amber-700"
           onClick={() =>
             open({
-              title: 'Avvisi',
+              title: t.coach.proposal.warnings,
               body: (
                 <ul className="space-y-3">
                   {warnings.map((w) => (
@@ -184,19 +213,19 @@ function Summary({ p, open }: { p: Proposal; open: (s: { title: string; body: Re
                       {w.items.length > 0 && <p>{w.items.join(', ')}</p>}
                     </li>
                   ))}
-                  {warnings.some((w) => w.items.length) && <li className="text-xs">Aggiungi l'attrezzatura nel profilo oppure saltali quando ti alleni lì.</li>}
+                  {warnings.some((w) => w.items.length) && <li className="text-xs">{t.coach.proposal.noAlternativeHint}</li>}
                 </ul>
               ),
             })
           }
         >
-          <OpenHead title={`⚠ ${warnings.length === 1 ? '1 avviso' : `${warnings.length} avvisi`}`} />
+          <OpenHead title={`⚠ ${t.coach.proposal.warningCount(warnings.length)}`} />
           {warnings.slice(0, 2).map((w) => (
             <p key={w.title} className="line-clamp-1">
               {w.title}
             </p>
           ))}
-          {warnings.length > 2 && <p className="text-xs">e altri {warnings.length - 2}</p>}
+          {warnings.length > 2 && <p className="text-xs">{t.coach.proposal.moreWarnings(warnings.length - 2)}</p>}
         </button>
       )}
 
@@ -206,7 +235,7 @@ function Summary({ p, open }: { p: Proposal; open: (s: { title: string; body: Re
           className="block w-full shrink-0 rounded-2xl bg-neutral-50 p-4 text-left text-sm"
           onClick={() =>
             open({
-              title: 'Alimenti che il coach non ha trovato',
+              title: t.coach.proposal.missingTitle,
               body: (
                 <ul className="space-y-2">
                   {n.missingProducts.map((m) => (
@@ -220,7 +249,7 @@ function Summary({ p, open }: { p: Proposal; open: (s: { title: string; body: Re
             })
           }
         >
-          <OpenHead title={`${n.missingProducts.length} alimenti non trovati`} />
+          <OpenHead title={t.coach.proposal.missingCount(n.missingProducts.length)} />
           <p className="line-clamp-1 text-xs text-neutral-500">{n.missingProducts.map((m) => m.name).join(', ')}</p>
         </button>
       )}
@@ -231,7 +260,7 @@ function Summary({ p, open }: { p: Proposal; open: (s: { title: string; body: Re
           disabled={!changes.length}
           onClick={() =>
             open({
-              title: 'Cosa cambia',
+              title: t.coach.proposal.changesTitle,
               body: (
                 <ul className="space-y-4">
                   {changes.map((c) => (
@@ -252,7 +281,7 @@ function Summary({ p, open }: { p: Proposal; open: (s: { title: string; body: Re
           }
           className="block w-full shrink-0 rounded-2xl bg-accent-50 p-4 text-left text-sm ring-1 ring-accent-200"
         >
-          <OpenHead title="Cosa cambia rispetto a ora" hideOpen={!changes.length} />
+          <OpenHead title={t.coach.proposal.changesHead} hideOpen={!changes.length} />
           {changes.length ? (
             <ul className="mt-1 space-y-0.5">
               {changes.slice(0, 3).map((c) => (
@@ -261,10 +290,10 @@ function Summary({ p, open }: { p: Proposal; open: (s: { title: string; body: Re
                   {c.items.length > 0 && <span className="text-neutral-500">: {c.items.join(', ')}</span>}
                 </li>
               ))}
-              {changes.length > 3 && <li className="text-xs text-neutral-500">e altre {changes.length - 3} modifiche</li>}
+              {changes.length > 3 && <li className="text-xs text-neutral-500">{t.coach.proposal.moreChanges(changes.length - 3)}</li>}
             </ul>
           ) : (
-            <p className="text-neutral-600">Struttura uguale: cambiano solo quantità o dettagli.</p>
+            <p className="text-neutral-600">{t.coach.proposal.sameStructure}</p>
           )}
         </button>
       )}
@@ -287,7 +316,7 @@ function Explanation({ text, onOpen }: { text: string; onOpen: () => void }) {
   }, [text])
   return (
     <button type="button" className="relative flex min-h-28 flex-1 flex-col gap-1 rounded-2xl bg-neutral-50 p-4 text-left" onClick={onOpen}>
-      <OpenHead title="Perché" />
+      <OpenHead title={t.coach.proposal.why} />
       <p ref={box} className="min-h-0 flex-1 overflow-hidden text-sm leading-relaxed whitespace-pre-line text-neutral-600">
         {text}
       </p>
@@ -301,7 +330,7 @@ function OpenHead({ title, hideOpen }: { title: string; hideOpen?: boolean }) {
   return (
     <span className="flex items-baseline justify-between gap-3">
       <span className="min-w-0 truncate font-semibold">{title}</span>
-      {!hideOpen && <span className="shrink-0 text-[11px] font-bold tracking-wide text-accent-700 uppercase">Apri ›</span>}
+      {!hideOpen && <span className="shrink-0 text-[11px] font-bold tracking-wide text-accent-700 uppercase">{t.coach.proposal.open}</span>}
     </span>
   )
 }
@@ -313,7 +342,7 @@ function Why({ p }: { p: Proposal }) {
       <p className="leading-relaxed whitespace-pre-line">{p.explanation}</p>
       {notes && <p className="leading-relaxed whitespace-pre-line text-neutral-500">{notes}</p>}
       <details className="text-xs">
-        <summary className="cursor-pointer">Cosa è stato inviato al modello ({p.model})</summary>
+        <summary className="cursor-pointer">{t.coach.proposal.sent(p.model)}</summary>
         <pre className="mt-2 max-h-72 overflow-auto rounded bg-neutral-100 p-2 break-words whitespace-pre-wrap">{JSON.stringify(p.sent, null, 1)}</pre>
       </details>
     </div>
@@ -338,33 +367,33 @@ function DayCard({ day, minutes, byId }: { day: TrainingDraft['days'][number]; m
   const place = chosen ?? places[0] ?? null
   const resolve = usePlaceResolver(place)
   const rows = day.exercises.filter((e) => inLevel({ minLevel: e.minLevel ?? 1, maxLevel: e.maxLevel ?? 3 }, level))
-  const resolved = resolve(rows.map((e) => ({ exerciseId: e.exerciseId, name: byId.get(e.exerciseId)?.name ?? `Esercizio #${e.exerciseId}` })))
+  const resolved = resolve(rows.map((e) => ({ exerciseId: e.exerciseId, name: byId.get(e.exerciseId)?.name ?? t.coach.proposal.exercise(e.exerciseId) })))
   const skipped = resolved.filter((r) => r.missing).length
   return (
     <div className="space-y-2">
       <div>
         <p className="font-display text-3xl leading-none font-extrabold uppercase">{day.name}</p>
-        {day.weekday && <p className="mt-1 text-xs font-semibold tracking-wider text-neutral-500 uppercase">{WEEKDAYS[day.weekday - 1]}</p>}
+        {day.weekday && <p className="mt-1 text-xs font-semibold tracking-wider text-neutral-500 uppercase">{dayName(day.weekday)}</p>}
       </div>
       <Segmented
         value={String(level)}
-        options={LEVELS.map((l) => ({ value: String(l.value), label: `${l.label}${minutes ? ` ${minutes[l.value]}′` : ''}` }))}
+        options={LEVELS.map((l) => ({ value: String(l.value), label: `${t.labels.levels[l.value]}${minutes ? ` ${minutes[l.value]}′` : ''}` }))}
         onChange={(v) => setLevel(Number(v) as Level)}
       />
       {/* One program for all places: the app swaps exercises for the place you train in. */}
       {places.length > 1 && place && (
-        <Segmented value={place} options={places.map((p) => ({ value: p, label: PLACE_LABELS[p] }))} onChange={(v) => setPlace(v as Place)} />
+        <Segmented value={place} options={places.map((p) => ({ value: p, label: t.labels.places[p] }))} onChange={(v) => setPlace(v as Place)} />
       )}
-      {skipped > 0 && <p className="text-xs text-amber-600">{skipped} da saltare qui: manca l'attrezzatura e non c'è un'alternativa.</p>}
+      {skipped > 0 && <p className="text-xs text-amber-600">{t.coach.proposal.skipHere(skipped)}</p>}
       <ol className="divide-y divide-neutral-200 rounded-3xl bg-neutral-50 px-4">
         {rows.map((e, i) => {
           const ex = byId.get(e.exerciseId)
-          const planned = ex?.name ?? `Esercizio #${e.exerciseId}`
+          const planned = ex?.name ?? t.coach.proposal.exercise(e.exerciseId)
           const here = resolved[i]!
           const note = here.insteadOf
-            ? `al posto di ${here.insteadOf}`
+            ? t.coach.proposal.insteadOf(here.insteadOf)
             : here.missing
-              ? 'da saltare: manca l’attrezzatura'
+              ? t.coach.proposal.skipNoEquipment
               : (e.cardioType ?? usefulNote(e.notes, planned))
           return (
             <li key={`${e.exerciseId}-${i}`} className={here.missing ? 'flex items-center gap-3 py-2 opacity-50' : 'flex items-center gap-3 py-2'}>
@@ -391,7 +420,7 @@ function DayCard({ day, minutes, byId }: { day: TrainingDraft['days'][number]; m
             </li>
           )
         })}
-        {!rows.length && <li className="py-3 text-sm text-neutral-500">Nessun esercizio in questa versione.</li>}
+        {!rows.length && <li className="py-3 text-sm text-neutral-500">{t.coach.proposal.noExercises}</li>}
       </ol>
     </div>
   )
@@ -412,20 +441,20 @@ function DayMenu({ d, weekday }: { d: NutritionDraft; weekday: number }) {
     return { slot, today, others: d.options.filter((o) => o.mealSlot === slot && o !== today) }
   })
   const day = meals.reduce(
-    (t, m) => ({
-      kcal: t.kcal + (m.today?.totals.kcal ?? 0),
-      protein: t.protein + (m.today?.totals.protein ?? 0),
-      carbs: t.carbs + (m.today?.totals.carbs ?? 0),
-      fat: t.fat + (m.today?.totals.fat ?? 0),
+    (sum, m) => ({
+      kcal: sum.kcal + (m.today?.totals.kcal ?? 0),
+      protein: sum.protein + (m.today?.totals.protein ?? 0),
+      carbs: sum.carbs + (m.today?.totals.carbs ?? 0),
+      fat: sum.fat + (m.today?.totals.fat ?? 0),
     }),
     { kcal: 0, protein: 0, carbs: 0, fat: 0 },
   )
   return (
     <div className="space-y-2">
       <div>
-        <p className="font-display text-3xl leading-none font-extrabold uppercase">{WEEKDAYS[weekday - 1]}</p>
+        <p className="font-display text-3xl leading-none font-extrabold uppercase">{dayName(weekday)}</p>
         <p className="mt-1 text-xs font-semibold tracking-wider text-neutral-500 uppercase">
-          ~{Math.round(day.kcal)} kcal · P {Math.round(day.protein)} · C {Math.round(day.carbs)} · G {Math.round(day.fat)}
+          {t.coach.proposal.dayMacros(Math.round(day.kcal), Math.round(day.protein), Math.round(day.carbs), Math.round(day.fat))}
         </p>
       </div>
       <ul className="space-y-2">
@@ -433,11 +462,9 @@ function DayMenu({ d, weekday }: { d: NutritionDraft; weekday: number }) {
           <li key={m.slot}>
             <button type="button" onClick={() => setOpen(m)} className="block w-full space-y-1.5 rounded-2xl bg-neutral-50 p-3.5 text-left">
               <span className="flex items-baseline justify-between gap-3">
-                <span className="text-[11px] font-bold tracking-wider text-accent-600 uppercase">{SLOT_LABELS[m.slot]}</span>
+                <span className="text-[11px] font-bold tracking-wider text-accent-600 uppercase">{t.labels.slots[m.slot]}</span>
                 {m.others.length > 0 && (
-                  <span className="shrink-0 text-[11px] font-bold tracking-wide text-accent-700 uppercase">
-                    +{m.others.length} {m.others.length === 1 ? 'piatto' : 'piatti'} ›
-                  </span>
+                  <span className="shrink-0 text-[11px] font-bold tracking-wide text-accent-700 uppercase">{t.coach.proposal.moreDishes(m.others.length)}</span>
                 )}
               </span>
               {m.today ? <DishBody dish={m.today} /> : <span className="block text-sm text-neutral-500">—</span>}
@@ -446,16 +473,18 @@ function DayMenu({ d, weekday }: { d: NutritionDraft; weekday: number }) {
         ))}
       </ul>
       {open && (
-        <Sheet title={SLOT_LABELS[open.slot]} onClose={() => setOpen(null)}>
+        <Sheet title={t.labels.slots[open.slot]} onClose={() => setOpen(null)}>
           {open.today && (
             <div className="space-y-1.5">
-              <p className="text-[11px] font-bold tracking-wider text-accent-600 uppercase">Previsto {WEEKDAYS[weekday - 1]!.toLowerCase()}</p>
+              <p className="text-[11px] font-bold tracking-wider text-accent-600 uppercase">
+                {t.coach.proposal.plannedOn(weekdayFormat.long.format(new Date(2024, 0, weekday)))}
+              </p>
               <DishBody dish={open.today} withPrep />
             </div>
           )}
           {open.others.length > 0 && (
             <div className="space-y-3 border-t border-neutral-200 pt-3">
-              <p className="text-[11px] font-bold tracking-wider text-neutral-500 uppercase">Altri piatti · stesse calorie, scambiabili qualsiasi giorno</p>
+              <p className="text-[11px] font-bold tracking-wider text-neutral-500 uppercase">{t.coach.proposal.otherDishes}</p>
               {open.others.map((o) => (
                 <DishBody key={o.name} dish={o} withPrep />
               ))}
@@ -493,6 +522,7 @@ function DishBody({ dish, withPrep }: { dish: Dish; withPrep?: boolean }) {
 // --- What approving would change, compared with what is active now (null: nothing to compare).
 
 type Change = { title: string; items: string[] }
+const C = t.coach.proposal.changes
 
 function useChanges(p: Proposal): Change[] | null {
   const plan = useActivePlan()
@@ -507,22 +537,21 @@ function useChanges(p: Proposal): Change[] | null {
     const cur = plan.data
     if (!cur) return null
     const d = p.draft as NutritionDraft
-    if (targets && targets.kcalTarget !== d.kcalTarget)
-      lines.push({ title: `Target ${targets.kcalTarget} → ${d.kcalTarget} kcal`, items: ['aggiustamento del coach sul target del profilo'] })
+    if (targets && targets.kcalTarget !== d.kcalTarget) lines.push({ title: C.target(targets.kcalTarget, d.kcalTarget), items: [C.targetWhy] })
     const before = new Set(cur.slots.flatMap((s) => s.options.map((o) => o.name)))
     const after = new Set(d.options.map((o) => o.name))
     const added = [...after].filter((x) => !before.has(x))
     const removed = [...before].filter((x) => !after.has(x))
-    if (added.length) lines.push({ title: `${added.length} nuove opzioni`, items: added })
-    if (removed.length) lines.push({ title: `${removed.length} opzioni tolte`, items: removed })
+    if (added.length) lines.push({ title: C.added(added.length), items: added })
+    if (removed.length) lines.push({ title: C.removed(removed.length), items: removed })
   } else {
     const cur = training.data?.program
     if (!cur) return null
     const d = p.draft as TrainingDraft
-    if (cur.days.length !== d.days.length) lines.push({ title: `Giorni: ${cur.days.length} → ${d.days.length}`, items: [] })
+    if (cur.days.length !== d.days.length) lines.push({ title: C.days(cur.days.length, d.days.length), items: [] })
     d.days.forEach((day, i) => {
       const old = cur.days.find((x) => x.name === day.name) ?? cur.days[i]
-      if (!old) return lines.push({ title: `Nuovo giorno: ${day.name}`, items: day.exercises.map((e) => name(e.exerciseId)) })
+      if (!old) return lines.push({ title: C.newDay(day.name), items: day.exercises.map((e) => name(e.exerciseId)) })
       const was = new Set(old.exercises.map((e) => e.exerciseId))
       const now = new Set(day.exercises.map((e) => e.exerciseId))
       const add = [...now].filter((x) => !was.has(x)).map(name)
@@ -541,13 +570,11 @@ function Failed({ p }: { p: Proposal }) {
   return (
     <div className="flex flex-1 flex-col gap-3">
       <div className="space-y-2 rounded-3xl bg-neutral-50 p-5">
-        <p className="text-[11px] font-bold tracking-wider text-red-600 uppercase">Non è andata</p>
-        <p className="font-display text-3xl leading-none font-extrabold uppercase">Il coach non è riuscito a preparare la proposta</p>
-        <p className="text-sm text-neutral-600">{p.error ?? 'Nessuna proposta.'}</p>
-        {p.request && <p className="text-xs text-neutral-500 italic">Avevi chiesto: “{p.request}”</p>}
-        <p className="text-xs text-neutral-500">
-          Di solito è un problema momentaneo del servizio AI: riprovare rifà la stessa richiesta e conta come una proposta del giorno.
-        </p>
+        <p className="text-[11px] font-bold tracking-wider text-red-600 uppercase">{t.coach.proposal.failedLabel}</p>
+        <p className="font-display text-3xl leading-none font-extrabold uppercase">{t.coach.proposal.failedTitle}</p>
+        <p className="text-sm text-neutral-600">{proposalError(p.error) ?? t.coach.proposal.noProposal}</p>
+        {p.request && <p className="text-xs text-neutral-500 italic">{t.coach.proposal.youAsked(p.request)}</p>}
+        <p className="text-xs text-neutral-500">{t.coach.proposal.failedHint}</p>
       </div>
       {(retry.error || discard.error) && <p className="text-sm text-red-600">{(retry.error ?? discard.error)!.message}</p>}
       <Button
@@ -560,7 +587,7 @@ function Failed({ p }: { p: Proposal }) {
             .catch(() => {})
         }
       >
-        {retry.isPending ? 'Riprovo…' : 'Riprova'}
+        {retry.isPending ? t.coach.proposal.retrying : t.common.retry}
       </Button>
       {p.status === 'errore' && (
         <button
@@ -574,7 +601,7 @@ function Failed({ p }: { p: Proposal }) {
               .catch(() => {})
           }
         >
-          Lascia perdere
+          {t.coach.proposal.giveUp}
         </button>
       )}
     </div>

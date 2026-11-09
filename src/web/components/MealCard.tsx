@@ -1,7 +1,7 @@
 import { Row } from './OneScreen'
 import { Sheet } from './Sheet'
 import { useState } from 'react'
-import { SLOT_LABELS, sumMacros, type MealSlot, type OptionFit } from '@/shared/nutrition'
+import { sumMacros, type MealSlot, type OptionFit } from '@/shared/nutrition'
 import { useAddEntries, useDeleteEntry, useSkipMeal, useUpdateEntry, type DiaryEntry } from '@/web/lib/diary'
 import { buzz } from '@/web/lib/haptics'
 import { parseDecimal } from '@/web/lib/num'
@@ -13,6 +13,7 @@ import { ItemsEditor, rowMacros, rowsFromItems, rowsValid, type ItemRow } from '
 import { QuantityInput } from './QuantityInput'
 import { Button, Field, Input, Macros } from './ui'
 import { ask } from '@/web/components/Confirm'
+import { t } from '@/web/lib/i18n'
 
 type Props = {
   date: string
@@ -61,9 +62,7 @@ export function MealCard({ date, slot, entries, options, suggestedId, fits, now,
   const summary = [...eatenNames, ...entries.filter((e) => e.mealOptionId === null || !options.some((o) => o.id === e.mealOptionId)).map((e) => e.label)]
   const eat = (o: PlanOption) =>
     eatenIds.has(o.id)
-      ? void ask(`"${o.name}" è già inserita in ${SLOT_LABELS[slot].toLowerCase()}. Inserirla un'altra volta?`, { confirmLabel: 'Sì, di nuovo' }).then(
-          (ok) => ok && setEating(o),
-        )
+      ? void ask(t.nutrition.meal.alreadyLoggedAsk(o.name, slot), { confirmLabel: t.nutrition.meal.alreadyLoggedConfirm }).then((ok) => ok && setEating(o))
       : setEating(o)
 
   const close = () => {
@@ -78,10 +77,18 @@ export function MealCard({ date, slot, entries, options, suggestedId, fits, now,
   // One compact row per meal (Oggi fits one screen); the meal itself opens in a sheet.
   return (
     <Row
-      title={SLOT_LABELS[slot]}
+      title={t.labels.slots[slot]}
       dim={skipped}
-      mark={now ? 'Adesso' : undefined}
-      detail={entries.length > 0 ? summary.join(', ') : skipped ? 'Saltato' : featured ? `Suggerita: ${featured.name}` : 'Niente in piano'}
+      mark={now ? t.nutrition.meal.now : undefined}
+      detail={
+        entries.length > 0
+          ? summary.join(', ')
+          : skipped
+            ? t.nutrition.meal.skipped
+            : featured
+              ? t.nutrition.meal.suggestedName(featured.name)
+              : t.nutrition.meal.nothingPlanned
+      }
       value={
         entries.length > 0 ? (
           <span className="shrink-0 text-sm font-semibold">
@@ -94,7 +101,7 @@ export function MealCard({ date, slot, entries, options, suggestedId, fits, now,
       onClick={() => setOpen(true)}
     >
       {open && (
-        <Sheet title={SLOT_LABELS[slot]} onClose={close}>
+        <Sheet title={t.labels.slots[slot]} onClose={close}>
           <div className="space-y-2">
             {editing ? (
               <EditEntry key={editing.id} entry={editing} onClose={() => setEditing(null)} />
@@ -102,7 +109,7 @@ export function MealCard({ date, slot, entries, options, suggestedId, fits, now,
               <>
                 {eatenNames.length > 0 && (
                   <p className="rounded-2xl bg-accent-50 px-3 py-2 text-sm text-accent-800 ring-1 ring-accent-200">
-                    <span className="font-bold">✓ Inserita:</span> {eatenNames.join(', ')}
+                    <span className="font-bold">✓ {t.nutrition.meal.logged}</span> {eatenNames.join(', ')}
                   </p>
                 )}
                 {entries.length > 0 && (
@@ -115,14 +122,14 @@ export function MealCard({ date, slot, entries, options, suggestedId, fits, now,
 
                 {skipped ? (
                   <div className="flex items-center justify-between gap-3 text-sm">
-                    <p className="text-neutral-500">Saltato: le sue kcal vanno agli altri pasti.</p>
+                    <p className="text-neutral-500">{t.nutrition.meal.skippedHint}</p>
                     <button
                       type="button"
                       className="shrink-0 py-1 font-medium text-accent-700"
                       disabled={skip.isPending}
                       onClick={() => skip.mutate({ mealSlot: slot, skipped: false })}
                     >
-                      Ripristina
+                      {t.nutrition.meal.restore}
                     </button>
                   </div>
                 ) : eating ? (
@@ -138,11 +145,11 @@ export function MealCard({ date, slot, entries, options, suggestedId, fits, now,
                       setShowOthers(true)
                     }}
                   >
-                    Mangiato altro?
+                    {t.nutrition.meal.eatenMore}
                   </Button>
                 ) : (
                   <>
-                    {k > 1 && <p className="text-xs font-medium text-accent-700">Porzioni +{Math.round((k - 1) * 100)}%: recuperi quello che hai saltato</p>}
+                    {k > 1 && <p className="text-xs font-medium text-accent-700">{t.nutrition.meal.catchUp(Math.round((k - 1) * 100))}</p>}
                     {featured && (
                       <OptionLine
                         option={featured}
@@ -156,7 +163,7 @@ export function MealCard({ date, slot, entries, options, suggestedId, fits, now,
                     <div className="flex items-center gap-4 text-sm">
                       {others.length > 0 && (
                         <button type="button" className="py-1 text-neutral-500" onClick={() => setShowOthers((v) => !v)}>
-                          {showOthers ? '▾' : '▸'} {featured ? 'Altre' : 'Opzioni'} ({others.length})
+                          {showOthers ? '▾' : '▸'} {featured ? t.nutrition.meal.others : t.nutrition.meal.options} ({others.length})
                         </button>
                       )}
                       <span className="flex-1" />
@@ -167,11 +174,11 @@ export function MealCard({ date, slot, entries, options, suggestedId, fits, now,
                           disabled={skip.isPending}
                           onClick={() => skip.mutate({ mealSlot: slot, skipped: true })}
                         >
-                          Salto
+                          {t.nutrition.meal.skip}
                         </button>
                       )}
                       <button type="button" className="py-1 font-medium text-accent-700" onClick={() => setOffPlan(true)}>
-                        + Fuori piano
+                        {t.nutrition.meal.offPlan}
                       </button>
                     </div>
                     {showOthers && (
@@ -233,9 +240,9 @@ function OptionLine({
       <div className="min-w-0 flex-1">
         {(eaten || suggested || fit?.exceeds) && (
           <p className="text-xs">
-            {eaten && <span className="mr-2 font-bold text-accent-700">✓ Già inserita</span>}
-            {suggested && !eaten && <span className="mr-2 text-accent-700">Suggerita</span>}
-            {fit?.exceeds && <span className="text-amber-700">Sfora il target</span>}
+            {eaten && <span className="mr-2 font-bold text-accent-700">✓ {t.nutrition.meal.alreadyLogged}</span>}
+            {suggested && !eaten && <span className="mr-2 text-accent-700">{t.nutrition.meal.suggested}</span>}
+            {fit?.exceeds && <span className="text-amber-700">{t.nutrition.meal.exceeds}</span>}
           </p>
         )}
         <p className="truncate text-sm font-medium">{option.name}</p>
@@ -243,7 +250,7 @@ function OptionLine({
         <OptionItems items={option.items} scale={scale} />
       </div>
       <Button variant={eaten ? 'secondary' : 'primary'} className="shrink-0 px-3.5! py-2! text-xs!" disabled={!option.items.length} onClick={onEat}>
-        {eaten ? 'Di nuovo' : 'Mangiato'}
+        {eaten ? t.nutrition.meal.again : t.nutrition.meal.ate}
       </Button>
     </div>
   )
@@ -285,7 +292,7 @@ function EatOption({ date, slot, option, scale, onDone }: { date: string; slot: 
             )
           }
         >
-          Conferma
+          {t.common.confirm}
         </Button>
       </div>
     </div>
@@ -310,7 +317,9 @@ function EntryRow({ entry, onEdit }: { entry: DiaryEntry; onEdit: () => void }) 
       <div className="min-w-0 flex-1">
         <p className="truncate text-sm">
           {entry.estimated && (
-            <span className="mr-1.5 rounded-full bg-neutral-200 px-1.5 py-0.5 text-[10px] font-semibold text-neutral-600 uppercase">stima</span>
+            <span className="mr-1.5 rounded-full bg-neutral-200 px-1.5 py-0.5 text-[10px] font-semibold text-neutral-600 uppercase">
+              {t.nutrition.meal.estimate}
+            </span>
           )}
           {entry.label}
           {entry.kind === 'product' && entry.quantity !== null && (
@@ -327,14 +336,14 @@ function EntryRow({ entry, onEdit }: { entry: DiaryEntry; onEdit: () => void }) 
         className="h-11 shrink-0 rounded-full bg-neutral-100 px-4 text-xs font-bold text-neutral-800 uppercase active:bg-neutral-200"
         onClick={onEdit}
       >
-        Modifica
+        {t.common.edit}
       </button>
       <button
         type="button"
-        aria-label={`Togli ${entry.label}`}
+        aria-label={t.nutrition.removeItem(entry.label)}
         className="-mr-1 grid size-11 shrink-0 place-items-center rounded-full bg-neutral-100 text-base text-red-600 active:bg-neutral-200 disabled:opacity-40"
         disabled={remove.isPending}
-        onClick={() => ask(`Togliere "${entry.label}"?`, { confirmLabel: 'Togli' }).then((ok) => void (ok && remove.mutate(entry.id)))}
+        onClick={() => ask(t.nutrition.removeAsk(entry.label), { confirmLabel: t.nutrition.remove }).then((ok) => void (ok && remove.mutate(entry.id)))}
       >
         ✕
       </button>
@@ -396,12 +405,12 @@ function EditEntry({ entry, onClose }: { entry: DiaryEntry; onClose: () => void 
         save()
       }}
     >
-      <p className="text-xs font-semibold tracking-wider text-neutral-500 uppercase">Modifica</p>
+      <p className="text-xs font-semibold tracking-wider text-neutral-500 uppercase">{t.common.edit}</p>
       {entry.kind === 'product' ? (
         <>
           <p className="text-base font-semibold text-neutral-900">{entry.label}</p>
           {/* With only g/ml there is no unit picker under the field: the unit goes in the label. */}
-          <Field label={unitsFor(measured).length > 1 ? 'Quantità' : `Quantità (${measured.baseUnit})`}>
+          <Field label={unitsFor(measured).length > 1 ? t.nutrition.quantity : t.nutrition.quantityIn(measured.baseUnit)}>
             <QuantityInput product={measured} initial={entry.quantity ? { amount: entry.quantity, unit: 'base' } : undefined} onChange={setQuantity} />
           </Field>
           {/* Macros follow the quantity: the entry's snapshot is linear in it. */}
@@ -409,20 +418,20 @@ function EditEntry({ entry, onClose }: { entry: DiaryEntry; onClose: () => void 
         </>
       ) : (
         <>
-          <Field label="Nome">
+          <Field label={t.nutrition.name}>
             <Input {...q('label')} />
           </Field>
           <div className="grid grid-cols-2 gap-2">
-            <Field label="Calorie (kcal)">
+            <Field label={t.nutrition.meal.fields.kcal}>
               <Input inputMode="decimal" {...q('kcal')} />
             </Field>
-            <Field label="Proteine (g)">
+            <Field label={t.nutrition.meal.fields.protein}>
               <Input inputMode="decimal" {...q('protein')} />
             </Field>
-            <Field label="Carboidrati (g)">
+            <Field label={t.nutrition.meal.fields.carbs}>
               <Input inputMode="decimal" {...q('carbs')} />
             </Field>
-            <Field label="Grassi (g)">
+            <Field label={t.nutrition.meal.fields.fat}>
               <Input inputMode="decimal" {...q('fat')} />
             </Field>
           </div>
@@ -432,7 +441,7 @@ function EditEntry({ entry, onClose }: { entry: DiaryEntry; onClose: () => void 
       <div className="flex gap-2 pt-3">
         {/* A real submit: "Invio" on the keyboard saves too. */}
         <Button type="submit" className="flex-1" disabled={update.isPending}>
-          Salva
+          {t.common.save}
         </Button>
       </div>
     </form>

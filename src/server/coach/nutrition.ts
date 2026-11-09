@@ -7,6 +7,7 @@ import { productFor } from '../food-products'
 import { MEAL_SLOTS, macrosFor, slotBudgets, sumMacros, type MealSlot } from '../../shared/nutrition'
 import type { EnergyResult } from '../../shared/energy'
 import { uid } from '../auth/user'
+import { coachText } from './texts'
 
 // What the model must return. Foods are ids from FOODS (everyday supermarket foods, see foods.ts).
 export const nutritionOutput = z.object({
@@ -52,8 +53,10 @@ export type NutritionDraft = {
     totals: ReturnType<typeof sumMacros>
   }[]
   schedule: { weekday: number; mealSlot: MealSlot; option: number }[]
-  // "autunno · novembre": the season the plan was made for.
+  // "autunno · novembre": the season the plan was made for (Italian, also in the prompts).
   season?: string
+  // The month behind `season` (1-12), so the app can name it in the user's language (drafts since 2026-11-09).
+  month?: number
   missingProducts: { name: string; why: string }[]
 }
 
@@ -77,7 +80,10 @@ const aisleLimits = Object.entries(AISLE_LIMITS)
 export const CONDIMENT_G = 20
 const MAIN_MEALS: MealSlot[] = ['colazione', 'pranzo', 'cena']
 
-export const NUTRITION_SYSTEM = `You are a sports nutritionist building a weekly meal plan inside a personal app.
+// `lang`: the language of every text the person reads (names, prep, explanation).
+export const nutritionSystem = (
+  lang: string,
+) => `You are a sports nutritionist building a weekly meal plan inside a personal app. Write every text the person reads (plan name, dish names, prep, explanation, missingProducts) in ${lang}; FOODS names and meal codes stay as they are.
 Hard rules:
 - Build with everyday foods from any supermarket, picked from the FOODS list by their "id" (the app has their nutrition values). Never invent ids or nutrition values. The person's own pantry does not matter.
 - Quantities are in the food's unit (g or ml), weighed as listed: pasta, rice and grains dry; legumes cooked; meat and fish raw. Use realistic portions; for pieces (eggs, slices, pots) use whole pieces.
@@ -85,14 +91,14 @@ Hard rules:
 - The app computed the daily targets and per-meal kcal budgets: design every option close to its meal budget (the app will fine-tune quantities), with protein spread across meals so the day reaches the protein target.
 - The plan covers a whole WEEK (Monday-Sunday): give ${MIN_MAIN_OPTIONS}-5 different options for each main meal you use (colazione, pranzo, cena) and 2 for each snack (spuntino, merenda). Each option is a complete realistic meal (not a single ingredient unless it makes sense, e.g. a snack).
 - SHORT SHOPPING LIST (the most important rule): first choose the shopping list, "foods": FOODS ids, with at most this many per aisle (condiments included): ${aisleLimits}. Then build every option ONLY from those ids. Build the different dishes by combining the same staples in new ways (the same chicken in a salad, a wrap and with rice) instead of adding new products. One version of each food for the whole plan: one rice, one pasta, one bread, one yogurt, one milk (never both "Riso" and "Riso basmati", or "Yogurt greco" and "Skyr").
-- Think in DISHES, not lists of ingredients: every option is a recognizable meal with a dish-like Italian name (e.g. "Pasta al pomodoro e tonno", "Insalata di farro con ceci e feta", "Salmone con patate al forno", "Porridge con frutta"). Options of the same meal must be genuinely different dishes, with a different main protein or carb source. The name mentions only ingredients the option actually contains (no "pomodorini" if there are no tomatoes in the items).
+- Think in DISHES, not lists of ingredients: every option is a recognizable meal with a dish-like name in ${lang} (Italian examples: "Pasta al pomodoro e tonno", "Insalata di farro con ceci e feta", "Salmone con patate al forno", "Porridge con frutta"). Options of the same meal must be genuinely different dishes, with a different main protein or carb source. The name mentions only ingredients the option actually contains (no "pomodorini" if there are no tomatoes in the items).
 - SEASON: follow the season given in the request (Italy). FOODS only lists fruit and vegetables in season this month: use those, and fit the dishes to the season — autumn/winter: warm dishes, soups and vellutate, legumes, oven-baked and stewed; spring/summer: fresh salads, cold pasta/rice/farro, grilled, raw vegetables, fresh fruit.
 - Protein: about 30-40 g in each main meal and 10-20 g in each snack, so the day reaches the protein target.
 - Variety across the day: the same product must NOT appear in two MAIN meals (colazione, pranzo, cena) of the same day (small condiments under ${CONDIMENT_G} g, like oil or honey, are fine). Snacks (spuntino, merenda) may reuse the plan's foods (yogurt, fruit, bread). Rotate protein sources across the week (eggs, poultry, fish, legumes, dairy, red meat… as the catalog allows): eggs at most once a day.
-- For every option write "prep": how to make it in 2-4 short steps in Italian (one sentence each, separated by newlines), using only its own ingredients and quantities plus calorie-free additions (salt, pepper, spices, herbs, lemon, vinegar). Mention cooking times when useful; don't repeat the quantities (the app fine-tunes portions). No extra oil, butter, sugar or honey beyond what the items list, not even "if you like".
+- For every option write "prep": how to make it in 2-4 short steps in ${lang} (one sentence each, separated by newlines), using only its own ingredients and quantities plus calorie-free additions (salt, pepper, spices, herbs, lemon, vinegar). Mention cooking times when useful; don't repeat the quantities (the app fine-tunes portions). No extra oil, butter, sugar or honey beyond what the items list, not even "if you like".
 - Only combine foods that a person would really eat together (no chicken with chocolate sauce). Vegetables at lunch and dinner, fruit every day, fish 2-3 times a week, legumes 2-3 times a week, all from the same short list.
 - "schedule" assigns an option index (0-based, into "options") to every weekday 1-7 (1 = Monday) and every used meal: 7 × meals cells. Never the same lunch or dinner on two consecutive days, and use every option at least once.
-- Write "explanation" in Italian, 4-8 short sentences: the logic of the plan, how it fits the goal and the person. No medical claims.
+- Write "explanation" in ${lang}, 4-8 short sentences: the logic of the plan, how it fits the goal and the person. No medical claims.
 Reply with ONE JSON object only, no prose, matching:
 {"explanation": string, "plan": {"name": string, "foods": [string, ...], "slots": ["colazione"|"spuntino"|"pranzo"|"merenda"|"cena", ...], "options": [{"mealSlot": slot, "name": string, "prep": string, "items": [{"food": string, "quantity": number}]}], "schedule": [{"weekday": 1-7, "mealSlot": slot, "option": number}]}}`
 
@@ -196,8 +202,7 @@ export function validateNutrition(out: NutritionOutput, targets: EnergyResult, e
   )
   if (avgDay.protein < targets.protein * 0.85)
     problems.push(`Average protein is ${Math.round(avgDay.protein)} g, target ${targets.protein} g: add protein sources.`)
-  if (Math.abs(avgDay.kcal - targets.kcalTarget) > targets.kcalTarget * 0.1)
-    warnings.push(`In media una giornata vale ${Math.round(avgDay.kcal)} kcal contro ${targets.kcalTarget} di target.`)
+  if (Math.abs(avgDay.kcal - targets.kcalTarget) > targets.kcalTarget * 0.1) warnings.push(coachText().avgDayOff(Math.round(avgDay.kcal), targets.kcalTarget))
 
   // Schedule: keep valid cells; fill the rest by rotating options of the slot.
   const schedule: NutritionDraft['schedule'] = []
@@ -251,6 +256,7 @@ export function validateNutrition(out: NutritionOutput, targets: EnergyResult, e
     options,
     schedule,
     season: `${seasonOf(month)} · ${monthName(month)}`,
+    month,
     missingProducts: out.missingProducts,
   }
   return { draft, problems, warnings }

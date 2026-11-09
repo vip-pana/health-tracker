@@ -1,4 +1,4 @@
-import { intl } from '@/web/lib/i18n'
+import { intl, t } from '@/web/lib/i18n'
 import { useState } from 'react'
 import { movingAverage } from '@/shared/stats'
 import type { WeighIn } from '@/web/lib/history'
@@ -33,7 +33,7 @@ export function WeightChart({
   const shown = all.flatMap((w, i) => (w.date >= from ? [i] : []))
   const weights = shown.map((i) => all[i]!)
   const avg = shown.map((i) => avgAll[i]!)
-  if (weights.length === 0) return <p className="text-sm text-neutral-500">Nessuna pesata in questo periodo.</p>
+  if (weights.length === 0) return <p className="text-sm text-neutral-500">{t.progress.noWeighIns}</p>
 
   const values = weights.map((w) => w.weightKg)
   // The goal stays in view only when it is close enough not to flatten the curve.
@@ -52,19 +52,19 @@ export function WeightChart({
     <figure className="space-y-2">
       <div className="flex items-center gap-4 text-xs text-neutral-500">
         <span className="flex items-center gap-1.5">
-          <span className="inline-block h-0.5 w-4 rounded bg-accent-600" /> Media 7 giorni
+          <span className="inline-block h-0.5 w-4 rounded bg-accent-600" /> {t.progress.avg7}
         </span>
         <span className="flex items-center gap-1.5">
-          <span className="inline-block size-2 rounded-full bg-neutral-400" /> Pesata
+          <span className="inline-block size-2 rounded-full bg-neutral-400" /> {t.progress.weighIn}
         </span>
       </div>
       <div className="relative">
-        <svg viewBox={`0 0 ${W} ${H}`} className="w-full" role="img" aria-label="Andamento del peso">
-          {ticks.map((t) => (
-            <g key={t}>
-              <line x1={PAD.left} x2={W - PAD.right} y1={y(t)} y2={y(t)} className="stroke-neutral-100" />
-              <text x={PAD.left - 4} y={y(t) + 3} textAnchor="end" className="fill-neutral-400 text-[9px]">
-                {kg(t)}
+        <svg viewBox={`0 0 ${W} ${H}`} className="w-full" role="img" aria-label={t.progress.chartLabel}>
+          {ticks.map((tick) => (
+            <g key={tick}>
+              <line x1={PAD.left} x2={W - PAD.right} y1={y(tick)} y2={y(tick)} className="stroke-neutral-100" />
+              <text x={PAD.left - 4} y={y(tick) + 3} textAnchor="end" className="fill-neutral-400 text-[9px]">
+                {kg(tick)}
               </text>
             </g>
           ))}
@@ -78,7 +78,7 @@ export function WeightChart({
             <g>
               <line x1={PAD.left} x2={W - PAD.right} y1={y(target!)} y2={y(target!)} strokeDasharray="4 4" className="stroke-accent-600" />
               <text x={W - PAD.right} y={y(target!) - 4} textAnchor="end" className="fill-accent-600 text-[9px] font-semibold">
-                obiettivo {kg(target!)}
+                {t.progress.chartTarget(kg(target!))}
               </text>
             </g>
           )}
@@ -104,12 +104,12 @@ export function WeightChart({
         {sel && (
           <div className="pointer-events-none absolute top-0 right-0 rounded-md bg-white/95 px-2 py-1 text-xs shadow">
             <p className="font-medium">{label(sel.w.date)}</p>
-            <p>Pesata {kg(sel.w.weightKg)} kg</p>
-            <p className="text-accent-700">Media {kg(sel.a.value)} kg</p>
+            <p>{t.progress.tipWeighIn(kg(sel.w.weightKg))}</p>
+            <p className="text-accent-700">{t.progress.tipAvg(kg(sel.a.value))}</p>
           </div>
         )}
       </div>
-      <figcaption className="sr-only">{weights.map((w, i) => `${w.date}: ${w.weightKg} kg, media ${avg[i]!.value}`).join('; ')}</figcaption>
+      <figcaption className="sr-only">{weights.map((w, i) => t.progress.chartPoint(label(w.date), kg(w.weightKg), kg(avg[i]!.value))).join('; ')}</figcaption>
     </figure>
   )
 }

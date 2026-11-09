@@ -9,34 +9,34 @@ import { ConsentGate } from '@/web/components/ConsentGate'
 import { WhatsNew } from '@/web/components/WhatsNew'
 import { InstallSheet } from '@/web/components/InstallApp'
 import { installHintDue, postponeInstallHint } from '@/web/lib/install'
+import { t } from '@/web/lib/i18n'
 
 // `also`: other paths that light this item up (the shopping list lives under Piano).
 type NavItem = { to: string; label: string; Icon: ComponentType<{ className?: string }>; exact?: boolean; also?: string[] }
 
 const NAV: Record<Section, NavItem[]> = {
   alimentazione: [
-    { to: '/alimentazione', label: 'Oggi', Icon: IconToday, exact: true },
-    { to: '/piano', label: 'Piano', Icon: IconPlan, also: ['/spesa'] },
-    { to: '/storico', label: 'Storico', Icon: IconChart },
+    { to: '/alimentazione', label: t.shell.nav.today, Icon: IconToday, exact: true },
+    { to: '/piano', label: t.shell.nav.plan, Icon: IconPlan, also: ['/spesa'] },
+    { to: '/storico', label: t.shell.nav.history, Icon: IconChart },
   ],
   progressi: [
-    { to: '/progressi', label: 'Andamento', Icon: IconTarget, exact: true },
-    { to: '/progressi/misure', label: 'Misure', Icon: IconRuler },
-    { to: '/profilo', label: 'Profilo', Icon: IconUser },
+    { to: '/progressi', label: t.shell.nav.trend, Icon: IconTarget, exact: true },
+    { to: '/progressi/misure', label: t.shell.nav.measures, Icon: IconRuler },
+    { to: '/profilo', label: t.shell.nav.profile, Icon: IconUser },
   ],
   allenamento: [
-    { to: '/allenamento', label: 'Oggi', Icon: IconToday, exact: true },
-    { to: '/allenamento/schede', label: 'Schede', Icon: IconList },
-    { to: '/allenamento/progressi', label: 'Statistiche', Icon: IconTrend },
+    { to: '/allenamento', label: t.shell.nav.today, Icon: IconToday, exact: true },
+    { to: '/allenamento/schede', label: t.shell.nav.programs, Icon: IconList },
+    { to: '/allenamento/progressi', label: t.shell.nav.stats, Icon: IconTrend },
   ],
 }
 
 // Left to right: what you eat, where you are heading, how you train.
-const SECTIONS: { value: Section; label: string }[] = [
-  { value: 'alimentazione', label: 'Alimentazione' },
-  { value: 'progressi', label: 'Progressi' },
-  { value: 'allenamento', label: 'Allenamento' },
-]
+const SECTIONS: { value: Section; label: string }[] = (['alimentazione', 'progressi', 'allenamento'] as const).map((value) => ({
+  value,
+  label: t.shell.sections[value],
+}))
 
 // Signed out: only the login and invite pages, alone on the screen; anything else goes to the login.
 function Layout() {
@@ -145,7 +145,7 @@ function AppLayout() {
           <li className="flex w-20 shrink-0 justify-center">
             <Link
               to="/coach/chat"
-              aria-label="Chiedi al coach"
+              aria-label={t.shell.nav.askCoach}
               className="-mt-5 flex size-14 items-center justify-center rounded-full bg-accent-600 text-white shadow-lg ring-4 ring-white transition active:scale-95"
             >
               <IconChat className="size-7" />
@@ -155,7 +155,7 @@ function AppLayout() {
             <NavLink key={item.to} item={item} path={path} />
           ))}
           {/* "Opzioni": "Impostazioni" does not fit five items on a 375 pt screen; the page keeps its full title. */}
-          <NavLink item={{ to: '/impostazioni', label: 'Opzioni', Icon: IconSettings, exact: true }} path={path} />
+          <NavLink item={{ to: '/impostazioni', label: t.shell.nav.settings, Icon: IconSettings, exact: true }} path={path} />
         </ul>
       </nav>
     </div>

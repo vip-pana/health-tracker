@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { t } from '@/web/lib/i18n'
 
 /*
   The movement in two images (start and end position) cross-fading in a loop, so it reads like a
@@ -12,8 +13,8 @@ export function ExerciseMedia({ media, name, className = '' }: { media: string |
   const [paused, setPaused] = useState(false)
   useEffect(() => {
     if (!media || paused) return
-    const t = setInterval(() => setFrame((f) => 1 - f), 1400)
-    return () => clearInterval(t)
+    const timer = setInterval(() => setFrame((f) => 1 - f), 1400)
+    return () => clearInterval(timer)
   }, [media, paused])
   if (!media) return null
   const drawing = media.startsWith('ek-')
@@ -22,7 +23,7 @@ export function ExerciseMedia({ media, name, className = '' }: { media: string |
   return (
     <button
       type="button"
-      aria-label={paused ? `Riprendi l'animazione di ${name}` : `Ferma l'animazione di ${name}`}
+      aria-label={paused ? t.training.media.play(name) : t.training.media.pause(name)}
       onClick={() => setPaused((p) => !p)}
       className={`relative block w-full overflow-hidden rounded-2xl ${drawing ? 'line-drawing-bg bg-black' : 'bg-neutral-100'} ${className}`}
     >
@@ -32,7 +33,7 @@ export function ExerciseMedia({ media, name, className = '' }: { media: string |
         <img
           key={i}
           src={src(i)}
-          alt={i === 0 ? `${name}: posizione iniziale` : `${name}: posizione finale`}
+          alt={i === 0 ? t.training.media.start(name) : t.training.media.end(name)}
           loading="lazy"
           className={`absolute inset-0 size-full object-contain transition-opacity duration-500 ${drawing ? 'line-drawing p-3 invert' : ''} ${frame === i ? 'opacity-100' : 'opacity-0'}`}
         />

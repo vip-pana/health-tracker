@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { InferResponseType } from 'hono/client'
 import { api, unwrap } from './api'
+import { t } from './i18n'
 
 const c = api.coach
 
@@ -13,14 +14,11 @@ export type ProposalKind = ProposalRow['kind']
 export type { NutritionDraft } from '@/server/coach/nutrition'
 export type { TrainingDraft } from '@/server/coach/training'
 
-export const KIND_LABELS: Record<ProposalKind, string> = { piano_alimentare: 'Piano alimentare', scheda: 'Scheda di allenamento' }
-export const STATUS_LABELS: Record<ProposalRow['status'], string> = {
-  in_corso: 'In preparazione…',
-  bozza: 'Da approvare',
-  errore: 'Errore',
-  approvata: 'Approvata',
-  scartata: 'Scartata',
-}
+export const KIND_LABELS: Record<ProposalKind, string> = t.coach.kinds
+export const STATUS_LABELS: Record<ProposalRow['status'], string> = t.coach.status
+
+// Why a draft failed: the server's message, or the code of a draft that never came back.
+export const proposalError = (error: string | null) => (error === 'expired' ? t.coach.expired : error)
 
 const id = (n: number) => ({ param: { id: String(n) } })
 

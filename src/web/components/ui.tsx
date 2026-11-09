@@ -1,4 +1,5 @@
 import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode, TextareaHTMLAttributes } from 'react'
+import { t } from '@/web/lib/i18n'
 
 const cx = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(' ')
 
@@ -47,7 +48,8 @@ export function Field({ label, hint, children }: { label: string; hint?: string;
 export function Macros({ kcal, protein, carbs, fat }: { kcal: number; protein: number; carbs: number; fat: number }) {
   return (
     <span className="text-xs text-neutral-500">
-      <b className="font-semibold text-neutral-800">{Math.round(kcal)} kcal</b> · P {protein} · C {carbs} · G {fat}
+      <b className="font-semibold text-neutral-800">{Math.round(kcal)} kcal</b> · {t.shell.macros.protein} {protein} · {t.shell.macros.carbs} {carbs} ·{' '}
+      {t.shell.macros.fat} {fat}
     </span>
   )
 }
@@ -217,7 +219,7 @@ export function SkeletonGroup({ className, children }: { className?: string; chi
   return (
     <div role="status" className={cx('skeleton-in', className)}>
       {children}
-      <span className="sr-only">Caricamento</span>
+      <span className="sr-only">{t.shell.loading}</span>
     </div>
   )
 }
@@ -240,7 +242,7 @@ export function Loading({ size = 'md', className }: { size?: 'sm' | 'md'; classN
           className="origin-center animate-spin stroke-accent-600 [animation-duration:0.8s]"
         />
       </svg>
-      <span className="sr-only">Caricamento</span>
+      <span className="sr-only">{t.shell.loading}</span>
     </div>
   )
 }

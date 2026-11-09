@@ -3,8 +3,6 @@
 
 export type ExerciseKind = 'pesi' | 'corpo_libero' | 'cardio'
 
-export const KIND_LABELS: Record<ExerciseKind, string> = { pesi: 'Pesi', corpo_libero: 'Corpo libero', cardio: 'Cardio' }
-
 export type Target = {
   sets: number | null
   repsMin: number | null
@@ -14,7 +12,22 @@ export type Target = {
 
 export type DoneSet = { reps: number | null; loadKg: number | null }
 
-export type Suggestion = { loadKg: number | null; reps: number | null; note: string }
+// Why the suggestion, as a code with its numbers: the web writes it in the user's language.
+export type ProgressionNote =
+  | { code: 'first_bodyweight' }
+  | { code: 'first_load' }
+  | { code: 'first_hold'; sec: number }
+  | { code: 'bw_hard'; reps: number | null; rpe: number | null }
+  | { code: 'bw_more'; more: number; easy: boolean }
+  | { code: 'bw_target'; reps: number | null }
+  | { code: 'load_hard'; reps: number | null; rpe: number | null }
+  | { code: 'load_up'; reps: number | null; step: number; easy: boolean }
+  | { code: 'load_same'; reps: number | null }
+  | { code: 'hold_hard'; sec: number; rpe: number | null }
+  | { code: 'hold_up'; sec: number; next: number }
+  | { code: 'hold_target'; sec: number }
+
+export type Suggestion = { loadKg: number | null; reps: number | null; note: ProgressionNote }
 
 const roundTo = (n: number, step: number) => Math.round(n / step) * step
 
@@ -34,34 +47,32 @@ export function progression(kind: ExerciseKind, compound: boolean, target: Targe
   const effort = effortOf(lastRpe)
   const top = target.repsMax ?? target.repsMin
   if (!last.length) {
-    if (kind === 'corpo_libero') return { loadKg: null, reps: top, note: 'Prima volta: fermati 1–2 ripetizioni prima di perdere la tecnica.' }
-    return { loadKg: target.targetLoadKg, reps: top, note: 'Prima volta: scegli un carico con cui chiudi tutte le serie con 1–2 ripetizioni di margine.' }
+    if (kind === 'corpo_libero') return { loadKg: null, reps: top, note: { code: 'first_bodyweight' } }
+    return { loadKg: target.targetLoadKg, reps: top, note: { code: 'first_load' } }
   }
   const sets = target.sets ?? last.length
   const lastLoad = Math.max(...last.map((s) => s.loadKg ?? 0))
   const allTop = top !== null && last.length >= sets && last.every((s) => (s.reps ?? 0) >= top)
 
   if (kind === 'corpo_libero' || lastLoad === 0) {
-    if (allTop && effort === 'hard')
-      return { loadKg: null, reps: top, note: `Tutte a ${top}, ma era al limite (fatica ${lastRpe}): oggi consolida ${top} ripetizioni.` }
+    if (allTop && effort === 'hard') return { loadKg: null, reps: top, note: { code: 'bw_hard', reps: top, rpe: lastRpe } }
     if (allTop) {
       const more = effort === 'easy' ? 4 : 2
       return {
         loadKg: null,
         reps: (top ?? 0) + more,
-        note: `Tutte le serie al massimo${effort === 'easy' ? ' e facili' : ''}: aggiungi ${more} ripetizioni o passa a una variante più difficile.`,
+        note: { code: 'bw_more', more, easy: effort === 'easy' },
       }
     }
-    return { loadKg: null, reps: top, note: `Obiettivo: ${top} ripetizioni in tutte le serie.` }
+    return { loadKg: null, reps: top, note: { code: 'bw_target', reps: top } }
   }
-  if (allTop && effort === 'hard')
-    return { loadKg: lastLoad, reps: top, note: `Tutte a ${top}, ma era al limite (fatica ${lastRpe}): stesso carico, consolida.` }
+  if (allTop && effort === 'hard') return { loadKg: lastLoad, reps: top, note: { code: 'load_hard', reps: top, rpe: lastRpe } }
   if (allTop) {
     const base = compound ? Math.max(2.5, roundTo(lastLoad * 0.05, 2.5)) : 2.5
     const step = effort === 'easy' ? base * 2 : base
-    return { loadKg: lastLoad + step, reps: target.repsMin ?? top, note: `Tutte le serie a ${top}${effort === 'easy' ? ' senza fatica' : ''}: +${step} kg.` }
+    return { loadKg: lastLoad + step, reps: target.repsMin ?? top, note: { code: 'load_up', reps: top, step, easy: effort === 'easy' } }
   }
-  return { loadKg: lastLoad, reps: top, note: `Stesso carico, punta a ${top} ripetizioni in tutte le serie.` }
+  return { loadKg: lastLoad, reps: top, note: { code: 'load_same', reps: top } }
 }
 
 // Held positions: `reps` are seconds. All sets at the top of the range → +5 s next time.
@@ -69,15 +80,15 @@ export const DEFAULT_HOLD_SEC = 30
 
 function holdProgression(target: Target, last: DoneSet[], lastRpe: number | null): Suggestion {
   const top = target.repsMax ?? target.repsMin ?? DEFAULT_HOLD_SEC
-  if (!last.length) return { loadKg: null, reps: top, note: `Prima volta: tieni la posizione fino a ${top} s, fermati se perdi la forma.` }
+  if (!last.length) return { loadKg: null, reps: top, note: { code: 'first_hold', sec: top } }
   const sets = target.sets ?? last.length
   const effort = effortOf(lastRpe)
   if (last.length >= sets && last.every((s) => (s.reps ?? 0) >= top)) {
-    if (effort === 'hard') return { loadKg: null, reps: top, note: `Tutte a ${top} s, ma era al limite (fatica ${lastRpe}): oggi consolida.` }
+    if (effort === 'hard') return { loadKg: null, reps: top, note: { code: 'hold_hard', sec: top, rpe: lastRpe } }
     const more = effort === 'easy' ? 10 : 5
-    return { loadKg: null, reps: top + more, note: `Tutte le serie a ${top} s: oggi prova ${top + more} s.` }
+    return { loadKg: null, reps: top + more, note: { code: 'hold_up', sec: top, next: top + more } }
   }
-  return { loadKg: null, reps: top, note: `Obiettivo: ${top} s in tutte le serie.` }
+  return { loadKg: null, reps: top, note: { code: 'hold_target', sec: top } }
 }
 
 // Cardio: weekly volume grows at most 10%.
@@ -164,7 +175,6 @@ export const inLevel = (row: { minLevel: number; maxLevel: number }, level: Leve
 
 // --- Places and equipment
 export type Place = 'palestra' | 'casa' | 'aperto'
-export const PLACE_LABELS: Record<Place, string> = { palestra: 'Palestra', casa: 'Casa', aperto: "All'aperto" }
 
 // Equipment available at a place; null = everything (a gym).
 export function equipmentAt(place: Place, byPlace: Partial<Record<'casa' | 'aperto', string[]>>) {
@@ -213,14 +223,12 @@ export function resolveDay<E extends Ex>(planned: E[], catalog: E[], available: 
   })
 }
 
-// Which versions include a row, as shown next to it ("" = all three).
-export const LEVEL_RANGES: { min: Level; max: Level; label: string }[] = [
-  { min: 1, max: 3, label: 'Tutte le versioni' },
-  { min: 2, max: 3, label: 'Medio e lungo' },
-  { min: 3, max: 3, label: 'Solo lungo' },
-  { min: 1, max: 1, label: 'Solo corto' },
-  { min: 2, max: 2, label: 'Solo medio' },
-  { min: 1, max: 2, label: 'Corto e medio' },
+// Which versions a row can be in (names in the dictionaries, labels.levelRanges).
+export const LEVEL_RANGES: { min: Level; max: Level }[] = [
+  { min: 1, max: 3 },
+  { min: 2, max: 3 },
+  { min: 3, max: 3 },
+  { min: 1, max: 1 },
+  { min: 2, max: 2 },
+  { min: 1, max: 2 },
 ]
-export const levelRangeLabel = (min: number, max: number) =>
-  min === 1 && max === 3 ? '' : (LEVEL_RANGES.find((r) => r.min === min && r.max === max)?.label ?? `livelli ${min}–${max}`)

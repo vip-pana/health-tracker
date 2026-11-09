@@ -1,5 +1,6 @@
 import { useRef, useState, type ReactNode } from 'react'
 import { Skeleton, SkeletonGroup } from './ui'
+import { t } from '@/web/lib/i18n'
 
 /*
   One-screen pages (no vertical scrolling): a title row and full-width cards you move between
@@ -41,7 +42,7 @@ export function Pager({ pages, maxTabs = 4 }: { pages: Page[]; maxTabs?: number 
             className="rounded-full px-4 py-1.5 text-lg text-neutral-500 disabled:opacity-30"
             disabled={active === 0}
             onClick={() => go(active - 1)}
-            aria-label="Precedente"
+            aria-label={t.progress.previous}
           >
             ‹
           </button>
@@ -53,7 +54,7 @@ export function Pager({ pages, maxTabs = 4 }: { pages: Page[]; maxTabs?: number 
             className="rounded-full px-4 py-1.5 text-lg text-neutral-500 disabled:opacity-30"
             disabled={active === pages.length - 1}
             onClick={() => go(active + 1)}
-            aria-label="Successiva"
+            aria-label={t.progress.nextPage}
           >
             ›
           </button>

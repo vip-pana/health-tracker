@@ -1,13 +1,23 @@
 import { queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { InferRequestType, InferResponseType } from 'hono/client'
 import { api, unwrap } from './api'
+import { intl } from './i18n'
 
 export type PlanSummary = InferResponseType<typeof api.plans.$get, 200>[number]
 export type FullPlan = InferResponseType<(typeof api.plans)[':id']['$get'], 200>
 export type PlanOption = FullPlan['slots'][number]['options'][number]
 export type PlanInput = InferRequestType<typeof api.plans.$post>['json']
 
-export const WEEKDAYS = ['Lunedì', 'Martedì', 'Mercoledì', 'Giovedì', 'Venerdì', 'Sabato', 'Domenica'] as const
+// Weekday names in the app's language, Monday first (2024-01-01 was a Monday); capitalised, as Italian writes them lowercase.
+const weekdayNames = (weekday: 'long' | 'short') => {
+  const fmt = new Intl.DateTimeFormat(intl, { weekday, timeZone: 'UTC' })
+  return Array.from({ length: 7 }, (_, i) => {
+    const name = fmt.format(new Date(Date.UTC(2024, 0, 1 + i)))
+    return name.charAt(0).toUpperCase() + name.slice(1)
+  })
+}
+export const WEEKDAYS = weekdayNames('long')
+export const WEEKDAYS_SHORT = weekdayNames('short')
 
 const id = (n: number) => ({ param: { id: String(n) } })
 

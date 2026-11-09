@@ -2,9 +2,11 @@ import { createFileRoute, useNavigate } from '@tanstack/react-router'
 import { useEffect, useRef, useState } from 'react'
 import { Sheet } from '@/web/components/Sheet'
 import { Button, Loading, TextArea } from '@/web/components/ui'
-import { useFinishSession, useSession, type SessionView } from '@/web/lib/training'
-import { EFFORT } from '@/shared/effort'
+import { effortText, sessionLabel, useFinishSession, useSession, type SessionView } from '@/web/lib/training'
+import { t } from '@/web/lib/i18n'
 import { buzz } from '@/web/lib/haptics'
+
+const w = t.training.effort
 
 export const Route = createFileRoute('/allenamento/fatica/$id')({ component: EffortPage })
 
@@ -54,23 +56,23 @@ function Effort({ view }: { view: SessionView }) {
       .then(leave)
       .catch(() => {})
 
-  const effort = rpe ? EFFORT[rpe - 1]! : null
+  const effort = effortText(rpe)
 
   return (
     <div className="mx-auto flex h-dvh max-w-xl flex-col bg-white pt-[max(0.75rem,env(safe-area-inset-top))]">
       <header className="flex items-center gap-3 px-4 pb-2">
         <button
           type="button"
-          aria-label="Salta"
+          aria-label={w.skip}
           onClick={leave}
           className="flex size-10 shrink-0 items-center justify-center rounded-full bg-neutral-100 text-lg"
         >
           ✕
         </button>
-        <p className="min-w-0 flex-1 truncate text-center text-sm font-bold tracking-wider uppercase">{session.label}</p>
+        <p className="min-w-0 flex-1 truncate text-center text-sm font-bold tracking-wider uppercase">{sessionLabel(session)}</p>
         <button
           type="button"
-          aria-label="Salva"
+          aria-label={t.common.save}
           disabled={finish.isPending}
           onClick={save}
           className="flex size-10 shrink-0 items-center justify-center rounded-full bg-accent-600 text-lg font-bold text-white disabled:opacity-40"
@@ -81,38 +83,33 @@ function Effort({ view }: { view: SessionView }) {
 
       <div className="flex justify-center gap-2 px-4">
         <button type="button" className="rounded-full bg-neutral-100 px-3.5 py-1.5 text-xs font-semibold" onClick={() => setDetails(true)}>
-          {Math.round(durationMin)}′ · {sets} serie
+          {Math.round(durationMin)}′ · {t.training.sets(sets)}
         </button>
         <button type="button" className="rounded-full bg-neutral-100 px-3.5 py-1.5 text-xs font-semibold" onClick={() => setDetails(true)}>
-          {notes.trim() ? 'Nota per il coach ✓' : '+ Nota per il coach'}
+          {notes.trim() ? w.note : w.addNote}
         </button>
       </div>
 
       <div className="flex min-h-0 flex-1 flex-col items-center justify-center px-6 text-center">
-        <p className="text-[11px] font-bold tracking-wider text-neutral-500 uppercase">Quanto è stata faticosa?</p>
+        <p className="text-[11px] font-bold tracking-wider text-neutral-500 uppercase">{w.question}</p>
         <p key={rpe ?? 0} className="beat font-display text-[10rem] leading-none font-extrabold italic tabular-nums">
           {rpe ?? '–'}
         </p>
-        <p className="font-display text-4xl leading-none font-extrabold uppercase">{effort?.label ?? 'Scorri qui sotto'}</p>
-        <p className="mt-2 text-base text-neutral-600">{effort?.hint ?? 'Da 1 (facilissima) a 10 (massimale)'}</p>
+        <p className="font-display text-4xl leading-none font-extrabold uppercase">{effort?.label ?? w.slide}</p>
+        <p className="mt-2 text-base text-neutral-600">{effort?.hint ?? w.scale}</p>
         {finish.error && <p className="mt-2 text-sm text-red-600">{finish.error.message}</p>}
       </div>
 
       <EffortSlider value={rpe} onChange={setRpe} />
 
       {details && (
-        <Sheet title="Nota per il coach" onClose={() => setDetails(false)}>
+        <Sheet title={t.training.coachNote} onClose={() => setDetails(false)}>
           <label className="block space-y-1">
-            <TextArea
-              rows={3}
-              value={notes}
-              placeholder="es. Pike push-up saltato: non capisco la posizione, cambiamolo. Spalla ok."
-              onChange={(e) => setNotes(e.target.value)}
-            />
-            <span className="block text-xs text-neutral-500">Il coach la legge in chat e quando prepara la prossima scheda.</span>
+            <TextArea rows={3} value={notes} placeholder={w.notePlaceholder} onChange={(e) => setNotes(e.target.value)} />
+            <span className="block text-xs text-neutral-500">{w.noteHint}</span>
           </label>
           <Button className="w-full" onClick={() => setDetails(false)}>
-            Fatto
+            {t.common.done}
           </Button>
         </Sheet>
       )}
@@ -135,7 +132,7 @@ function EffortSlider({ value, onChange }: { value: number | null; onChange: (v:
     <div
       ref={box}
       role="slider"
-      aria-label="Fatica"
+      aria-label={w.slider}
       aria-valuemin={1}
       aria-valuemax={10}
       aria-valuenow={value ?? undefined}

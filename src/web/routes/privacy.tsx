@@ -1,5 +1,6 @@
 import { Link, createFileRoute } from '@tanstack/react-router'
 import type { ReactNode } from 'react'
+import { intl, t } from '@/web/lib/i18n'
 import { sessionToken } from '@/web/lib/session'
 
 export const Route = createFileRoute('/privacy')({ component: Privacy })
@@ -7,149 +8,100 @@ export const Route = createFileRoute('/privacy')({ component: Privacy })
 /*
   The privacy notice (GDPR art. 13), public: linked from sign-up, the consent screen and Impostazioni.
   Keep it true to what the code does; when it changes in substance, bump PRIVACY_VERSION
-  (server/auth/privacy.ts) and the date below, so everyone is asked for consent again.
+  (server/auth/privacy.ts) and the date below, so everyone is asked for consent again. The texts are in
+  t.auth.privacy, Italian and English: the English one is a translation, change both together.
 */
+const UPDATED = new Date(2026, 10, 4)
+
 function Privacy() {
+  const p = t.auth.privacy
   return (
     <div className="mx-auto max-w-xl space-y-6 bg-white px-5 pt-[max(2rem,env(safe-area-inset-top))] pb-[max(2rem,env(safe-area-inset-bottom))] text-[15px] leading-relaxed text-neutral-700">
       <Link to={sessionToken() ? '/impostazioni' : '/accedi'} className="text-sm font-semibold text-accent-700">
-        ← Indietro
+        ← {t.common.back}
       </Link>
       <div className="space-y-2">
         <p className="font-display text-2xl font-extrabold text-accent-600 uppercase">NunMollapp</p>
-        <h1>Informativa privacy</h1>
-        <p className="text-sm text-neutral-500">Ultimo aggiornamento: 4 novembre 2026</p>
+        <h1>{p.title}</h1>
+        <p className="text-sm text-neutral-500">{p.updated(UPDATED.toLocaleDateString(intl, { day: 'numeric', month: 'long', year: 'numeric' }))}</p>
       </div>
 
-      <Section title="Chi tratta i tuoi dati">
+      <Section title={p.who.title}>
         <p>
-          Il titolare del trattamento è <b>Vincenzo Ivan Panacciulli</b> (Italia), che gestisce NunMollapp come progetto personale, offerto a titolo gratuito a
-          persone invitate. Per qualsiasi domanda o richiesta sui tuoi dati scrivi a{' '}
+          {p.who.before}
+          <b>Vincenzo Ivan Panacciulli</b>
+          {p.who.middle}
           <a href="mailto:privacy@nunmollapp.com" className="font-semibold text-accent-700 underline">
             privacy@nunmollapp.com
           </a>
-          .
+          {p.who.after}
         </p>
       </Section>
 
-      <Section title="Quali dati">
+      <Section title={p.data.title}>
+        <Items items={p.data.items} />
+        <p>{p.data.note}</p>
+      </Section>
+
+      <Section title={p.why.title}>
         <ul className="list-disc space-y-1 pl-5">
           <li>
-            <b>Account</b>: email, data del consenso; se usi “Continua con Google”, l’identificativo del tuo account Google.
+            <b>{p.why.service.b}</b>
+            {p.why.service.text}
+            <b>{p.why.service.consent}</b>
+            {p.why.service.after}
           </li>
           <li>
-            <b>Dati sulla salute e sul corpo</b>: sesso, data di nascita, altezza, peso, misure, livello di attività, obiettivo, preferenze ed esclusioni
-            alimentari, esperienza di allenamento, attrezzatura, infortuni e note che scrivi tu.
-          </li>
-          <li>
-            <b>Quello che registri</b>: diario dei pasti, piani alimentari e lista della spesa, schede e sessioni di allenamento, fatica e note, messaggi
-            scambiati con il coach e le sue proposte.
-          </li>
-          <li>
-            <b>Dati tecnici</b>: l’indirizzo IP, usato solo per limitare i tentativi di accesso sbagliati (tenuto in memoria 15 minuti); la sessione di accesso
-            (salvata cifrata); se attivi le notifiche, l’indirizzo del servizio di notifica del tuo dispositivo e gli orari dei promemoria che scegli.
+            <b>{p.why.security.b}</b>
+            {p.why.security.text}
           </li>
         </ul>
-        <p>
-          Non ci sono pubblicità, statistiche di navigazione, tracciamento né cookie di profilazione: l’app salva nel tuo dispositivo solo la sessione e le
-          preferenze (tema, suoni), che servono a farla funzionare.
-        </p>
+        <p>{p.why.note}</p>
       </Section>
 
-      <Section title="Perché e su che base">
-        <ul className="list-disc space-y-1 pl-5">
-          <li>
-            <b>Farti usare l’app</b> (calcolo dei tuoi obiettivi, diario, piani, schede, coach): è il servizio che chiedi iscrivendoti (art. 6.1.b GDPR). Per i
-            dati sulla salute la base è il tuo <b>consenso esplicito</b> (art. 9.2.a GDPR), che dai all’iscrizione.
-          </li>
-          <li>
-            <b>Sicurezza</b> (limitare gli accessi abusivi, proteggere l’app): legittimo interesse (art. 6.1.f GDPR).
-          </li>
-        </ul>
-        <p>I tuoi dati non vengono venduti, ceduti né usati per pubblicità o per addestrare modelli di intelligenza artificiale.</p>
+      <Section title={p.others.title}>
+        <p>{p.others.intro}</p>
+        <Items items={p.others.items} />
       </Section>
 
-      <Section title="Chi altro li vede">
-        <p>
-          L’app gira su un server in Italia gestito dal titolare. Per farla funzionare ci si appoggia ad alcuni fornitori, che trattano i dati solo per conto
-          del titolare:
-        </p>
-        <ul className="list-disc space-y-1 pl-5">
-          <li>
-            <b>Cloudflare, Inc.</b> (USA): porta il traffico tra il tuo dispositivo e il server, con la connessione cifrata (HTTPS) e la protezione dagli
-            attacchi; conserva anche le copie di sicurezza, cifrate prima dell’invio, che Cloudflare non può leggere. Il trasferimento verso gli USA è coperto
-            dal Data Privacy Framework UE-USA e dalle clausole contrattuali standard.
-          </li>
-          <li>
-            <b>Google</b>, solo se scegli “Continua con Google”: Google ci conferma la tua email e un identificativo del tuo account Google (niente password,
-            contatti o altri dati). Google sa che hai usato questo accesso; vale anche la sua informativa. Puoi scollegarlo da Impostazioni.
-          </li>
-          <li>
-            <b>Resend, Inc.</b> (USA): invia le email dell’app (i codici per entrare, iscriversi o eliminare l’account). Riceve solo il tuo indirizzo email e il
-            testo del messaggio. Trasferimento coperto dalle clausole contrattuali standard.
-          </li>
-          <li>
-            <b>Regolo.ai</b> (fornitore europeo, server nell’UE): il modello di intelligenza artificiale del coach. Quando usi il coach gli arrivano i dati che
-            servono a rispondere (profilo, obiettivi, ultime settimane di diario e allenamenti, i tuoi messaggi); non li conserva dopo la risposta.
-          </li>
-        </ul>
+      <Section title={p.retention.title}>
+        <p>{p.retention.text}</p>
       </Section>
 
-      <Section title="Per quanto tempo">
-        <p>
-          Finché hai l’account. Se lo elimini, i dati spariscono subito dall’app e dalle copie di sicurezza entro 30 giorni. La sessione di accesso scade dopo
-          180 giorni senza uso.
-        </p>
-      </Section>
-
-      <Section title="I tuoi diritti">
-        <ul className="list-disc space-y-1 pl-5">
+      <Section title={p.rights.title}>
+        <Items items={p.rights.items}>
           <li>
-            <b>Vedere e portare via i tuoi dati</b>: Impostazioni → Account → Scarica i miei dati (un file con tutto).
-          </li>
-          <li>
-            <b>Correggerli</b>: dalle pagine dell’app (profilo, diario, misure…).
-          </li>
-          <li>
-            <b>Cancellarli e revocare il consenso</b>: Impostazioni → Account → Elimina account e dati.
-          </li>
-          <li>
-            <b>Limitare o opporti</b> a un trattamento, o qualsiasi altra richiesta: scrivi a privacy@nunmollapp.com, rispondo entro 30 giorni.
-          </li>
-          <li>
-            <b>Reclamo</b> al Garante per la protezione dei dati personali (
+            <b>{p.rights.complaint.b}</b>
+            {p.rights.complaint.text}
             <a href="https://www.garanteprivacy.it" target="_blank" rel="noreferrer" className="underline">
               garanteprivacy.it
             </a>
-            ).
+            {p.rights.complaint.after}
           </li>
-        </ul>
+        </Items>
       </Section>
 
-      <Section title="Sicurezza">
-        <p>
-          Connessione sempre cifrata, nessuna password (si entra con un codice via email o con Google), sessioni, inviti e codici salvati solo come impronte,
-          copie di sicurezza cifrate, iscrizione solo su invito e limiti ai tentativi di accesso. In caso di violazione dei dati che ti riguardi, te lo comunico
-          e, quando serve, lo segnalo al Garante entro 72 ore.
-        </p>
-      </Section>
-
-      <Section title="Non è un parere medico">
-        <p>
-          NunMollapp e il suo coach (un’intelligenza artificiale che può sbagliare) danno indicazioni generali su alimentazione e allenamento: non sono un
-          dispositivo medico e non sostituiscono medico, dietologo o fisioterapista. Con patologie, gravidanza, disturbi alimentari o dolori che non passano,
-          chiedi a un professionista.
-        </p>
-      </Section>
-
-      <Section title="Età">
-        <p>L’app è riservata a chi ha almeno 18 anni.</p>
-      </Section>
-
-      <Section title="Modifiche">
-        <p>Se questa informativa cambia in modo sostanziale, l’app te lo dice al primo accesso e ti chiede di nuovo il consenso.</p>
-      </Section>
+      {[p.security, p.medical, p.age, p.changes].map((x) => (
+        <Section key={x.title} title={x.title}>
+          <p>{x.text}</p>
+        </Section>
+      ))}
     </div>
+  )
+}
+
+// A bulleted list whose items start with a bold lead-in.
+function Items({ items, children }: { items: { b: string; text: string }[]; children?: ReactNode }) {
+  return (
+    <ul className="list-disc space-y-1 pl-5">
+      {items.map((i) => (
+        <li key={i.b}>
+          <b>{i.b}</b>
+          {i.text}
+        </li>
+      ))}
+      {children}
+    </ul>
   )
 }
 

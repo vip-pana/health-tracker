@@ -1,5 +1,6 @@
 import { Link } from '@tanstack/react-router'
 import { useEffect, useState } from 'react'
+import { t } from '@/web/lib/i18n'
 
 /*
   The two GDPR boxes for a new account (and for the consent screen): explicit consent to processing
@@ -12,14 +13,14 @@ export function ConsentBoxes({ onChange }: { onChange: (ok: boolean) => void }) 
   return (
     <div className="space-y-3 text-sm text-neutral-700">
       <Box checked={health} onChange={setHealth}>
-        Acconsento al trattamento dei miei dati sulla salute (peso, misure, alimentazione, allenamento) per usare l’app, come descritto nell’
+        {t.auth.consent.health[0]}
         <Link to="/privacy" target="_blank" className="font-semibold text-accent-700 underline">
-          informativa privacy
+          {t.auth.consent.health[1]}
         </Link>
-        . Posso revocarlo quando voglio eliminando l’account.
+        {t.auth.consent.health[2]}
       </Box>
       <Box checked={adult} onChange={setAdult}>
-        Ho almeno 18 anni.
+        {t.auth.consent.adult}
       </Box>
     </div>
   )

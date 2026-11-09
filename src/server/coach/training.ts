@@ -3,9 +3,10 @@ import { eq } from 'drizzle-orm'
 import { db } from '../db/client'
 import { exercises, type UserProfile } from '../db/schema'
 import { createProgram, estimateMinutes, programExerciseInput, type ProgramInput } from '../training'
-import { LEVELS, LEVEL_LABELS, PLACE_LABELS, alternativesFor, doableWith, levelMinutes, type Level } from '../../shared/training'
+import { LEVELS, LEVEL_LABELS, alternativesFor, doableWith, levelMinutes, type Level, type Place } from '../../shared/training'
 import { placesOf } from './context'
 import { uid } from '../auth/user'
+import { coachText } from './texts'
 
 export const trainingOutput = z.object({
   explanation: z.string().min(1),
@@ -27,10 +28,15 @@ export const trainingOutput = z.object({
 })
 
 export type TrainingOutput = z.infer<typeof trainingOutput>
-// estimatedMinutes[day] = minutes of the corto/medio/lungo versions.
-export type TrainingDraft = ProgramInput & { estimatedMinutes: Record<Level, number>[] }
+// estimatedMinutes[day] = minutes of the corto/medio/lungo versions. noAlternative: exercises that can't be
+// done at one of the person's places and have no swap there (the app words and groups them; drafts made
+// before 2026-11-09 carry them as Italian warnings instead).
+export type TrainingDraft = ProgramInput & { estimatedMinutes: Record<Level, number>[]; noAlternative?: { place: Place; exercise: string }[] }
 
-export const TRAINING_SYSTEM = `You are a strength & conditioning coach building a training program inside a personal app.
+// `lang`: the language of every text the person reads (names, notes, explanation).
+export const trainingSystem = (
+  lang: string,
+) => `You are a strength & conditioning coach building a training program inside a personal app. Write every text the person reads (program name, goal, day names, cardioType, notes, explanation) in ${lang}.
 Hard rules:
 - Use ONLY exercises from the EXERCISES list, referenced by numeric "exerciseId". Never invent ids.
 - At most trainingDaysPerWeek days.
@@ -41,15 +47,16 @@ Hard rules:
 - Respect injuries and limitations: avoid exercises that load an injured area, prefer safe alternatives, and mention it in notes.
 - Match experience: beginners get few compound lifts, moderate volume, 8-12 reps, RPE 6-8; intermediate/advanced more volume and specificity.
 - Weights/bodyweight: give sets, repsMin, repsMax, restSec; for exercises marked "timed" (held positions like plank) repsMin/repsMax are SECONDS held (e.g. 30-45); for exercises marked "sided" (one side at a time: side plank, lunges, single-leg work) reps and seconds are the TOTAL for both sides (12 = 6 per side; 30 s = 15 s per side); targetLoadKg only when recentLifts justify it (otherwise null: the app's progression handles loads).
-- Cardio: give durationMin and/or distanceKm, cardioType (e.g. "fondo lento", "ripetute 6x400 m"), hrZone 1-5 and targetPace ("m:ss/km") when sensible. Weekly running volume must not grow more than 10% from recent weeks.
-- Balance muscle groups across the week (push/pull/legs/core), alternate hard and easy days, give each day a clear name in Italian and a suggested weekday (1 = Monday) with rest days between hard sessions.
-- Write "explanation" in Italian, 4-8 short sentences: structure, progression, how it fits the goal and limits. No medical claims.
+- Cardio: give durationMin and/or distanceKm, cardioType (e.g. ${lang === 'English' ? '"easy run", "intervals 6x400 m"' : '"fondo lento", "ripetute 6x400 m"'}), hrZone 1-5 and targetPace ("m:ss/km") when sensible. Weekly running volume must not grow more than 10% from recent weeks.
+- Balance muscle groups across the week (push/pull/legs/core), alternate hard and easy days, give each day a clear name in ${lang} and a suggested weekday (1 = Monday) with rest days between hard sessions.
+- Write "explanation" in ${lang}, 4-8 short sentences: structure, progression, how it fits the goal and limits. No medical claims.
 Reply with ONE JSON object only, no prose, matching:
 {"explanation": string, "program": {"name": string, "goal": string, "weeks": number, "notes": string, "days": [{"name": string, "weekday": 1-7, "exercises": [{"exerciseId": number, "sets": number|null, "repsMin": number|null, "repsMax": number|null, "targetLoadKg": number|null, "restSec": number|null, "durationMin": number|null, "distanceKm": number|null, "targetPace": string|null, "hrZone": number|null, "cardioType": string|null, "notes": string|null, "minLevel": 1-3, "maxLevel": 1-3}]}]}}`
 
 export function validateTraining(out: TrainingOutput, profile: UserProfile) {
   const problems: string[] = []
   const warnings: string[] = []
+  const noAlternative: NonNullable<TrainingDraft['noAlternative']> = []
   const all = db.select().from(exercises).where(eq(exercises.userId, uid())).all()
   const catalog = new Map(all.map((e) => [e.id, e]))
   const ids = [...new Set(out.program.days.flatMap((d) => d.exercises.map((e) => e.exerciseId)))]
@@ -63,10 +70,7 @@ export function validateTraining(out: TrainingOutput, profile: UserProfile) {
     if (!e) continue
     const missingAt = places.filter((p) => !doableWith(e, p.available))
     if (missingAt.length === places.length) problems.push(`"${e.name}" cannot be done in any of the person's places (needs ${e.equipment.join(', ')}).`)
-    else
-      for (const p of missingAt)
-        if (!alternativesFor(e, all, p.available).length)
-          warnings.push(`${PLACE_LABELS[p.place]}: "${e.name}" non ha un'alternativa con l'attrezzatura che hai.`)
+    else for (const p of missingAt) if (!alternativesFor(e, all, p.available).length) noAlternative.push({ place: p.place, exercise: e.name })
   }
   if (out.program.days.length > profile.trainingDaysPerWeek)
     problems.push(`${out.program.days.length} days but the person trains at most ${profile.trainingDaysPerWeek} days a week.`)
@@ -103,8 +107,7 @@ export function validateTraining(out: TrainingOutput, profile: UserProfile) {
         problems.push(
           `Day "${d.name}", ${LEVEL_LABELS[level]} version (level ${level}): ~${est[level]} min, budget ${budget[level]}. Move rows to higher levels or cut sets.`,
         )
-      else if (est[level] > budget[level])
-        warnings.push(`"${d.name}" ${LEVEL_LABELS[level].toLowerCase()}: circa ${est[level]} minuti, poco sopra i ${budget[level]} previsti.`)
+      else if (est[level] > budget[level]) warnings.push(coachText().overBudget(d.name, coachText().levels[level], est[level], budget[level]))
     }
     if (est[2] < est[1] || est[3] < est[2])
       problems.push(`Day "${d.name}": a longer version is shorter than a shorter one (${est[1]}/${est[2]}/${est[3]} min). Versions must be nested.`)
@@ -118,11 +121,12 @@ export function validateTraining(out: TrainingOutput, profile: UserProfile) {
     notes: out.program.notes ?? null,
     days: days.map((d) => ({ name: d.name, weekday: d.weekday ?? null, exercises: d.exercises })),
     estimatedMinutes,
+    noAlternative,
   }
   return { draft, problems, warnings }
 }
 
 export function applyTraining(d: TrainingDraft) {
-  const { estimatedMinutes: _, ...input } = d
+  const { estimatedMinutes: _, noAlternative: __, ...input } = d
   return createProgram(input, 'ai', true).id
 }

@@ -7,10 +7,13 @@ import { chat, type ChatMessage } from './llm'
 import { startProposal } from './proposals'
 import { reviewFacts } from './review'
 import { uid } from '../auth/user'
+import { coachText, replyLanguage } from './texts'
 
 const HISTORY = 20
 
-const SYSTEM = `You are the personal nutrition and training coach inside the user's health app. Answer in Italian, concise and practical (max ~150 words unless asked for detail), friendly but direct.
+const system = (
+  lang: string,
+) => `You are the personal nutrition and training coach inside the user's health app. Answer in ${lang}, concise and practical (max ~150 words unless asked for detail), friendly but direct.
 You know the user's data in CONTEXT (profile, targets computed by the app, active meal plan and training program, recent weeks) and REVIEW_FACTS (computed by the app). Use real numbers from there; never invent data you do not have.
 For day-to-day questions (eating out, a skipped session, swapping a food, a sore muscle) give concrete advice that fits the targets.
 Skipped meals (skippedMeals, daysWithSkip) are the user's own choice, marked in the app: never criticize skipping a meal. Judge the day's totals: if kcal or protein fall short on days with a skip, suggest making the remaining meals bigger (protein first), at most ~40% bigger each.
@@ -18,8 +21,8 @@ Workout notes (sessionNotes) are the user's own words after a session: an exerci
 Meals logged from a description (estimatedMeals: restaurant meals and the like) carry AI-estimated values, often 20-30% off: treat those days' kcal as approximate, not as exact adherence data.
 A question asking for information or an explanation (how an exercise works, why the weight is flat, what the plan contains) gets an answer only: no draft.
 If the answer needs a lasting change to the meal plan or the training program, say so and end your reply with ONE line exactly in this form:
-AZIONE: {"kind": "piano_alimentare" | "scheda", "request": "<what to change, in Italian>"}
-The app does not start anything by itself: it shows the user a button to prepare that draft, and only their tap starts it. So never say you have started or are preparing a draft; offer it ("se vuoi te la preparo"). Do not add the line for one-off advice.
+AZIONE: {"kind": "piano_alimentare" | "scheda", "request": "<what to change, in ${lang}>"}
+The app does not start anything by itself: it shows the user a button to prepare that draft, and only their tap starts it. So never say you have started or are preparing a draft; offer it (${lang === 'English' ? '"I can prepare it if you like"' : '"se vuoi te la preparo"'}). Do not add the line for one-off advice.
 Plain text only, no Markdown (no ** or #); for lists use lines starting with "- ".
 Not medical advice: for pain that persists, sharp pain, or medical conditions, recommend seeing a doctor or physiotherapist.`
 
@@ -64,8 +67,6 @@ export const listMessages = () =>
     .all()
     .map(({ message, proposal }) => ({ ...message, proposal: proposal?.id ? proposal : null }))
 
-const KIND_TEXT = { piano_alimentare: 'Piano alimentare', scheda: 'Scheda di allenamento' } as const
-
 const say = (values: Omit<typeof coachMessages.$inferInsert, 'userId'>) =>
   db
     .insert(coachMessages)
@@ -74,8 +75,8 @@ const say = (values: Omit<typeof coachMessages.$inferInsert, 'userId'>) =>
     .get()
 
 // A card in the chat that follows one draft from "in preparazione" to "da approvare".
-const proposalCard = (p: { id: number; kind: keyof typeof KIND_TEXT }) =>
-  say({ role: 'assistant', kind: 'proposal', proposalId: p.id, content: `Ho avviato la bozza: ${KIND_TEXT[p.kind]}.` })
+const proposalCard = (p: { id: number; kind: 'piano_alimentare' | 'scheda' }) =>
+  say({ role: 'assistant', kind: 'proposal', proposalId: p.id, content: coachText().started(coachText().kinds[p.kind]) })
 
 export type ChatAction = 'revisione' | 'piano_alimentare' | 'scheda'
 
@@ -86,11 +87,11 @@ export type ChatAction = 'revisione' | 'piano_alimentare' | 'scheda'
  * `request` is what the user typed alongside, passed to the coach as the request.
  */
 export function runAction(act: ChatAction, request: string | null) {
-  const label = act === 'revisione' ? 'Revisione settimanale' : act === 'piano_alimentare' ? 'Nuovo piano alimentare' : 'Nuova scheda di allenamento'
+  const label = coachText().actions[act]
   say({ role: 'user', kind: 'action', content: request ? `${label}: ${request}` : label })
   if (act === 'revisione') {
     const facts = reviewFacts()
-    say({ role: 'assistant', kind: 'review', data: facts, content: `I numeri della settimana: ${facts.notes.join(' ')}` })
+    say({ role: 'assistant', kind: 'review', data: facts, content: coachText().reviewMessage(facts.notes.join(' ')) })
     for (const kind of ['piano_alimentare', 'scheda'] as const) proposalCard(startProposal(kind, request, 'revisione', facts))
   } else {
     proposalCard(startProposal(act, request, 'generazione'))
@@ -109,7 +110,7 @@ export function acceptSuggestion(id: number) {
   const { kind, request } = action.parse(row.data)
   const p = startProposal(kind, request, 'chat')
   db.update(coachMessages)
-    .set({ kind: 'proposal', proposalId: p.id, content: `Ho avviato la bozza: ${KIND_TEXT[p.kind]}.` })
+    .set({ kind: 'proposal', proposalId: p.id, content: coachText().started(coachText().kinds[p.kind]) })
     .where(mine)
     .run()
   return listMessages()
@@ -122,7 +123,7 @@ export async function sendMessage(content: string, opts: { fetchFn?: typeof fetc
 
   const ctx = userContext()
   const messages: ChatMessage[] = [
-    { role: 'system', content: `${SYSTEM}\n\nCONTEXT: ${JSON.stringify(ctx)}\n\nREVIEW_FACTS: ${JSON.stringify(reviewFacts())}` },
+    { role: 'system', content: `${system(replyLanguage())}\n\nCONTEXT: ${JSON.stringify(ctx)}\n\nREVIEW_FACTS: ${JSON.stringify(reviewFacts())}` },
     ...history.map((m) => ({ role: m.role, content: m.content })),
     { role: 'user', content },
   ]
@@ -130,6 +131,6 @@ export async function sendMessage(content: string, opts: { fetchFn?: typeof fetc
   const { text, action: act } = splitAction(reply)
   const answer = say({ role: 'assistant', content: text || '…' })
   // A change is only offered: the draft starts when the user taps "Prepara" on this card.
-  if (act) say({ role: 'assistant', kind: 'suggestion', data: act, content: `Proposta: ${KIND_TEXT[act.kind]} (${act.request}).` })
+  if (act) say({ role: 'assistant', kind: 'suggestion', data: act, content: coachText().suggestion(coachText().kinds[act.kind], act.request) })
   return answer
 }

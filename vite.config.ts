@@ -23,6 +23,8 @@ export default defineConfig(({ mode }) => ({
       registerType: 'autoUpdate',
       // Registered in main.tsx, so a new version activates and reloads the page by itself.
       injectRegister: false,
+      // A manifest has one language: it carries only the app's name, the same in Italian and English
+      // (no description or shortcuts, which would show up in one language only).
       manifest: {
         name: 'NunMollapp',
         short_name: 'NunMollapp',

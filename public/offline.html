@@ -4,7 +4,11 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <title>NunMollapp</title>
-    <!-- Shown by the iOS app when the server does not answer (Capacitor server.errorPath). Self-contained: no network. -->
+    <!--
+      Shown by the iOS app when the server does not answer (Capacitor server.errorPath). Self-contained: no network.
+      offline.js picks the language and wires the button: an external file, not inline code, so the page
+      also passes the Content Security Policy when the server serves it (server/csp.ts).
+    -->
     <style>
       body { margin: 0; min-height: 100dvh; display: flex; flex-direction: column; justify-content: center; gap: 1rem; padding: 2rem; box-sizing: border-box; background: #000; color: #f7f7f8; font: 16px/1.5 -apple-system, system-ui, sans-serif; }
       h1 { margin: 0; font-size: 2rem; font-weight: 800; text-transform: uppercase; }
@@ -13,8 +17,9 @@
     </style>
   </head>
   <body>
-    <h1>Server non raggiungibile</h1>
-    <p>NunMollapp ha bisogno del server. Controlla la connessione a internet e riprova.</p>
-    <button type="button" onclick="location.replace('https://nunmollapp.com/')">Riprova</button>
+    <h1 id="title">Server non raggiungibile</h1>
+    <p id="text">NunMollapp ha bisogno del server. Controlla la connessione a internet e riprova.</p>
+    <button id="retry" type="button">Riprova</button>
+    <script src="offline.js"></script>
   </body>
 </html>

@@ -23,6 +23,8 @@ import {
   unlinkGoogle,
 } from '../auth/accounts'
 import { uid } from '../auth/user'
+import { locale } from '../i18n'
+import { serverToday } from '../profile'
 import { googleConfig, verifyGoogle } from '../auth/google'
 import { sendCodeEmail } from '../auth/emails'
 import { deleteAccount, exportData, giveConsent } from '../auth/privacy'
@@ -171,7 +173,7 @@ export const authRoutes = new Hono()
   })
   // "Scarica i miei dati": everything, as a JSON file.
   .get('/export', (c) => {
-    c.header('Content-Disposition', `attachment; filename="nunmollapp-dati-${new Date().toISOString().slice(0, 10)}.json"`)
+    c.header('Content-Disposition', `attachment; filename="nunmollapp-${locale() === 'en' ? 'data' : 'dati'}-${serverToday()}.json"`)
     return c.json(exportData(uid())!)
   })
   // "Elimina account e dati", step 1: a confirmation code to the account's email.

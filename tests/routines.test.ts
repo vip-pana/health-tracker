@@ -21,7 +21,7 @@ describe('warm-up and cool-down', () => {
     expect(warm[0]).toBe('marcia')
     expect(warm.indexOf('squat-lenti')).toBeLessThan(warm.indexOf('circonduzioni'))
     expect(warm).toContain('cat-cow')
-    expect(r.warmup.tip).toContain('Squat con bilanciere')
+    expect(r.warmup.tip).toEqual({ code: 'ramp', exercise: 'Squat con bilanciere' })
     const cool = r.cooldown.drills.map((d) => d.id)
     expect(cool).toEqual(expect.arrayContaining(['quadricipiti', 'pettorali', 'cobra']))
     // Same drill never twice; lengths in a sensible range.

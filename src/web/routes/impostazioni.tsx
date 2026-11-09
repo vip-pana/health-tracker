@@ -32,6 +32,8 @@ import { intl, languageMode, setLanguageMode, t, type LanguageMode } from '@/web
 
 export const Route = createFileRoute('/impostazioni')({ component: Settings })
 
+const s = t.shell.settings
+
 /*
   Device preferences (theme, sounds, vibration) plus shortcuts to the profile and app upkeep.
   Reached from "Opzioni", the last item of the bottom bar; one screen, no scrolling.
@@ -47,18 +49,14 @@ function Settings() {
   const [updating, setUpdating] = useState(false)
 
   return (
-    <Screen title="Impostazioni">
+    <Screen title={s.title}>
       {/* Fits a phone screen; on very short ones the groups scroll above the bottom bar. */}
       {/* The list runs down under the bottom bar (main's pb-28), so it scrolls behind it instead of stopping at a black strip. */}
       <div className="-mb-28 no-scrollbar min-h-0 flex-1 space-y-2 overflow-y-auto pb-[calc(7rem+env(safe-area-inset-bottom))]">
-        <Group title="Aspetto">
+        <Group title={s.appearance}>
           <Segmented
             value={theme}
-            options={[
-              { value: 'dark', label: 'Scuro' },
-              { value: 'light', label: 'Chiaro' },
-              { value: 'auto', label: 'Sistema' },
-            ]}
+            options={(['dark', 'light', 'auto'] as const).map((value) => ({ value, label: s.themes[value] }))}
             onChange={(v) => {
               setTheme(v)
               setThemeMode(v)
@@ -75,10 +73,10 @@ function Settings() {
           />
         </Group>
 
-        <Group title="Allenamento">
+        <Group title={s.training}>
           <Toggle
-            label="Suoni dei timer"
-            hint="Ultimi secondi di recupero e tenute"
+            label={s.sound.label}
+            hint={s.sound.hint}
             on={sound}
             onChange={(v) => {
               setSound(v)
@@ -86,8 +84,8 @@ function Settings() {
             }}
           />
           <Toggle
-            label="Vibrazione"
-            hint="Fine recupero, 3-2-1, slider fatica"
+            label={s.haptics.label}
+            hint={s.haptics.hint}
             on={haptics}
             onChange={(v) => {
               setHapticsState(v)
@@ -95,8 +93,8 @@ function Settings() {
             }}
           />
           <Toggle
-            label="Notifica a fine recupero"
-            hint={pushNote || (pushSupported() ? 'Quando sei in un’altra app' : 'Solo con l’app aggiunta alla schermata Home')}
+            label={s.restPush.label}
+            hint={pushNote || (pushSupported() ? s.restPush.hint : s.restPush.homeOnly)}
             on={push}
             onChange={(v) => {
               if (!v) {
@@ -109,20 +107,14 @@ function Settings() {
                 .then(async (r) => {
                   setPushState(r === 'ok')
                   if (r === 'ok') await testPush()
-                  setPushNote(
-                    r === 'ok'
-                      ? 'Attive: ti ho mandato una prova'
-                      : r === 'denied'
-                        ? 'Permesso negato: abilitalo nelle impostazioni del telefono'
-                        : 'Aggiungi l’app alla schermata Home',
-                  )
+                  setPushNote(r === 'ok' ? s.restPush.on : r === 'denied' ? s.restPush.denied : s.restPush.addToHome)
                 })
-                .catch(() => setPushNote('Non riuscito: riprova'))
+                .catch(() => setPushNote(s.restPush.failed))
             }}
           />
           <Toggle
-            label="Plank oltre il tempo"
-            hint={overrun ? 'Il tempo continua finché premi Stop' : 'Si ferma da solo e parte il recupero'}
+            label={s.overrun.label}
+            hint={overrun ? s.overrun.on : s.overrun.off}
             on={overrun}
             onChange={(v) => {
               setOverrunState(v)
@@ -133,9 +125,9 @@ function Settings() {
 
         <RemindersGroup />
         <AccountGroup />
-        <Group title="Altro">
-          <Row to="/profilo/modifica" label="Dati, obiettivo e preferenze" />
-          <Row to="/benvenuto" label="Rifai la configurazione guidata" />
+        <Group title={s.other}>
+          <Row to="/profilo/modifica" label={s.editProfile} />
+          <Row to="/benvenuto" label={s.redoSetup} />
           {!isInstalled() && <InstallRow />}
           {/* Also in the iOS app: it loads its pages from the server, so reloading picks up a new release. */}
           <button
@@ -147,7 +139,7 @@ function Settings() {
             }}
             className="-mx-2 flex w-[calc(100%+1rem)] items-center justify-between rounded-xl px-2 py-1.5 text-left text-sm transition active:scale-[0.98] active:bg-neutral-100 disabled:opacity-100"
           >
-            <span className={updating ? 'block font-semibold text-accent-700' : 'block font-semibold'}>{updating ? 'Aggiorno l’app…' : 'Aggiorna l’app'}</span>
+            <span className={updating ? 'block font-semibold text-accent-700' : 'block font-semibold'}>{updating ? s.updating : s.update}</span>
             {/* Spins while the cache is dropped and the new version loads. */}
             <svg
               viewBox="0 0 24 24"
@@ -163,9 +155,7 @@ function Settings() {
               <path d="M21 3v6h-6" />
             </svg>
           </button>
-          <p className="text-[11px] text-neutral-500">
-            Versione del {new Date(__BUILD_TIME__).toLocaleString(intl, { dateStyle: 'short', timeStyle: 'short' })}
-          </p>
+          <p className="text-[11px] text-neutral-500">{s.version(new Date(__BUILD_TIME__).toLocaleString(intl, { dateStyle: 'short', timeStyle: 'short' }))}</p>
         </Group>
       </div>
     </Screen>
@@ -192,20 +182,17 @@ async function forceUpdate() {
 // Sign out every device but this one (a lost phone, a shared computer).
 function LogoutOthersRow() {
   const logoutOthers = useLogoutOthers()
-  const note = logoutOthers.data ? (logoutOthers.data.ended ? `Disconnessi ${logoutOthers.data.ended} dispositivi` : 'Nessun altro dispositivo connesso') : null
+  const l = s.logoutOthers
+  const note = logoutOthers.data ? (logoutOthers.data.ended ? l.ended(logoutOthers.data.ended) : l.none) : null
   return (
     <button
       type="button"
       disabled={logoutOthers.isPending}
-      onClick={() =>
-        ask('Uscire da tutti gli altri dispositivi?', { message: 'Resti connesso solo qui.', confirmLabel: 'Esci dagli altri', danger: false }).then(
-          (ok) => ok && logoutOthers.mutate(),
-        )
-      }
+      onClick={() => ask(l.ask, { message: l.askMessage, confirmLabel: l.confirm, danger: false }).then((ok) => ok && logoutOthers.mutate())}
       className="flex w-full items-center justify-between py-1.5 text-left text-sm font-semibold"
     >
       <span>
-        Esci dagli altri dispositivi
+        {l.label}
         {(note ?? logoutOthers.error?.message) && <span className="block text-[11px] font-normal text-neutral-500">{note ?? logoutOthers.error?.message}</span>}
       </span>
       <span className="text-neutral-400">›</span>
@@ -220,25 +207,23 @@ function GoogleRow({ google }: { google: string | null }) {
   if (!google)
     return (
       <div className="py-1">
-        <GoogleButton purpose={{ kind: 'link' }} label="Collega Google" onToken={(t) => link.mutate(t)} />
+        <GoogleButton purpose={{ kind: 'link' }} label={s.google.link} onToken={(token) => link.mutate(token)} />
         {error && <p className="pt-1 text-xs text-red-600">{error}</p>}
       </div>
     )
   return (
     <div className="flex items-center justify-between gap-3 py-1.5 text-sm">
       <span className="min-w-0">
-        <span className="block font-semibold">Google collegato</span>
+        <span className="block font-semibold">{s.google.linked}</span>
         <span className="block truncate text-[11px] text-neutral-500">{error ?? google}</span>
       </span>
       <button
         type="button"
         disabled={unlink.isPending}
-        onClick={() =>
-          ask('Scollegare Google?', { message: 'Potrai sempre entrare con un codice via email.', confirmLabel: 'Scollega' }).then((ok) => ok && unlink.mutate())
-        }
+        onClick={() => ask(s.google.ask, { message: s.google.askMessage, confirmLabel: s.google.unlink }).then((ok) => ok && unlink.mutate())}
         className="shrink-0 text-xs font-semibold text-neutral-500"
       >
-        Scollega
+        {s.google.unlink}
       </button>
     </div>
   )
@@ -250,16 +235,16 @@ function ExportRow() {
   const run = () => {
     setState('busy')
     exportMyData()
-      .then((json) => saveFile(`nunmollapp-dati-${new Date().toISOString().slice(0, 10)}.json`, json))
+      .then((json) => saveFile(s.export.file(new Date().toISOString().slice(0, 10)), json))
       .then(() => setState('idle'))
       .catch(() => setState('error'))
   }
   return (
     <button type="button" disabled={state === 'busy'} onClick={run} className="flex w-full items-center justify-between py-1.5 text-left text-sm font-semibold">
       <span>
-        Scarica i miei dati
+        {s.export.label}
         <span className="block text-[11px] font-normal text-neutral-500">
-          {state === 'busy' ? 'Preparo il file…' : state === 'error' ? 'Non riuscito: riprova' : 'Un file con tutto quello che l’app sa di te'}
+          {state === 'busy' ? s.export.busy : state === 'error' ? s.export.failed : s.export.hint}
         </span>
       </span>
       <span className="text-neutral-400">›</span>
@@ -275,25 +260,22 @@ function DeleteAccountRow({ owner }: { owner: boolean }) {
   const [code, setCode] = useState('')
   const sendCode = useSendDeleteCode()
   const del = useDeleteAccount()
-  if (owner)
-    return <p className="py-1.5 text-[11px] text-neutral-500">L’account principale non si elimina da qui: contiene i dati originali dell’app e gli inviti.</p>
+  const d = s.deleteAccount
+  if (owner) return <p className="py-1.5 text-[11px] text-neutral-500">{d.owner}</p>
   return (
     <>
       <button type="button" onClick={() => setOpen(true)} className="py-1.5 text-left text-sm font-semibold text-red-600">
-        Elimina account e dati
+        {d.row}
       </button>
       {open && (
-        <Sheet title="Elimina account" onClose={() => setOpen(false)}>
+        <Sheet title={d.title} onClose={() => setOpen(false)}>
           <div className="space-y-4">
-            <p className="text-sm text-neutral-700">
-              Spariscono subito profilo, pesate, misure, diario, piani, schede, allenamenti e chat con il coach; dalle copie di sicurezza entro 30 giorni. Non
-              si può annullare. Se vuoi tenerne una copia, prima usa “Scarica i miei dati”.
-            </p>
+            <p className="text-sm text-neutral-700">{d.body}</p>
             {!sendCode.isSuccess ? (
               <>
                 {sendCode.error && <p className="text-sm text-red-600">{sendCode.error.message}</p>}
                 <Button type="button" variant="danger" disabled={sendCode.isPending} onClick={() => sendCode.mutate()} className="w-full">
-                  {sendCode.isPending ? '…' : 'Mandami il codice per confermare'}
+                  {sendCode.isPending ? '…' : d.sendCode}
                 </Button>
               </>
             ) : (
@@ -309,7 +291,7 @@ function DeleteAccountRow({ owner }: { owner: boolean }) {
                   })
                 }}
               >
-                <Field label="Codice ricevuto via email">
+                <Field label={d.code}>
                   <Input
                     inputMode="numeric"
                     autoComplete="one-time-code"
@@ -322,7 +304,7 @@ function DeleteAccountRow({ owner }: { owner: boolean }) {
                 </Field>
                 {del.error && <p className="text-sm text-red-600">{del.error.message}</p>}
                 <Button type="submit" variant="danger" disabled={del.isPending || code.length < 6} className="w-full">
-                  {del.isPending ? '…' : 'Elimina tutto'}
+                  {del.isPending ? '…' : d.confirm}
                 </Button>
               </form>
             )}
@@ -348,14 +330,14 @@ function AccountGroup() {
     create.mutate(undefined, {
       onSuccess: async ({ code }) => {
         const link = `${webAppUrl()}/invito/${code}`
-        const r = await shareText('Invito a NunMollapp', `Ti invito su NunMollapp, l’app per alimentazione e allenamento: ${link}`)
-        setNote(r === 'copied' ? 'Link copiato: mandalo a chi vuoi (vale una volta, 14 giorni)' : 'Il link vale una volta, per 14 giorni')
+        const r = await shareText(s.invite.shareTitle, s.invite.shareText(link))
+        setNote(r === 'copied' ? s.invite.copied : s.invite.shared)
       },
       onError: (e) => setNote(e.message),
     })
 
   return (
-    <Group title="Account">
+    <Group title={s.account}>
       <p className="truncate py-1 text-sm text-neutral-600">{me.data?.email ?? '…'}</p>
       {me.data && <GoogleRow google={me.data.google} />}
       {me.data?.isAdmin && (
@@ -366,10 +348,8 @@ function AccountGroup() {
           className="flex w-full items-center justify-between py-1.5 text-left text-sm font-semibold"
         >
           <span>
-            {create.isPending ? 'Creo l’invito…' : 'Invita un amico'}
-            <span className="block text-[11px] font-normal text-neutral-500">
-              {note || (joined || open ? `${joined} iscritti · ${open} inviti aperti` : 'Un link per iscriversi, valido una volta')}
-            </span>
+            {create.isPending ? s.invite.creating : s.invite.label}
+            <span className="block text-[11px] font-normal text-neutral-500">{note || (joined || open ? s.invite.counts(joined, open) : s.invite.hint)}</span>
           </span>
           <span className="text-neutral-400">›</span>
         </button>
@@ -377,13 +357,13 @@ function AccountGroup() {
       <LogoutOthersRow />
       <ExportRow />
       <Link to="/privacy" className="flex items-center justify-between py-1.5 text-sm font-semibold">
-        Informativa privacy
+        {s.privacy}
         <span className="text-neutral-400">›</span>
       </Link>
       <button
         type="button"
         onClick={() =>
-          ask('Uscire da questo account?', { confirmLabel: 'Esci', danger: false }).then(async (ok) => {
+          ask(s.logout.ask, { confirmLabel: s.logout.label, danger: false }).then(async (ok) => {
             if (!ok) return
             await logout()
             qc.clear()
@@ -392,7 +372,7 @@ function AccountGroup() {
         }
         className="py-1.5 text-left text-sm font-semibold text-red-600"
       >
-        Esci
+        {s.logout.label}
       </button>
       {me.data && <DeleteAccountRow owner={me.data.isAdmin} />}
     </Group>

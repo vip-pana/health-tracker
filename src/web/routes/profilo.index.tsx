@@ -1,23 +1,25 @@
-import { intl } from '@/web/lib/i18n'
+import { intl, t } from '@/web/lib/i18n'
 import { Link, createFileRoute } from '@tanstack/react-router'
 import { useState, type ReactNode } from 'react'
 import { Pager, PagerSkeleton, Screen } from '@/web/components/Pager'
 import { Sheet } from '@/web/components/Sheet'
-import { ACTIVITY, GOAL_LABELS, ageOn } from '@/shared/energy'
-import { PLACE_LABELS, levelMinutes, type Place } from '@/shared/training'
+import { shortDate } from '@/web/components/WeekPicker'
+import { ACTIVITY, ageOn } from '@/shared/energy'
+import { levelMinutes, type Place } from '@/shared/training'
 import { todayISO } from '@/web/lib/diary'
-import { EXPERIENCE_LABELS, profileQuery, useProfile, type ProfileSnapshot } from '@/web/lib/profile'
+import { EXPERIENCE_LABELS, profileQuery, useProfile, warningText, type ProfileSnapshot } from '@/web/lib/profile'
 import { prefetch } from '@/web/lib/query'
 
 export const Route = createFileRoute('/profilo/')({ loader: () => prefetch(profileQuery()), component: ProfileView })
 
 // Read-only: what the app knows about you. Changes happen in "Modifica profilo".
 function ProfileView() {
+  const P = t.progress.profile
   const { data, isLoading } = useProfile()
   const [how, setHow] = useState(false)
   if (isLoading || !data)
     return (
-      <Screen title="Profilo">
+      <Screen title={P.title}>
         <PagerSkeleton />
       </Screen>
     )
@@ -25,12 +27,12 @@ function ProfileView() {
 
   const edit = (
     <Link to="/profilo/modifica" className="shrink-0 rounded-full bg-neutral-100 px-4 py-2 text-xs font-bold tracking-wide uppercase">
-      Modifica
+      {t.common.edit}
     </Link>
   )
   if (!p || !data.targets || !data.base || !data.weight)
     return (
-      <Screen title="Profilo" action={p ? edit : undefined}>
+      <Screen title={P.title} action={p ? edit : undefined}>
         <Missing snap={data} />
       </Screen>
     )
@@ -39,100 +41,92 @@ function ProfileView() {
 
   // One screen, three cards: you and your numbers, food, training. How the numbers are computed opens in a sheet.
   return (
-    <Screen title="Profilo" action={edit}>
+    <Screen title={P.title} action={edit}>
       <Pager
         pages={[
           {
             key: 'you',
-            label: 'Tu',
+            label: P.tabs.you,
             content: (
               <div className="space-y-3">
                 <div className="space-y-2 rounded-3xl bg-neutral-50 p-4">
                   <div className="grid grid-cols-3 text-center">
-                    <Num label="Basale" value={targets.bmr} />
-                    <Num label="Fabbisogno" value={targets.tdee} />
-                    <Num label="Target" value={targets.kcalTarget} strong />
+                    <Num label={P.bmr} value={targets.bmr} />
+                    <Num label={P.tdee} value={targets.tdee} />
+                    <Num label={P.target} value={targets.kcalTarget} strong />
                   </div>
                   <p className="text-center text-sm">
-                    P <b>{targets.protein} g</b> · C <b>{targets.carbs} g</b> · G <b>{targets.fat} g</b>
+                    {P.macros.p} <b>{targets.protein} g</b> · {P.macros.c} <b>{targets.carbs} g</b> · {P.macros.f} <b>{targets.fat} g</b>
                   </p>
                   {adjustment.kcal !== 0 && (
-                    <p className="text-center text-xs text-neutral-500">
-                      Calcolato {base.kcalTarget} kcal, {adjustment.kcal > 0 ? '+' : ''}
-                      {adjustment.kcal} dal coach
-                    </p>
+                    <p className="text-center text-xs text-neutral-500">{P.computed(base.kcalTarget, `${adjustment.kcal > 0 ? '+' : ''}${adjustment.kcal}`)}</p>
                   )}
                   <button type="button" className="block w-full text-center text-xs font-semibold text-accent-700" onClick={() => setHow(true)}>
-                    Come è calcolato
+                    {P.how}
                   </button>
                 </div>
                 <Card>
-                  <Row label="Chi sei" value={`${p.sex === 'm' ? 'Uomo' : 'Donna'}, ${ageOn(p.birthDate, todayISO())} anni`} />
-                  <Row label="Corpo" value={`${p.heightCm} cm · ${weight.weightKg.toLocaleString(intl)} kg`} />
-                  <Row label="Giornata tipo" value={ACTIVITY[p.activityLevel].label.split(' (')[0]!} />
+                  <Row label={P.who} value={P.whoValue(P.sex[p.sex], ageOn(p.birthDate, todayISO()))} />
+                  <Row label={P.body} value={`${p.heightCm} cm · ${weight.weightKg.toLocaleString(intl)} kg`} />
+                  <Row label={P.dayType} value={t.labels.activityLevels[p.activityLevel].label} />
                   <Row
-                    label="Obiettivo"
-                    value={`${GOAL_LABELS[p.goal]}${p.rateKgPerWeek != null ? ` · ${p.rateKgPerWeek.toLocaleString(intl)} kg/sett.` : ''}`}
+                    label={P.goal}
+                    value={`${t.labels.goals[p.goal]}${p.rateKgPerWeek != null ? ` · ${P.perWeek(p.rateKgPerWeek.toLocaleString(intl))}` : ''}`}
                   />
-                  <Row label="Peso obiettivo" value={p.targetWeightKg != null ? `${p.targetWeightKg.toLocaleString(intl)} kg` : '—'} />
+                  <Row label={P.targetWeight} value={p.targetWeightKg != null ? `${p.targetWeightKg.toLocaleString(intl)} kg` : '—'} />
                 </Card>
               </div>
             ),
           },
           {
             key: 'food',
-            label: 'Cibo',
+            label: P.tabs.food,
             content: (
               <Card>
-                <Row label="Non mangi" value={p.excludedFoods || '—'} />
-                <Row label="Preferenze" value={p.foodPreferences || '—'} />
-                <Row label="Note" value={p.nutritionNotes || '—'} />
+                <Row label={P.excluded} value={p.excludedFoods || '—'} />
+                <Row label={P.preferences} value={p.foodPreferences || '—'} />
+                <Row label={P.notes} value={p.nutritionNotes || '—'} />
               </Card>
             ),
           },
           {
             key: 'training',
-            label: 'Allenamento',
+            label: P.tabs.training,
             content: (
               <Card>
-                <Row label="Livello" value={EXPERIENCE_LABELS[p.experience]} />
-                <Row label="Tempo" value={`${p.trainingDaysPerWeek} giorni × ${p.sessionMinutes}' (${m[1]}'–${m[3]}')`} />
-                <Row label="Dove" value={p.trainingPlaces.map((x) => PLACE_LABELS[x as Place]).join(', ') || '—'} />
+                <Row label={P.level} value={EXPERIENCE_LABELS[p.experience]} />
+                <Row label={P.time} value={P.timeValue(p.trainingDaysPerWeek, p.sessionMinutes, m[1], m[3])} />
+                <Row label={P.where} value={p.trainingPlaces.map((x) => t.labels.places[x as Place]).join(', ') || '—'} />
                 {(['casa', 'aperto'] as const)
                   .filter((x) => p.trainingPlaces.includes(x))
                   .map((x) => (
-                    <Row key={x} label={`Attrezzi ${PLACE_LABELS[x].toLowerCase()}`} value={p.equipmentByPlace[x]?.join(', ') || 'nessuno'} />
+                    <Row key={x} label={P.equipmentAt(t.labels.places[x].toLowerCase())} value={p.equipmentByPlace[x]?.join(', ') || P.noEquipment} />
                   ))}
-                <Row label="Vuoi ottenere" value={p.trainingNotes || '—'} />
-                <Row label="Limitazioni" value={p.injuries || '—'} />
+                <Row label={P.wants} value={p.trainingNotes || '—'} />
+                <Row label={P.limits} value={p.injuries || '—'} />
               </Card>
             ),
           },
         ]}
       />
       {how && (
-        <Sheet title="Come è calcolato" onClose={() => setHow(false)}>
+        <Sheet title={P.how} onClose={() => setHow(false)}>
           <ul className="list-disc space-y-1.5 pl-4">
-            <li>
-              Peso {weight.weightKg.toLocaleString(intl)} kg (media 7 giorni al {weight.asOf}), {targets.age} anni.
-            </li>
-            <li>Metabolismo basale (Mifflin-St Jeor): {targets.bmr} kcal.</li>
-            <li>
-              Fabbisogno = basale × {ACTIVITY[p.activityLevel].factor} (attività fuori dall'allenamento) = {targets.tdee} kcal. Nei giorni di allenamento si
-              aggiunge la stima della sessione.
-            </li>
+            <li>{P.howWeight(weight.weightKg.toLocaleString(intl), shortDate(weight.asOf), targets.age)}</li>
+            <li>{P.howBmr(targets.bmr)}</li>
+            <li>{P.howTdee(ACTIVITY[p.activityLevel].factor, targets.tdee)}</li>
             <li>
               {targets.dailyDelta === 0
-                ? 'Nessun deficit o surplus.'
-                : `${targets.dailyDelta < 0 ? 'Deficit' : 'Surplus'} di ${Math.abs(targets.dailyDelta)} kcal/giorno ≈ ${targets.rateKgPerWeek.toLocaleString(intl)} kg a settimana.`}
+                ? P.howNoDelta
+                : P.howDelta(targets.dailyDelta < 0, Math.abs(targets.dailyDelta), targets.rateKgPerWeek.toLocaleString(intl))}
             </li>
-            <li>Proteine in g per kg secondo l'obiettivo, grassi almeno 0,8 g/kg o il 25% delle kcal, il resto carboidrati.</li>
-            <li>È il target usato in tutta l'app e si aggiorna da solo quando cambiano peso o profilo.</li>
+            <li>{P.howMacros}</li>
+            <li>{P.howEverywhere}</li>
             {adjustment.note && <li>{adjustment.note}.</li>}
           </ul>
           {targets.warnings.map((w) => (
-            <p key={w} className="text-amber-700">
-              {w}
+            <p key={w.code} className="text-amber-700">
+              {warningText(w)}
             </p>
           ))}
         </Sheet>
@@ -143,19 +137,22 @@ function ProfileView() {
 
 // Before the numbers can be computed: what is missing and where to add it.
 function Missing({ snap }: { snap: ProfileSnapshot }) {
+  const P = t.progress.profile
   if (!snap.profile)
     return (
       <Link to="/benvenuto" className="block rounded-3xl bg-accent-50 p-5 text-sm text-accent-800">
-        Prima volta? <b>Fai la configurazione guidata</b>: 2 minuti per profilo, obiettivo e target →
+        {P.firstTime}
+        <b>{P.firstTimeLink}</b>
+        {P.firstTimeAfter}
       </Link>
     )
   return (
     <p className="rounded-3xl bg-neutral-50 p-5 text-sm text-neutral-600">
-      Manca il peso: registralo in{' '}
+      {P.missingWeight}{' '}
       <Link to="/alimentazione" className="font-medium text-accent-700">
-        Alimentazione → Oggi
+        {P.missingWeightLink}
       </Link>{' '}
-      per calcolare i target.
+      {P.missingWeightAfter}
     </p>
   )
 }

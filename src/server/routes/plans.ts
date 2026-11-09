@@ -9,6 +9,7 @@ import { shoppingList } from '../../shared/shopping'
 import { loadPlan } from '../plans'
 import { MEAL_SLOTS } from '../../shared/nutrition'
 import { uid } from '../auth/user'
+import { locale } from '../i18n'
 
 // A plan is the menu (options and weekly suggestions); the targets come from the profile.
 const planInput = z.object({ name: z.string().trim().min(1) })
@@ -217,7 +218,13 @@ export const planRoutes = new Hono()
       .all()
     const row = db
       .insert(mealOptions)
-      .values({ userId: uid(), planId: source.planId, mealSlot: source.mealSlot, name: `${source.name} (copia)`, prep: source.prep })
+      .values({
+        userId: uid(),
+        planId: source.planId,
+        mealSlot: source.mealSlot,
+        name: `${source.name} (${locale() === 'en' ? 'copy' : 'copia'})`,
+        prep: source.prep,
+      })
       .returning()
       .get()
     replaceItems(row.id, items)

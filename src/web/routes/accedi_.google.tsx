@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Loading } from '@/web/components/ui'
 import { useGoogleLink, useGoogleLogin, useGoogleSignUp } from '@/web/lib/auth'
 import { finishGoogle, forgetGoogle } from '@/web/lib/google'
+import { t } from '@/web/lib/i18n'
 import { sessionToken } from '@/web/lib/session'
 
 export const Route = createFileRoute('/accedi_/google')({ component: GoogleReturn })
@@ -32,10 +33,10 @@ function GoogleReturn() {
   if (!error) return <Loading />
   return (
     <div className="mx-auto flex min-h-dvh max-w-md flex-col justify-center space-y-3 bg-white px-5 text-neutral-900">
-      <h1>Accesso non riuscito</h1>
+      <h1>{t.auth.google.failedTitle}</h1>
       <p className="text-sm text-neutral-500">{error}</p>
       <Link to={sessionToken() ? '/impostazioni' : '/accedi'} className="text-sm font-semibold text-accent-700">
-        Torna indietro →
+        {t.auth.google.goBack}
       </Link>
     </div>
   )

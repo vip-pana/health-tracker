@@ -1,9 +1,10 @@
 import { useState } from 'react'
 import { productForFood, useFoods, type Product } from '@/web/lib/products'
 import { Input } from './ui'
+import { t } from '@/web/lib/i18n'
 
 // Search among everyday supermarket foods; hands back the product behind the tapped one.
-export function ProductPicker({ onPick, placeholder = 'Aggiungi un alimento' }: { onPick: (p: Product) => void; placeholder?: string }) {
+export function ProductPicker({ onPick, placeholder = t.nutrition.picker.placeholder }: { onPick: (p: Product) => void; placeholder?: string }) {
   const [q, setQ] = useState('')
   const [busy, setBusy] = useState(false)
   const { data } = useFoods(q.trim())
@@ -39,7 +40,7 @@ export function ProductPicker({ onPick, placeholder = 'Aggiungi un alimento' }: 
               </button>
             </li>
           ))}
-          {hits.length === 0 && <li className="px-3 py-2.5 text-sm text-neutral-500">Nessun alimento: prova con "Descrivi", stima l'AI.</li>}
+          {hits.length === 0 && <li className="px-3 py-2.5 text-sm text-neutral-500">{t.nutrition.picker.none}</li>}
         </ul>
       )}
     </div>

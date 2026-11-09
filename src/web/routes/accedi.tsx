@@ -3,6 +3,7 @@ import { AuthForm } from '@/web/components/AuthForm'
 import { Loading } from '@/web/components/ui'
 import { GoogleButton } from '@/web/components/GoogleButton'
 import { useAuthStatus, useGoogleLogin, useLoginWithCode, useSendLoginCode, useSetup } from '@/web/lib/auth'
+import { t } from '@/web/lib/i18n'
 
 export const Route = createFileRoute('/accedi')({ component: SignIn })
 
@@ -20,10 +21,10 @@ function SignIn() {
   if (status.data?.needsSetup)
     return (
       <AuthForm
-        kicker="Primo accesso"
-        title="Crea il tuo account"
-        intro="È l’account principale: tiene tutti i dati già salvati e può invitare altre persone. Poi entrerai con un codice mandato a questa email."
-        submitLabel="Crea account"
+        kicker={t.auth.setup.kicker}
+        title={t.auth.setup.title}
+        intro={t.auth.setup.intro}
+        submitLabel={t.auth.setup.submit}
         consent
         direct
         sendCode={{ run: (email) => setup.mutate(email, { onSuccess: done }), pending: setup.isPending, error: setup.error?.message }}
@@ -31,18 +32,18 @@ function SignIn() {
     )
   return (
     <AuthForm
-      kicker="Bentornato"
-      title="Accedi"
-      intro="Ti mandiamo un codice via email: niente password da ricordare."
-      submitLabel="Mandami il codice"
+      kicker={t.auth.login.kicker}
+      title={t.auth.login.title}
+      intro={t.auth.login.intro}
+      submitLabel={t.auth.form.sendCode}
       sendCode={{
         run: (email, next) => send.mutate(email, { onSuccess: next }),
         pending: send.isPending,
-        error: (send.error ?? google.error)?.message ?? (status.error ? 'Server non raggiungibile: controlla la connessione' : null),
+        error: (send.error ?? google.error)?.message ?? (status.error ? t.auth.login.unreachable : null),
       }}
       verifyCode={{ run: (email, code) => verify.mutate({ email, code }, { onSuccess: done }), pending: verify.isPending, error: verify.error?.message }}
-      alt={() => <GoogleButton purpose={{ kind: 'login' }} onToken={(t) => google.mutate(t, { onSuccess: done })} />}
-      footer={<p className="text-center text-xs text-neutral-500">Non hai un account? Chiedi un invito a chi ti ha fatto conoscere l’app.</p>}
+      alt={() => <GoogleButton purpose={{ kind: 'login' }} onToken={(token) => google.mutate(token, { onSuccess: done })} />}
+      footer={<p className="text-center text-xs text-neutral-500">{t.auth.login.noAccount}</p>}
     />
   )
 }

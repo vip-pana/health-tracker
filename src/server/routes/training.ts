@@ -37,6 +37,7 @@ import {
 } from '../../shared/training'
 import { routinesFor } from '../../shared/routines'
 import { uid } from '../auth/user'
+import { locale } from '../i18n'
 
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/)
 const idParam = z.object({ id: z.coerce.number().int().positive() })
@@ -453,7 +454,7 @@ export const trainingRoutes = new Hono()
             userId: uid(),
             date,
             programDayId: day?.id ?? null,
-            label: day?.name ?? activity?.label ?? 'Sessione libera',
+            label: day?.name ?? activity?.label ?? (locale() === 'en' ? 'Free session' : 'Sessione libera'),
             activity: activity?.id ?? null,
             level,
             place: place ?? null,

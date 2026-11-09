@@ -1,16 +1,17 @@
 import { useState } from 'react'
 import { useAuthStatus } from '@/web/lib/auth'
+import { t } from '@/web/lib/i18n'
 import { googleAvailable, startGoogle, type GooglePurpose, type GoogleToken } from '@/web/lib/google'
 
 /*
-  "Continua con Google". Hidden when the server has no Google client ids (or, in the iOS app, no iOS one).
+  "Continue with Google". Hidden when the server has no Google client ids (or, in the iOS app, no iOS one).
   On the web the page leaves for Google and the result is handled by /accedi/google; in the iOS app the
   token comes straight back and goes to `onToken`.
 */
 export function GoogleButton({
   purpose,
   onToken,
-  label = 'Continua con Google',
+  label = t.auth.google.continue,
   disabled,
 }: {
   purpose: GooglePurpose
@@ -28,7 +29,7 @@ export function GoogleButton({
     setBusy(true)
     setError(null)
     startGoogle(cfg, purpose)
-      .then((t) => t && onToken(t))
+      .then((token) => token && onToken(token))
       .catch((e: Error) => setError(/cancel/i.test(e.message) ? null : e.message))
       .finally(() => setBusy(false))
   }

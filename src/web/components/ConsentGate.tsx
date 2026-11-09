@@ -2,6 +2,7 @@ import { useCallback, useState, type ReactNode } from 'react'
 import { Button, Kicker, Loading } from '@/web/components/ui'
 import { ConsentBoxes } from '@/web/components/ConsentBoxes'
 import { useGiveConsent, useMe } from '@/web/lib/auth'
+import { t } from '@/web/lib/i18n'
 
 /*
   Before anything else, the consent for health data (GDPR art. 9.2.a): accounts made before it was
@@ -18,16 +19,14 @@ export function ConsentGate({ children }: { children: ReactNode }) {
   return (
     <div className="mx-auto flex min-h-dvh max-w-md flex-col justify-center space-y-5 bg-white px-5 pt-[max(2.5rem,env(safe-area-inset-top))] pb-[max(1.5rem,env(safe-area-inset-bottom))] text-neutral-900">
       <div className="space-y-2">
-        <Kicker>Privacy</Kicker>
-        <h1>Prima di continuare</h1>
-        <p className="text-sm text-neutral-500">
-          NunMollapp tratta dati sulla tua salute: per usarla serve il tuo consenso esplicito. Lo chiediamo una volta, e di nuovo solo se l’informativa cambia.
-        </p>
+        <Kicker>{t.auth.consent.kicker}</Kicker>
+        <h1>{t.auth.consent.title}</h1>
+        <p className="text-sm text-neutral-500">{t.auth.consent.intro}</p>
       </div>
       <ConsentBoxes onChange={onChange} />
       {give.error && <p className="text-sm text-red-600">{give.error.message}</p>}
       <Button type="button" disabled={!ok || give.isPending} onClick={() => give.mutate()} className="w-full">
-        {give.isPending ? '…' : 'Continua'}
+        {give.isPending ? '…' : t.auth.consent.continue}
       </Button>
     </div>
   )

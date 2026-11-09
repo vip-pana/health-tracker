@@ -1,4 +1,4 @@
-import { intl } from '@/web/lib/i18n'
+import { intl, t } from '@/web/lib/i18n'
 import { ask } from '@/web/components/Confirm'
 import { Link, createFileRoute, useRouter } from '@tanstack/react-router'
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react'
@@ -9,6 +9,7 @@ import { useVisibleViewport } from '@/web/lib/viewport'
 import {
   KIND_LABELS,
   STATUS_LABELS,
+  proposalError,
   useAcceptSuggestion,
   useChat,
   useChatAction,
@@ -26,13 +27,10 @@ import {
 export const Route = createFileRoute('/coach/chat')({ component: ChatPage })
 
 // Things the coach can prepare, from the "+" menu. What is typed in the box goes along as the request.
-const ACTIONS: { action: ChatAction; label: string; hint: string }[] = [
-  { action: 'revisione', label: 'Revisione settimanale', hint: 'I numeri della settimana, poi una bozza aggiornata di piano e scheda' },
-  { action: 'piano_alimentare', label: 'Nuovo piano alimentare', hint: 'Una proposta di menu da zero con i tuoi prodotti' },
-  { action: 'scheda', label: 'Nuova scheda di allenamento', hint: 'Una scheda da zero, con le versioni corta, media e lunga' },
-]
-
-const EXAMPLES = ['Stasera ceno fuori, come sistemo la giornata?', 'Ho saltato l’allenamento di ieri: recupero?', 'Perché il peso è fermo?']
+const ACTIONS: { action: ChatAction; label: string; hint: string }[] = (['revisione', 'piano_alimentare', 'scheda'] as const).map((action) => ({
+  action,
+  ...t.coach.chat.actions[action],
+}))
 
 const when = new Intl.DateTimeFormat(intl, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
 
@@ -77,32 +75,32 @@ function ChatPage() {
     if (!message || pending) return
     // Empty the box as soon as the message leaves (it shows as a pending bubble); give it back if sending fails.
     setText('')
-    send.mutate(message, { onError: () => setText((t) => t || message) })
+    send.mutate(message, { onError: () => setText((cur) => cur || message) })
   }
   const run = (action: ChatAction) => {
     setMenu(false)
     const request = text.trim() || null
     setText('')
-    act.mutate({ action, request }, { onError: () => setText((t) => t || (request ?? '')) })
+    act.mutate({ action, request }, { onError: () => setText((cur) => cur || (request ?? '')) })
   }
   const back = () => (window.history.length > 1 ? router.history.back() : router.navigate({ to: '/' }))
 
   return (
     <div className="fixed inset-x-0 mx-auto flex max-w-xl flex-col bg-white" style={{ top: vp.top, height: vp.height }}>
       <header className="flex items-center gap-1 border-b border-neutral-100 px-2 pt-[max(0.5rem,env(safe-area-inset-top))] pb-2">
-        <button type="button" className="rounded-full p-2 text-neutral-600" onClick={back} aria-label="Indietro">
+        <button type="button" className="rounded-full p-2 text-neutral-600" onClick={back} aria-label={t.common.back}>
           <IconBack className="size-6" />
         </button>
-        <p className="flex-1 font-display text-2xl font-extrabold uppercase">Coach</p>
-        <button type="button" className="rounded-full p-2 text-neutral-600" onClick={() => setHistory(true)} aria-label="Proposte">
+        <p className="flex-1 font-display text-2xl font-extrabold uppercase">{t.coach.chat.title}</p>
+        <button type="button" className="rounded-full p-2 text-neutral-600" onClick={() => setHistory(true)} aria-label={t.coach.chat.proposals}>
           <IconHistory className="size-6" />
         </button>
         <button
           type="button"
           className="rounded-full p-2 text-neutral-600 disabled:opacity-30"
           disabled={!messages.length}
-          onClick={() => ask('Nuova conversazione?', { confirmLabel: 'Nuova chat', danger: false }).then((ok) => void (ok && clear.mutate()))}
-          aria-label="Nuova chat"
+          onClick={() => ask(t.coach.chat.newChatAsk, { confirmLabel: t.coach.chat.newChat, danger: false }).then((ok) => void (ok && clear.mutate()))}
+          aria-label={t.coach.chat.newChat}
         >
           <IconCompose className="size-6" />
         </button>
@@ -112,14 +110,14 @@ function ChatPage() {
         {status.data && !ready ? (
           <p className="mt-6 text-center text-sm text-neutral-500">
             {!status.data.enabled ? (
-              'Coach non configurato: manca REGOLO_API_KEY sul server.'
+              t.coach.chat.disabled
             ) : (
               <>
-                Mi servono il tuo{' '}
+                {t.coach.chat.needProfileBefore}{' '}
                 <Link to="/profilo" className="font-semibold text-accent-700">
-                  profilo
+                  {t.coach.chat.needProfileLink}
                 </Link>{' '}
-                e almeno una pesata.
+                {t.coach.chat.needProfileAfter}
               </>
             )}
           </p>
@@ -140,7 +138,7 @@ function ChatPage() {
                   {streaming(send.partial) ? (
                     <p className="text-[15px] leading-relaxed whitespace-pre-line text-neutral-800">{streaming(send.partial)}</p>
                   ) : (
-                    <span className="flex gap-1 py-2" role="status" aria-label="Il coach sta scrivendo">
+                    <span className="flex gap-1 py-2" role="status" aria-label={t.coach.chat.typing}>
                       {[0, 150, 300].map((d) => (
                         <span key={d} className="size-2 animate-pulse rounded-full bg-neutral-400" style={{ animationDelay: `${d}ms` }} />
                       ))}
@@ -155,13 +153,13 @@ function ChatPage() {
 
       <div className="px-3 pt-1 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
         {error && <p className="px-2 pb-2 text-sm text-red-600">{error.message}</p>}
-        {busy && <p className="px-2 pb-2 text-xs text-neutral-500">Il coach sta preparando una bozza (2–3 minuti): nel frattempo puoi scrivergli.</p>}
+        {busy && <p className="px-2 pb-2 text-xs text-neutral-500">{t.coach.chat.busy}</p>}
         <form onSubmit={submit} className="flex items-end gap-2 rounded-[1.75rem] border border-neutral-200 bg-neutral-50 p-1.5">
           <button
             type="button"
             disabled={!ready || busy || pending}
             onClick={() => setMenu(true)}
-            aria-label="Azioni del coach"
+            aria-label={t.coach.chat.actionsLabel}
             className="flex size-9 shrink-0 items-center justify-center rounded-full text-neutral-600 disabled:opacity-30"
           >
             <IconPlus className="size-6" />
@@ -170,7 +168,7 @@ function ChatPage() {
             ref={box}
             rows={1}
             value={text}
-            placeholder="Scrivi al coach…"
+            placeholder={t.coach.chat.placeholder}
             onChange={(e) => setText(e.target.value)}
             onKeyDown={(e) => {
               if (e.key === 'Enter' && !e.shiftKey && !('ontouchstart' in window)) {
@@ -184,7 +182,7 @@ function ChatPage() {
           <button
             type="submit"
             disabled={!ready || pending || !text.trim()}
-            aria-label="Invia"
+            aria-label={t.coach.chat.send}
             className="flex size-9 shrink-0 items-center justify-center rounded-full bg-accent-600 text-white transition disabled:bg-neutral-200 disabled:text-neutral-400"
           >
             <IconArrowUp className="size-5" />
@@ -193,8 +191,8 @@ function ChatPage() {
       </div>
 
       {menu && (
-        <Sheet title="Chiedi al coach" onClose={() => setMenu(false)}>
-          {text.trim() && <p className="text-xs">Userò come richiesta: “{text.trim()}”</p>}
+        <Sheet title={t.coach.chat.askTitle} onClose={() => setMenu(false)}>
+          {text.trim() && <p className="text-xs">{t.coach.chat.asRequest(text.trim())}</p>}
           <ul className="space-y-2">
             {ACTIONS.map((a) => (
               <li key={a.action}>
@@ -216,19 +214,15 @@ function Welcome({ onPick }: { onPick: (q: string) => void }) {
   return (
     <div className="flex h-full flex-col justify-end gap-4 pb-2">
       <div className="space-y-1">
-        <p className="font-display text-4xl leading-none font-extrabold uppercase">Ciao!</p>
+        <p className="font-display text-4xl leading-none font-extrabold uppercase">{t.coach.chat.hello}</p>
         <p className="text-[15px] text-neutral-600">
-          Conosco il tuo profilo, il piano, la scheda e le ultime settimane. Chiedimi qualsiasi cosa, oppure tocca <b>+</b> per una revisione, un nuovo piano o
-          una nuova scheda.
+          {t.coach.chat.introBefore} <b>+</b> {t.coach.chat.introAfter}
         </p>
         {/* Visible where the advice is given, not only in the notice. */}
-        <p className="text-xs text-neutral-500">
-          Sono un’intelligenza artificiale e posso sbagliare: do indicazioni generali, non pareri medici. Per patologie, gravidanza, disturbi alimentari o
-          dolori che non passano, chiedi a un medico.
-        </p>
+        <p className="text-xs text-neutral-500">{t.coach.chat.disclaimer}</p>
       </div>
       <div className="space-y-2">
-        {EXAMPLES.map((q) => (
+        {t.coach.chat.examples.map((q) => (
           <button
             key={q}
             type="button"
@@ -278,7 +272,7 @@ function Message({ m }: { m: ChatMessage }) {
       {/* Older messages linked their draft directly. */}
       {m.proposal && (
         <Link to="/coach/$id" params={{ id: String(m.proposal.id) }} className="block font-medium text-accent-700">
-          Bozza da approvare →
+          {t.coach.chat.draftLink}
         </Link>
       )}
     </li>
@@ -290,14 +284,14 @@ function RetryLine({ id, error }: { id: number; error: string | null }) {
   const retry = useRetry()
   return (
     <div className="flex items-start justify-between gap-3 px-4 pt-1">
-      <p className="min-w-0 text-xs text-red-600">{retry.error?.message ?? error ?? 'Qualcosa è andato storto.'}</p>
+      <p className="min-w-0 text-xs text-red-600">{retry.error?.message ?? proposalError(error) ?? t.coach.somethingWrong}</p>
       <button
         type="button"
         disabled={retry.isPending}
         onClick={() => retry.mutate(id)}
         className="shrink-0 rounded-full bg-neutral-100 px-3 py-1 text-xs font-bold uppercase"
       >
-        {retry.isPending ? '…' : 'Riprova'}
+        {retry.isPending ? '…' : t.common.retry}
       </button>
     </div>
   )
@@ -321,7 +315,7 @@ function SuggestionCard({ m }: { m: ChatMessage }) {
         onClick={() => accept.mutate(m.id)}
         className="rounded-full bg-accent-600 px-4 py-2 text-xs font-bold text-white uppercase disabled:bg-neutral-200 disabled:text-neutral-400"
       >
-        {accept.isPending ? '…' : 'Prepara la bozza'}
+        {accept.isPending ? '…' : t.coach.chat.prepare}
       </button>
     </li>
   )
@@ -338,7 +332,7 @@ function ProposalCard({ p }: { p: NonNullable<ChatMessage['proposal']> }) {
       >
         <span className="font-semibold">
           {KIND_LABELS[p.kind]}
-          {p.origin === 'revisione' && <span className="font-normal text-neutral-500"> · revisione</span>}
+          {p.origin === 'revisione' && <span className="font-normal text-neutral-500"> · {t.coach.review}</span>}
         </span>
         <span
           className={
@@ -351,7 +345,7 @@ function ProposalCard({ p }: { p: NonNullable<ChatMessage['proposal']> }) {
                   : 'shrink-0 text-neutral-500'
           }
         >
-          {p.status === 'in_corso' ? 'In preparazione…' : p.status === 'bozza' ? 'Da approvare →' : STATUS_LABELS[p.status]}
+          {p.status === 'bozza' ? t.coach.chat.toApprove : STATUS_LABELS[p.status]}
         </span>
       </Link>
       {p.status === 'in_corso' && (
@@ -370,25 +364,31 @@ function ReviewCard({ facts: f }: { facts: ReviewFacts }) {
   const kg = (n: number) => `${n > 0 ? '+' : ''}${n.toLocaleString(intl)}`
   return (
     <li className="space-y-3 rounded-2xl bg-neutral-50 p-4 text-sm">
-      <p className="text-[11px] font-bold tracking-wider text-accent-600 uppercase">I numeri della settimana</p>
+      <p className="text-[11px] font-bold tracking-wider text-accent-600 uppercase">{t.coach.chat.weekNumbers}</p>
       <div className="grid grid-cols-3 gap-2 text-center">
         <div className="rounded-xl bg-neutral-100 p-2.5">
           <p className="font-display text-2xl leading-none font-extrabold">{f.weeklyChangeKg === null ? '—' : `${kg(f.weeklyChangeKg)} kg`}</p>
-          <p className="mt-1 text-[11px] text-neutral-500">peso/sett.{f.expectedWeeklyChangeKg !== null ? ` (atteso ${kg(f.expectedWeeklyChangeKg)})` : ''}</p>
+          <p className="mt-1 text-[11px] text-neutral-500">
+            {t.coach.chat.weightPerWeek}
+            {f.expectedWeeklyChangeKg !== null ? t.coach.chat.expected(kg(f.expectedWeeklyChangeKg)) : ''}
+          </p>
         </div>
         <div className="rounded-xl bg-neutral-100 p-2.5">
           <p className="font-display text-2xl leading-none font-extrabold">{w.avgKcal === null ? '—' : Math.round(w.avgKcal)}</p>
-          <p className="mt-1 text-[11px] text-neutral-500">kcal medie · {w.loggedDays}/7 gg</p>
+          <p className="mt-1 text-[11px] text-neutral-500">{t.coach.chat.avgKcal(w.loggedDays)}</p>
         </div>
         <div className="rounded-xl bg-neutral-100 p-2.5">
           <p className="font-display text-2xl leading-none font-extrabold">
             {w.sessions}
             {f.plannedSessions !== null ? `/${f.plannedSessions}` : ''}
           </p>
-          <p className="mt-1 text-[11px] text-neutral-500">sessioni{w.km ? ` · ${w.km.toLocaleString(intl)} km` : ''}</p>
+          <p className="mt-1 text-[11px] text-neutral-500">
+            {t.coach.chat.sessions}
+            {w.km ? ` · ${w.km.toLocaleString(intl)} km` : ''}
+          </p>
         </div>
       </div>
-      {f.observedTdee !== null && <p className="text-xs text-neutral-500">Fabbisogno reale stimato dai tuoi dati: ~{f.observedTdee} kcal.</p>}
+      {f.observedTdee !== null && <p className="text-xs text-neutral-500">{t.coach.chat.observedTdee(f.observedTdee)}</p>}
       <ul className="space-y-1">
         {f.notes.map((n) => (
           <li key={n}>• {n}</li>
@@ -402,9 +402,9 @@ function ReviewCard({ facts: f }: { facts: ReviewFacts }) {
 function ProposalsSheet({ onClose }: { onClose: () => void }) {
   const { data } = useProposals()
   return (
-    <Sheet title="Proposte" onClose={onClose}>
+    <Sheet title={t.coach.chat.proposals} onClose={onClose}>
       {!data?.length ? (
-        <p>Ancora nessuna proposta.</p>
+        <p>{t.coach.chat.noProposals}</p>
       ) : (
         <ul className="divide-y divide-neutral-200">
           {data.map((p) => (
@@ -412,7 +412,7 @@ function ProposalsSheet({ onClose }: { onClose: () => void }) {
               <Link to="/coach/$id" params={{ id: String(p.id) }} className="flex items-baseline justify-between gap-2 py-2.5">
                 <span className="min-w-0">
                   <b className="font-medium text-neutral-900">{KIND_LABELS[p.kind]}</b>
-                  {p.origin === 'revisione' && <span> · revisione</span>}
+                  {p.origin === 'revisione' && <span> · {t.coach.review}</span>}
                   <span className="block truncate text-xs text-neutral-400">
                     {when.format(new Date(p.createdAt))}
                     {p.request ? ` · ${p.request}` : ''}

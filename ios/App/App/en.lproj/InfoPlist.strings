@@ -1,0 +1,2 @@
+/* Permission texts in English (the same as Info.plist, which is the fallback). Italian in it.lproj. */
+"NSLocalNetworkUsageDescription" = "In development NunMollapp loads its pages from the Mac on the local network.";

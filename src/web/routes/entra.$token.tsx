@@ -2,6 +2,7 @@ import { Link, createFileRoute, useNavigate } from '@tanstack/react-router'
 import { useEffect, useRef } from 'react'
 import { Loading } from '@/web/components/ui'
 import { useSignInWithLink } from '@/web/lib/auth'
+import { t } from '@/web/lib/i18n'
 
 export const Route = createFileRoute('/entra/$token')({ component: EmailLink })
 
@@ -19,10 +20,10 @@ function EmailLink() {
   if (!signIn.isError) return <Loading />
   return (
     <div className="mx-auto flex min-h-dvh max-w-md flex-col justify-center space-y-3 bg-white px-5 text-neutral-900">
-      <h1>Link non valido</h1>
+      <h1>{t.auth.link.invalidTitle}</h1>
       <p className="text-sm text-neutral-500">{signIn.error.message}</p>
       <Link to="/accedi" className="text-sm font-semibold text-accent-700">
-        Chiedi un nuovo codice →
+        {t.auth.link.newCode}
       </Link>
     </div>
   )

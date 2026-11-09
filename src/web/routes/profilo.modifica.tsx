@@ -1,7 +1,8 @@
 import { Link, createFileRoute, useNavigate } from '@tanstack/react-router'
 import { useState, type FormEvent } from 'react'
 import { Button, Chips, Field, Input, Loading, Segmented, TextArea } from '@/web/components/ui'
-import { ACTIVITY, ACTIVITY_LEVELS, DEFAULT_RATE, GOALS, GOAL_LABELS, plausibleBirthDate } from '@/shared/energy'
+import { ACTIVITY_LEVELS, DEFAULT_RATE, GOALS, plausibleBirthDate } from '@/shared/energy'
+import { intl, t } from '@/web/lib/i18n'
 import { todayISO } from '@/web/lib/diary'
 import { parseDecimal } from '@/web/lib/num'
 import { EquipmentByPlaceInput } from '@/web/components/EquipmentByPlace'
@@ -18,6 +19,8 @@ import {
 
 export const Route = createFileRoute('/profilo/modifica')({ component: EditProfile })
 
+const E = t.progress.edit
+
 function EditProfile() {
   const { data, isLoading } = useProfile()
   const navigate = useNavigate()
@@ -26,12 +29,12 @@ function EditProfile() {
   return (
     <section className="space-y-6">
       <Link to="/profilo" className="text-sm text-neutral-500">
-        ← Profilo
+        {E.back}
       </Link>
       <div className="flex items-center justify-between gap-3">
-        <h1>Modifica profilo</h1>
+        <h1>{E.title}</h1>
         <Link to="/benvenuto" className="shrink-0 text-sm font-semibold text-accent-700">
-          Configurazione guidata
+          {E.wizard}
         </Link>
       </div>
       {data.adjustment.kcal !== 0 && <AdjustmentNotice kcal={data.adjustment.kcal} note={data.adjustment.note} />}
@@ -103,27 +106,25 @@ function ProfileForm({ snap, save, onSaved }: { snap: ProfileSnapshot; save: Ret
   return (
     <form onSubmit={submit} className="space-y-6">
       <div className="space-y-3">
-        <H>Chi sei</H>
+        <H>{E.who}</H>
         <Segmented
           value={f.sex}
           options={[
-            { value: 'm', label: 'Uomo' },
-            { value: 'f', label: 'Donna' },
+            { value: 'm', label: t.progress.profile.sex.m },
+            { value: 'f', label: t.progress.profile.sex.f },
           ]}
           onChange={(v) => set('sex', v)}
         />
         <div className="grid grid-cols-2 gap-3">
-          <Field label="Data di nascita">
+          <Field label={E.birthDate}>
             <Input type="date" required max={todayISO()} {...text('birthDate')} />
           </Field>
-          <Field label="Altezza" hint="cm">
+          <Field label={E.height} hint="cm">
             <Input inputMode="decimal" required {...text('heightCm')} />
           </Field>
         </div>
-        {f.birthDate && !plausibleBirthDate(f.birthDate, todayISO()) && (
-          <p className="text-sm text-amber-600">Controlla la data di nascita: tocca il campo e scorri fino al tuo anno.</p>
-        )}
-        <Field label="Attività fuori dall'allenamento">
+        {f.birthDate && !plausibleBirthDate(f.birthDate, todayISO()) && <p className="text-sm text-amber-600">{E.checkBirthDate}</p>}
+        <Field label={E.activity}>
           <select
             className="w-full rounded-xl border border-neutral-200 bg-neutral-50 px-4 py-3 text-base text-neutral-900"
             value={f.activityLevel}
@@ -131,7 +132,7 @@ function ProfileForm({ snap, save, onSaved }: { snap: ProfileSnapshot; save: Ret
           >
             {ACTIVITY_LEVELS.map((a) => (
               <option key={a} value={a}>
-                {ACTIVITY[a].label}
+                {t.labels.activityLevels[a].label} ({t.labels.activityLevels[a].hint})
               </option>
             ))}
           </select>
@@ -139,9 +140,9 @@ function ProfileForm({ snap, save, onSaved }: { snap: ProfileSnapshot; save: Ret
       </div>
 
       <div className="space-y-3">
-        <H>Obiettivo</H>
+        <H>{E.goal}</H>
         <Chips
-          options={GOALS.map((g) => ({ value: g, label: GOAL_LABELS[g] }))}
+          options={GOALS.map((g) => ({ value: g, label: t.labels.goals[g] }))}
           value={[f.goal]}
           onChange={(v) => {
             const next = v.find((g) => g !== f.goal)
@@ -150,53 +151,53 @@ function ProfileForm({ snap, save, onSaved }: { snap: ProfileSnapshot; save: Ret
         />
         <div className="grid grid-cols-2 gap-3">
           {hasRate && (
-            <Field label="Ritmo" hint="kg/sett.">
-              <Input inputMode="decimal" placeholder={String(DEFAULT_RATE[f.goal]).replace('.', ',')} {...text('rateKgPerWeek')} />
+            <Field label={E.rate} hint={E.rateUnit}>
+              <Input inputMode="decimal" placeholder={DEFAULT_RATE[f.goal].toLocaleString(intl)} {...text('rateKgPerWeek')} />
             </Field>
           )}
-          <Field label="Peso obiettivo" hint="kg">
+          <Field label={E.targetWeight} hint="kg">
             <Input inputMode="decimal" {...text('targetWeightKg')} />
           </Field>
         </div>
       </div>
 
       <div className="space-y-3">
-        <H>Alimentazione</H>
-        <Field label="Cibi esclusi" hint="allergie, intolleranze, non graditi">
-          <TextArea placeholder="es. lattosio, frutti di mare, coriandolo" {...area('excludedFoods')} />
+        <H>{E.food}</H>
+        <Field label={E.excluded} hint={E.excludedHint}>
+          <TextArea placeholder={E.excludedPlaceholder} {...area('excludedFoods')} />
         </Field>
-        <Field label="Preferenze">
-          <TextArea placeholder="es. colazione dolce, pranzo veloce, cucino la sera" {...area('foodPreferences')} />
+        <Field label={E.preferences}>
+          <TextArea placeholder={E.preferencesPlaceholder} {...area('foodPreferences')} />
         </Field>
-        <Field label="Note">
+        <Field label={E.notes}>
           <TextArea {...area('nutritionNotes')} />
         </Field>
       </div>
 
       <div className="space-y-3">
-        <H>Allenamento</H>
+        <H>{E.training}</H>
         <Segmented
           value={f.experience}
           options={(['principiante', 'intermedio', 'avanzato'] as const).map((x) => ({ value: x, label: EXPERIENCE_LABELS[x] }))}
           onChange={(v) => set('experience', v)}
         />
         <div className="grid grid-cols-2 gap-3">
-          <Field label="Giorni a settimana">
+          <Field label={E.days}>
             <Input inputMode="numeric" {...text('trainingDaysPerWeek')} />
           </Field>
-          <Field label="Minuti a sessione">
+          <Field label={E.minutes}>
             <Input inputMode="numeric" {...text('sessionMinutes')} />
           </Field>
         </div>
-        <Field label="Dove">
+        <Field label={E.where}>
           <Chips options={[...PLACES]} value={f.trainingPlaces} onChange={(v) => set('trainingPlaces', v)} />
         </Field>
         <EquipmentByPlaceInput places={f.trainingPlaces} value={f.equipmentByPlace} onChange={(v) => set('equipmentByPlace', v)} />
-        <Field label="Infortuni e limitazioni">
-          <TextArea placeholder="es. spalla destra, niente salti" {...area('injuries')} />
+        <Field label={E.injuries}>
+          <TextArea placeholder={E.injuriesPlaceholder} {...area('injuries')} />
         </Field>
-        <Field label="Note">
-          <TextArea placeholder="es. voglio preparare una 10 km a marzo" {...area('trainingNotes')} />
+        <Field label={E.notes}>
+          <TextArea placeholder={E.trainingNotesPlaceholder} {...area('trainingNotes')} />
         </Field>
       </div>
 
@@ -207,7 +208,7 @@ function ProfileForm({ snap, save, onSaved }: { snap: ProfileSnapshot; save: Ret
       ))}
       {save.error && <p className="text-sm text-red-600">{save.error.message}</p>}
       <Button type="submit" className="w-full" disabled={save.isPending || issues.length > 0}>
-        Salva profilo
+        {E.save}
       </Button>
     </form>
   )
@@ -219,17 +220,17 @@ function AdjustmentNotice({ kcal, note }: { kcal: number; note: string | null })
   return (
     <div className="space-y-2 rounded-2xl bg-neutral-50 p-4 text-sm">
       <p>
-        Il target include{' '}
+        {E.adjustmentBefore}{' '}
         <b>
           {kcal > 0 ? '+' : ''}
           {kcal} kcal
         </b>{' '}
-        decise dalla revisione del coach.
+        {E.adjustmentAfter}
       </p>
       {note && <p className="text-xs text-neutral-500">{note}</p>}
       {reset.error && <p className="text-red-600">{reset.error.message}</p>}
       <Button variant="secondary" className="w-full" disabled={reset.isPending} onClick={() => reset.mutate()}>
-        Torna al target calcolato
+        {E.resetAdjustment}
       </Button>
     </div>
   )

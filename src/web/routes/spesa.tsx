@@ -6,12 +6,17 @@ import { weekdayOf } from '@/shared/nutrition'
 import { todayISO } from '@/web/lib/diary'
 import { useActivePlan, useShopping, type ShoppingLine, type ShoppingList } from '@/web/lib/plans'
 import { Button, Kicker, Loading, Segmented } from '@/web/components/ui'
+import { intl, t } from '@/web/lib/i18n'
 
 export const Route = createFileRoute('/spesa')({
   component: ShoppingPage,
 })
 
 const ALL = [1, 2, 3, 4, 5, 6, 7]
+
+// Aisle names come from the server in Italian (server/coach/foods.ts): shown in the app's language when known.
+const aisleName = (name: string) => (t.nutrition.shopping.aisles as Record<string, string | undefined>)[name] ?? name
+const amount = (l: ShoppingLine) => shopAmount(l.need, l, intl)
 
 function ShoppingPage() {
   const { data, isLoading } = useActivePlan()
@@ -20,10 +25,10 @@ function ShoppingPage() {
     return (
       <section className="space-y-4">
         <Link to="/piano" className="text-sm font-semibold text-accent-700">
-          ← Piano
+          {t.nutrition.plan.back}
         </Link>
-        <h1>Spesa</h1>
-        <p className="text-sm text-neutral-500">La lista della spesa nasce dal piano alimentare: quando ne hai uno attivo, la trovi qui.</p>
+        <h1>{t.nutrition.shopping.title}</h1>
+        <p className="text-sm text-neutral-500">{t.nutrition.shopping.noPlan}</p>
       </section>
     )
   return <Shopping planId={data.plan.id} />
@@ -39,15 +44,15 @@ function Shopping({ planId }: { planId: number }) {
   return (
     <section className="space-y-4">
       <Link to="/piano" className="text-sm font-semibold text-accent-700">
-        ← Piano
+        {t.nutrition.plan.back}
       </Link>
-      <h1>Spesa</h1>
+      <h1>{t.nutrition.shopping.title}</h1>
       {today > 1 && (
         <Segmented
           value={range}
           options={[
-            { value: 'week', label: 'Tutta la settimana' },
-            { value: 'rest', label: 'Da oggi a domenica' },
+            { value: 'week', label: t.nutrition.shopping.wholeWeek },
+            { value: 'rest', label: t.nutrition.shopping.rest },
           ]}
           onChange={setRange}
         />
@@ -56,12 +61,12 @@ function Shopping({ planId }: { planId: number }) {
       {list.isLoading ? (
         <Loading size="sm" />
       ) : list.error || !list.data ? (
-        <p className="text-sm text-red-600">{list.error?.message ?? 'Errore'}</p>
+        <p className="text-sm text-red-600">{list.error?.message ?? t.nutrition.error}</p>
       ) : list.data.meals === 0 ? (
         <p className="text-sm text-neutral-500">
-          Il piano non ha pasti assegnati ai giorni.{' '}
+          {t.nutrition.shopping.noMeals}{' '}
           <Link to="/piano/settimana" className="font-semibold text-accent-700">
-            Assegnali in Settimana
+            {t.nutrition.shopping.assign}
           </Link>
           .
         </p>
@@ -79,13 +84,11 @@ function List({ data, checked, toggle, reset }: { data: ShoppingList; checked: S
 
   return (
     <>
-      <p className="text-sm text-neutral-500">
-        {data.meals} pasti del piano · {count} prodotti. Quantità arrotondate per eccesso: spunta quello che hai già o che hai preso.
-      </p>
+      <p className="text-sm text-neutral-500">{t.nutrition.shopping.summary(data.meals, count)}</p>
 
       {aisles.map((aisle) => (
         <div key={aisle.name} className="space-y-1">
-          <Kicker>{aisle.name}</Kicker>
+          <Kicker>{aisleName(aisle.name)}</Kicker>
           <ul className="divide-y divide-neutral-200 rounded-2xl bg-neutral-50 px-4">
             {aisle.lines.map((l) => (
               <Row key={l.productId} line={l} done={checked.has(l.productId)} onToggle={() => toggle(l.productId)} />
@@ -99,7 +102,7 @@ function List({ data, checked, toggle, reset }: { data: ShoppingList; checked: S
           <ShareButton aisles={aisles} checked={checked} />
           {done > 0 && (
             <Button variant="secondary" onClick={reset}>
-              Azzera spunte
+              {t.nutrition.shopping.clear}
             </Button>
           )}
         </div>
@@ -123,7 +126,7 @@ function Row({ line, done, onToggle }: { line: ShoppingLine; done: boolean; onTo
           {done && '✓'}
         </span>
         <span className={done ? 'min-w-0 flex-1 truncate font-medium text-neutral-400 line-through' : 'min-w-0 flex-1 truncate font-medium'}>{line.name}</span>
-        <span className={done ? 'shrink-0 text-sm text-neutral-400 line-through' : 'shrink-0 text-sm font-semibold'}>{shopAmount(line.need, line)}</span>
+        <span className={done ? 'shrink-0 text-sm text-neutral-400 line-through' : 'shrink-0 text-sm font-semibold'}>{amount(line)}</span>
       </button>
     </li>
   )
@@ -135,20 +138,20 @@ function ShareButton({ aisles, checked }: { aisles: ShoppingList['aisles']; chec
   const text = aisles
     .map((a) => {
       const lines = a.lines.filter((l) => !checked.has(l.productId))
-      return lines.length ? `${a.name.toUpperCase()}\n${lines.map((l) => `- ${l.name}: ${shopAmount(l.need, l)}`).join('\n')}` : ''
+      return lines.length ? `${aisleName(a.name).toUpperCase()}\n${lines.map((l) => `- ${l.name}: ${amount(l)}`).join('\n')}` : ''
     })
     .filter(Boolean)
     .join('\n\n')
 
   const share = async () => {
-    if ((await shareText('Lista della spesa', text)) !== 'copied') return
+    if ((await shareText(t.nutrition.plan.shoppingList, text)) !== 'copied') return
     setCopied(true)
     setTimeout(() => setCopied(false), 1500)
   }
 
   return (
     <Button className="flex-1" disabled={!text} onClick={() => void share()}>
-      {copied ? 'Copiata ✓' : 'Condividi lista'}
+      {copied ? t.nutrition.shopping.copied : t.nutrition.shopping.share}
     </Button>
   )
 }

@@ -2,7 +2,10 @@ import { queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/r
 import type { InferRequestType, InferResponseType } from 'hono/client'
 import { api, unwrap } from './api'
 import { useProfile } from './profile'
-import { DEFAULT_HOLD_SEC, equipmentAt, resolveDay, type Place } from '@/shared/training'
+import { intl, t as text } from './i18n'
+import { effortStep } from '@/shared/effort'
+import type { Drill, RoutineTip } from '@/shared/routines'
+import { DEFAULT_HOLD_SEC, equipmentAt, resolveDay, type ActivityId, type Place, type ProgressionNote } from '@/shared/training'
 
 const t = api.training
 
@@ -117,29 +120,62 @@ export function targetLabel(e: Prescribed & { exercise: { kind: string; timed?: 
     return [e.cardioType, e.durationMin && `${e.durationMin}′`, e.distanceKm && `${e.distanceKm} km`, e.targetPace, e.hrZone && `Z${e.hrZone}`]
       .filter(Boolean)
       .join(' · ')
+  const w = text.training.target
   const timed = !!e.exercise.timed
   const reps = e.repsMin && e.repsMax && e.repsMin !== e.repsMax ? `${e.repsMin}–${e.repsMax}` : (e.repsMax ?? e.repsMin ?? (timed ? DEFAULT_HOLD_SEC : null))
   const sets = e.sets ?? '?'
-  const head = long
-    ? reps
-      ? `${sets} serie × ${reps} ${timed ? 's' : 'rip'}`
-      : `${sets} serie`
-    : reps
-      ? `${sets}×${reps}${timed ? ' s' : ''}`
-      : `${sets} serie`
+  const head = long ? (reps ? w.setsTimes(sets, reps, timed) : w.sets(sets)) : reps ? `${sets}×${reps}${timed ? ' s' : ''}` : w.sets(sets)
   // Held positions: the range is seconds, so the rest gets its own word ("3×30–45 s · rec 45″").
   // Sided exercises: the numbers are the total, half per side.
-  const perSide = e.exercise.sided && reps ? (long ? 'metà per lato' : '½ per lato') : null
+  const perSide = e.exercise.sided && reps ? (long ? w.halfPerSide : w.halfPerSideShort) : null
   return [
     head,
     perSide,
     e.targetLoadKg && `${e.targetLoadKg} kg`,
     e.targetRpe && `RPE ${e.targetRpe}`,
-    e.restSec && `${long || timed ? 'rec ' : ''}${e.restSec}″`,
+    e.restSec && `${long || timed ? `${w.rest} ` : ''}${e.restSec}″`,
   ]
     .filter(Boolean)
     .join(' · ')
 }
+
+// --- Display of the codes and texts of shared/training.ts and shared/routines.ts.
+
+// Which versions include a row, as shown next to it ("" = all three).
+export function levelRangeLabel(min: number, max: number) {
+  if (min === 1 && max === 3) return ''
+  return (text.labels.levelRanges as Record<string, string>)[`${min}-${max}`] ?? text.labels.levelRangeOther(min, max)
+}
+
+// Free sessions store the Italian name of their activity (or "Sessione libera") as label: show it
+// in the current language. Program days keep their own name.
+export function sessionLabel(s: { label: string; activity?: string | null }) {
+  if (s.activity && s.activity in text.labels.activities) return text.labels.activities[s.activity as ActivityId]
+  return !s.activity && s.label === 'Sessione libera' ? text.training.freeSession : s.label
+}
+
+// Equipment and muscles: fixed codes translated, anything the user typed shown as is.
+export const equipmentLabel = (code: string) => (text.training.equipment as Record<string, string>)[code] ?? code
+export const muscleLabel = (code: string) => (text.training.muscles as Record<string, string>)[code] ?? code
+
+// Why the suggested load/reps, in words.
+export const progressionNote = (note: ProgressionNote) => (text.training.notes[note.code] as (n: ProgressionNote) => string)(note)
+
+export const drillText = (d: Drill) => text.training.drills[d.id]
+export const routineTip = (tip: RoutineTip) => (tip.code === 'run' ? text.training.routine.tips.run() : text.training.routine.tips.ramp(tip))
+
+// Session effort (RPE) in words: { value 1–10, label, hint }, null if not rated.
+export function effortText(rpe: number | null | undefined) {
+  const v = effortStep(rpe)
+  return v === null ? null : { value: v, ...text.labels.effort[v - 1]! }
+}
+
+// Weekday 1 (Monday) … 7 by name in the current language: "lunedì" / "Monday", short "lun" / "Mon".
+export function weekdayName(n: number, width: 'long' | 'short' = 'long') {
+  // 2024-01-01 was a Monday.
+  return new Date(Date.UTC(2024, 0, n, 12)).toLocaleDateString(intl, { weekday: width, timeZone: 'UTC' })
+}
+export const capitalize = (s: string) => s.charAt(0).toLocaleUpperCase(intl) + s.slice(1)
 
 export const useSwap = (sessionId: number) =>
   useTrainingMutation(async (json: InferRequestType<(typeof t.sessions)[':id']['swap']['$put']>['json']) =>

@@ -4,12 +4,13 @@ import { z } from 'zod'
 import { db } from '../db/client'
 import { pushSubscriptions, reminderSettings } from '../db/schema'
 import { count, desc, eq, inArray } from 'drizzle-orm'
-import { cancelRest, scheduleRest, sendPush, vapidKeys } from '../push'
+import { cancelRest, scheduleRest, sendPush, vapidKeys, type PushMessage } from '../push'
 import { uid } from '../auth/user'
 import { locale } from '../i18n'
 import { passedToday } from '../reminders'
 import { serverToday } from '../profile'
 import { REMINDER_KINDS, TIME, withDefaults, type ReminderKind } from '../../shared/reminders'
+import type { Locale } from '../../shared/i18n'
 
 const tag = z.string().regex(/^[\w-]{1,40}$/)
 
@@ -44,6 +45,11 @@ const reminderRow = () => db.select().from(reminderSettings).where(eq(reminderSe
 function remindersView() {
   const devices = db.select({ n: count() }).from(pushSubscriptions).where(eq(pushSubscriptions.userId, uid())).get()?.n ?? 0
   return { config: withDefaults(reminderRow()?.config), devices }
+}
+
+const TEST_PUSH: Record<Locale, PushMessage> = {
+  it: { title: 'Notifiche attive', body: 'Ti avviso qui quando finisce il recupero.' },
+  en: { title: 'Notifications on', body: 'I will let you know here when your rest is over.' },
 }
 
 // "Prova" at most every 10 s per user (it sends to every device).
@@ -87,7 +93,7 @@ export const pushRoutes = new Hono()
   .post('/test', async (c) => {
     if (Date.now() - (lastTest.get(uid()) ?? 0) < 10_000) return c.json({ error: 'too_many_attempts' }, 429)
     lastTest.set(uid(), Date.now())
-    return c.json({ sent: await sendPush({ title: 'Notifiche attive', body: 'Ti avviso qui quando finisce il recupero.' }) })
+    return c.json({ sent: await sendPush(TEST_PUSH[locale()]) })
   })
   // Notify at `at` (epoch ms) unless cancelled first: the rest timer while the app is in background.
   .post(

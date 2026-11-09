@@ -1,7 +1,8 @@
 import { useSyncExternalStore } from 'react'
+import { t } from '@/web/lib/i18n'
 
 /*
-  In-app confirmation instead of the browser's confirm(): `ask('Eliminare…?')` resolves to
+  In-app confirmation instead of the browser's confirm(): `ask(title)` resolves to
   true/false once the person picks. One <ConfirmHost /> in the root layout renders it.
 */
 
@@ -14,7 +15,7 @@ const emit = () => listeners.forEach((l) => l())
 export function ask(title: string, opts: { message?: string; confirmLabel?: string; danger?: boolean } = {}) {
   current?.resolve(false)
   return new Promise<boolean>((resolve) => {
-    current = { title, message: opts.message, confirmLabel: opts.confirmLabel ?? 'Elimina', danger: opts.danger ?? true, resolve }
+    current = { title, message: opts.message, confirmLabel: opts.confirmLabel ?? t.common.delete, danger: opts.danger ?? true, resolve }
     emit()
   })
 }
@@ -49,7 +50,7 @@ export function ConfirmHost() {
         </div>
         <div className="grid grid-cols-2 gap-2">
           <button type="button" className="rounded-full bg-neutral-100 py-3.5 text-sm font-bold tracking-wide uppercase" onClick={() => settle(false)}>
-            Annulla
+            {t.common.cancel}
           </button>
           <button
             type="button"

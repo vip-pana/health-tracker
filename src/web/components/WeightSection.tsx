@@ -1,4 +1,4 @@
-import { intl } from '@/web/lib/i18n'
+import { intl, t } from '@/web/lib/i18n'
 import { useState } from 'react'
 import { WeightChart } from './WeightChart'
 import { shortDate as fmt } from './WeekPicker'
@@ -7,11 +7,7 @@ import { addDays } from '@/shared/nutrition'
 import { todayISO } from '@/web/lib/diary'
 import { useWeights } from '@/web/lib/history'
 
-const PERIODS = [
-  { value: '30', label: '30 g' },
-  { value: '90', label: '90 g' },
-  { value: '365', label: '1 anno' },
-] as const
+const PERIODS = (['30', '90', '365'] as const).map((value) => ({ value, label: t.progress.periods[value] }))
 
 // Weight trend with a period picker (7-day average line + weigh-ins).
 export function WeightSection({ target, compact }: { target?: number | null; compact?: boolean }) {
@@ -33,7 +29,7 @@ export function WeightSection({ target, compact }: { target?: number | null; com
     return (
       <div className="space-y-2">
         <div className="flex items-center justify-between gap-2">
-          <h2 className="text-lg font-semibold">Peso</h2>
+          <h2 className="text-lg font-semibold">{t.progress.weight}</h2>
           <div className="flex gap-1">
             {PERIODS.map((p) => (
               <button
@@ -58,10 +54,10 @@ export function WeightSection({ target, compact }: { target?: number | null; com
   return (
     <div className="space-y-3">
       <div className="flex items-baseline justify-between">
-        <h2 className="text-lg font-semibold">Peso</h2>
+        <h2 className="text-lg font-semibold">{t.progress.weight}</h2>
         {last && (
           <span className="text-sm text-neutral-500">
-            ultimo <b className="text-neutral-800">{last.weightKg.toLocaleString(intl)} kg</b> · {fmt(last.date)}
+            {t.progress.last} <b className="text-neutral-800">{last.weightKg.toLocaleString(intl)} kg</b> · {fmt(last.date)}
           </span>
         )}
       </div>

@@ -7,6 +7,7 @@ import { addDays } from '@/shared/nutrition'
 import { activityOf, pace, type ActivityId } from '@/shared/training'
 import { todayISO } from '@/web/lib/diary'
 import { parseDecimal } from '@/web/lib/num'
+import { t } from '@/web/lib/i18n'
 import { useLogActivity } from '@/web/lib/training'
 
 /*
@@ -14,17 +15,11 @@ import { useLogActivity } from '@/web/lib/training'
   Pick the activity, then day, minutes and, for runs and the like, km and heart rate. Saved as a
   finished session; then the usual effort screen asks how hard it was.
 */
+const w = t.training.log
+
 export function LogActivity({ onClose }: { onClose: () => void }) {
   const [activity, setActivity] = useState<ActivityId | null>(null)
-  if (!activity)
-    return (
-      <ActivityPicker
-        title="Cosa hai fatto?"
-        hint="Un’attività fatta fuori dall’app: la registri con durata e, per corsa, camminata e bici, i km. Conta nelle kcal del giorno e nelle statistiche."
-        onClose={onClose}
-        onPick={setActivity}
-      />
-    )
+  if (!activity) return <ActivityPicker title={w.title} hint={w.hint} onClose={onClose} onPick={setActivity} />
   return <Details activity={activity} onBack={() => setActivity(null)} onClose={onClose} />
 }
 
@@ -61,42 +56,42 @@ function Details({ activity: id, onBack, onClose }: { activity: ActivityId; onBa
       .catch(() => {})
 
   return (
-    <Sheet title={`${activity.icon} ${activity.label}`} onClose={onClose}>
+    <Sheet title={`${activity.icon} ${t.labels.activities[id]}`} onClose={onClose}>
       <Segmented
         value={date === today ? 'oggi' : date === yesterday ? 'ieri' : 'altro'}
         options={[
-          { value: 'oggi', label: 'Oggi' },
-          { value: 'ieri', label: 'Ieri' },
-          { value: 'altro', label: 'Altro giorno' },
+          { value: 'oggi', label: t.common.today },
+          { value: 'ieri', label: t.common.yesterday },
+          { value: 'altro', label: w.otherDay },
         ]}
         onChange={(v) => setDate(v === 'oggi' ? today : v === 'ieri' ? yesterday : addDays(today, -2))}
       />
       {date !== today && date !== yesterday && <Input type="date" value={date} max={today} onChange={(e) => e.target.value && setDate(e.target.value)} />}
       <div className="grid grid-cols-2 gap-3">
-        <Field label="Durata" hint="minuti">
+        <Field label={t.training.durationLabel} hint={w.minutes}>
           <Input inputMode="numeric" value={minutes} placeholder="45" onChange={(e) => setMinutes(e.target.value)} />
         </Field>
         {distance && (
-          <Field label="Distanza" hint={speed ?? 'km'}>
-            <Input inputMode="decimal" value={km} placeholder="facoltativa" onChange={(e) => setKm(e.target.value)} />
+          <Field label={w.distance} hint={speed ?? 'km'}>
+            <Input inputMode="decimal" value={km} placeholder={w.optional} onChange={(e) => setKm(e.target.value)} />
           </Field>
         )}
       </div>
       {distance && (
-        <Field label="FC media" hint="bpm">
-          <Input inputMode="numeric" value={hr} placeholder="facoltativa" onChange={(e) => setHr(e.target.value)} />
+        <Field label={w.avgHr} hint="bpm">
+          <Input inputMode="numeric" value={hr} placeholder={w.optional} onChange={(e) => setHr(e.target.value)} />
         </Field>
       )}
-      <Field label="Nota per il coach">
-        <TextArea value={notes} placeholder="es. Lungo al parco, ultimi 2 km in salita." onChange={(e) => setNotes(e.target.value)} />
+      <Field label={t.training.coachNote}>
+        <TextArea value={notes} placeholder={w.notePlaceholder} onChange={(e) => setNotes(e.target.value)} />
       </Field>
       {log.error && <p className="text-sm text-red-600">{log.error.message}</p>}
       <div className="flex gap-2">
         <Button variant="secondary" onClick={onBack}>
-          Indietro
+          {t.common.back}
         </Button>
         <Button className="flex-1" disabled={!valid || log.isPending} onClick={save}>
-          Registra
+          {w.save}
         </Button>
       </div>
     </Sheet>

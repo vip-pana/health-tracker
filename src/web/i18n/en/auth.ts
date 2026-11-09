@@ -1,4 +1,252 @@
 import type { auth as It } from '../it/auth'
 
 // English texts of the auth area: the same keys as it/auth.ts.
-export const auth: typeof It = {}
+export const auth: typeof It = {
+  form: {
+    email: 'Email',
+    or: 'or',
+    checkEmail: 'Check your email',
+    enterCode: 'Enter the code',
+    codeSent: ['We sent it to ', '. It’s valid for 10 minutes; on a computer you can also tap the link in the email.'],
+    code: 'Code',
+    enter: 'Sign in',
+    changeEmail: 'Change email',
+    resend: 'Send again',
+    resent: 'Sent again',
+    sendCode: 'Send me the code',
+  },
+  setup: {
+    kicker: 'First sign-in',
+    title: 'Create your account',
+    intro:
+      'This is the main account: it keeps all the data already saved and can invite other people. From then on you’ll sign in with a code sent to this email.',
+    submit: 'Create account',
+  },
+  login: {
+    kicker: 'Welcome back',
+    title: 'Sign in',
+    intro: 'We’ll email you a code: no password to remember.',
+    unreachable: 'Can’t reach the server: check your connection',
+    noAccount: 'No account? Ask the person who told you about the app for an invite.',
+  },
+  invite: {
+    invalidTitle: 'Invalid invite',
+    invalidText: 'It has already been used or has expired (it lasts 14 days). Ask for a new one.',
+    haveAccount: 'Already have an account? Sign in →',
+    kicker: 'You’ve been invited',
+    title: 'Create your account',
+    intro: 'No password: we’ll email you a code. Your data stays yours, nobody else sees it.',
+  },
+  link: {
+    invalidTitle: 'Invalid link',
+    newCode: 'Ask for a new code →',
+  },
+  google: {
+    continue: 'Continue with Google',
+    failedTitle: 'Sign-in failed',
+    goBack: 'Go back →',
+    noToken: 'Google didn’t return the sign-in: try again',
+    cancelled: 'Google sign-in cancelled',
+    refused: 'Google refused the sign-in',
+    invalid: 'Invalid Google sign-in: try again',
+  },
+  consent: {
+    health: [
+      'I consent to the processing of my health data (weight, measurements, nutrition, training) to use the app, as described in the ',
+      'privacy notice',
+      '. I can withdraw it at any time by deleting my account.',
+    ],
+    adult: 'I am at least 18 years old.',
+    kicker: 'Privacy',
+    title: 'Before you continue',
+    intro: 'NunMollapp processes data about your health: to use it we need your explicit consent. We ask once, and again only if the privacy notice changes.',
+    continue: 'Continue',
+  },
+  onboarding: {
+    steps: {
+      welcome: 'Welcome',
+      me: 'About you',
+      goal: 'Goal',
+      food: 'Nutrition',
+      training: 'Training',
+      why: 'Your aim',
+      done: 'Your plan',
+    },
+    stepOf: (n, total) => `Step ${n} of ${total} · `,
+    skip: 'Skip',
+    start: 'Let’s start',
+    computing: 'Calculating…',
+    compute: 'Calculate my plan',
+    welcome: {
+      title: 'Hi! Let’s set up the app for you.',
+      intro: 'A few questions (2 minutes): the app works out your targets and the coach builds your meal plan and program.',
+      food: { title: 'Nutrition', text: 'Meals against your target, a weekly meal plan and the shopping list.' },
+      training: { title: 'Training', text: 'Short, medium or long workouts, for the gym, home or running and the equipment you have.' },
+      coach: { title: 'AI coach', text: 'Suggests your meal plan and program and reviews them every week. Nothing changes without your OK.' },
+    },
+    me: {
+      title: 'About you',
+      sub: 'We need these to work out your calorie needs.',
+      man: 'Man',
+      woman: 'Woman',
+      birthDate: 'Date of birth',
+      birthDateCheck: 'Check your date of birth: tap the field and scroll to your year.',
+      height: 'Height',
+      weight: 'Today’s weight',
+      day: 'Typical day',
+      dayHint: 'not counting training',
+    },
+    goal: {
+      title: 'What’s your goal?',
+      hints: {
+        dimagrire: 'Lose fat with a moderate calorie deficit.',
+        mantenere: 'Stay at your current weight, improving fitness and habits.',
+        massa: 'Build muscle with a small surplus.',
+        ricomposizione: 'Less fat and more muscle at about the same weight.',
+      },
+      rate: 'Pace',
+      rateUnit: 'kg/week',
+      target: 'Target weight',
+      optional: 'optional',
+      advice: (min, max) => `${min}–${max} kg a week is recommended. The app never goes below your basal metabolic rate.`,
+    },
+    food: {
+      title: 'What do you like to eat?',
+      sub: 'The coach takes it into account when suggesting meals.',
+      excluded: 'What you don’t eat',
+      excludedHint: 'allergies, intolerances, foods you don’t like',
+      excludedPlaceholder: 'e.g. lactose, seafood, coriander',
+      preferences: 'Preferences and habits',
+      preferencesPlaceholder: 'e.g. sweet breakfast, quick lunch at the office, I cook in the evening',
+      notes: 'Notes',
+      notesPlaceholder: 'e.g. I eat out on Fridays, no snacks',
+    },
+    training: {
+      title: 'How do you want to train?',
+      experience: 'Experience',
+      days: 'Days a week',
+      minutes: 'Minutes a session',
+      versions: (short, medium, long) => `Every workout in three versions: short ~${short}', medium ~${medium}', long ~${long}'.`,
+      places: 'Where you train',
+      placesHint: 'more than one is fine; running is outdoors',
+      gym: 'The gym has everything: no need to list the equipment.',
+    },
+    why: {
+      title: 'What do you want to achieve?',
+      sub: 'The coach builds your program around this.',
+      goal: 'Your aim',
+      goalPlaceholder: 'e.g. run a 10K under 50 minutes in March, do 10 pull-ups, get back in shape',
+      injuries: 'Injuries or limitations',
+      injuriesPlaceholder: 'e.g. right shoulder, no jumping',
+    },
+    done: {
+      noWeight: 'Profile saved. Your weight is missing to calculate the targets.',
+      title: 'Here are your numbers',
+      sub: 'Calculated by the app with standard formulas and safety limits.',
+      bmr: 'Basal metabolic rate',
+      tdee: 'Daily needs',
+      target: 'Daily target',
+      protein: 'Protein',
+      carbs: 'Carbs',
+      fat: 'Fat',
+      nextTitle: 'Next step',
+      next: 'These targets are already active across the app. Now I’ll ask the coach for a training program made for you: in 1–2 minutes you’ll have a draft to approve.',
+      createProgram: 'Create my program with the coach',
+      later: 'Later, take me to the app',
+    },
+  },
+  privacy: {
+    title: 'Privacy notice',
+    updated: (date) => `Last updated: ${date}`,
+    who: {
+      title: 'Who processes your data',
+      before: 'The data controller is ',
+      middle:
+        ' (Italy), who runs NunMollapp as a personal project, offered free of charge to invited people. For any question or request about your data, write to ',
+      after: '.',
+    },
+    data: {
+      title: 'What data',
+      items: [
+        { b: 'Account', text: ': email, date of consent; if you use “Continue with Google”, the identifier of your Google account.' },
+        {
+          b: 'Health and body data',
+          text: ': sex, date of birth, height, weight, measurements, activity level, goal, food preferences and exclusions, training experience, equipment, injuries and notes you write.',
+        },
+        {
+          b: 'What you record',
+          text: ': meal diary, meal plans and shopping list, training programs and sessions, effort and notes, messages exchanged with the coach and its proposals.',
+        },
+        {
+          b: 'Technical data',
+          text: ': your IP address, used only to limit failed sign-in attempts (kept in memory for 15 minutes); the sign-in session (stored encrypted); if you turn on notifications, the address of your device’s notification service and the reminder times you choose.',
+        },
+      ],
+      note: 'There is no advertising, no browsing analytics, no tracking and no profiling cookies: the app stores on your device only the session and your preferences (theme, sounds), which it needs to work.',
+    },
+    why: {
+      title: 'Why, and on what basis',
+      service: {
+        b: 'Letting you use the app',
+        text: ' (calculating your targets, diary, meal plans, programs, coach): it is the service you ask for by signing up (art. 6.1.b GDPR). For health data the basis is your ',
+        consent: 'explicit consent',
+        after: ' (art. 9.2.a GDPR), which you give when signing up.',
+      },
+      security: { b: 'Security', text: ' (limiting unauthorised access, protecting the app): legitimate interest (art. 6.1.f GDPR).' },
+      note: 'Your data is not sold, transferred or used for advertising or to train artificial intelligence models.',
+    },
+    others: {
+      title: 'Who else sees it',
+      intro:
+        'The app runs on a server in Italy managed by the controller. To make it work it relies on a few providers, which process data only on the controller’s behalf:',
+      items: [
+        {
+          b: 'Cloudflare, Inc.',
+          text: ' (USA): carries the traffic between your device and the server, over an encrypted connection (HTTPS) and with protection from attacks; it also stores the backups, encrypted before they are sent, which Cloudflare cannot read. The transfer to the USA is covered by the EU-US Data Privacy Framework and the standard contractual clauses.',
+        },
+        {
+          b: 'Google',
+          text: ', only if you choose “Continue with Google”: Google confirms to us your email and an identifier of your Google account (no password, contacts or other data). Google knows you used this sign-in; its own privacy policy also applies. You can unlink it in Settings.',
+        },
+        {
+          b: 'Resend, Inc.',
+          text: ' (USA): sends the app’s emails (the codes to sign in, sign up or delete your account). It receives only your email address and the text of the message. Transfer covered by the standard contractual clauses.',
+        },
+        {
+          b: 'Regolo.ai',
+          text: ' (European provider, servers in the EU): the coach’s artificial intelligence model. When you use the coach it receives the data needed to answer (profile, goals, the last few weeks of diary and workouts, your messages); it does not keep them after the answer.',
+        },
+      ],
+    },
+    retention: {
+      title: 'How long',
+      text: 'As long as you have the account. If you delete it, the data disappears from the app immediately and from the backups within 30 days. The sign-in session expires after 180 days of inactivity.',
+    },
+    rights: {
+      title: 'Your rights',
+      items: [
+        { b: 'Access your data and take it with you', text: ': Settings → Account → Download my data (one file with everything).' },
+        { b: 'Correct it', text: ': from the app’s pages (profile, diary, measurements…).' },
+        { b: 'Erase it and withdraw your consent', text: ': Settings → Account → Delete account and data.' },
+        {
+          b: 'Restrict or object',
+          text: ' to processing, or any other request: write to privacy@nunmollapp.com, I reply within 30 days.',
+        },
+      ],
+      complaint: { b: 'Complaint', text: ' to the Italian data protection authority, the Garante per la protezione dei dati personali (', after: ').' },
+    },
+    security: {
+      title: 'Security',
+      text: 'Always-encrypted connection, no passwords (you sign in with a code by email or with Google), sessions, invites and codes stored only as fingerprints (hashes), encrypted backups, sign-up by invite only and limits on sign-in attempts. If a data breach affects you, I will tell you and, when required, report it to the Garante within 72 hours.',
+    },
+    medical: {
+      title: 'Not medical advice',
+      text: 'NunMollapp and its coach (an artificial intelligence that can make mistakes) give general guidance on nutrition and training: they are not a medical device and do not replace a doctor, dietitian or physiotherapist. If you have medical conditions, are pregnant, have an eating disorder or pain that doesn’t go away, ask a professional.',
+    },
+    age: { title: 'Age', text: 'The app is only for people aged 18 or over.' },
+    changes: {
+      title: 'Changes',
+      text: 'If this notice changes substantially, the app tells you the next time you open it and asks for your consent again.',
+    },
+  },
+}

@@ -3,6 +3,7 @@ import type { Product } from '@/web/lib/products'
 import type { Measured } from '@/web/lib/units'
 import { ProductPicker } from './ProductPicker'
 import { QuantityInput } from './QuantityInput'
+import { t } from '@/web/lib/i18n'
 
 export type ItemRow = Measured & { key: number; productId: number; name: string; quantity: number | null; per100: MacroValues }
 
@@ -37,7 +38,7 @@ export function ItemsEditor({ rows, onChange }: { rows: ItemRow[]; onChange: (ro
               <p className="min-w-0 truncate text-sm font-medium">{r.name}</p>
               <button
                 type="button"
-                aria-label={`Togli ${r.name}`}
+                aria-label={t.nutrition.removeItem(r.name)}
                 className="-mr-1 shrink-0 px-1 text-sm text-red-600"
                 onClick={() => onChange(rows.filter((x) => x.key !== r.key))}
               >

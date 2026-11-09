@@ -49,7 +49,7 @@
 		</dict>
 	</dict>
 	<key>NSLocalNetworkUsageDescription</key>
-	<string>In sviluppo NunMollapp carica le pagine dal Mac sulla rete locale.</string>
+	<string>In development NunMollapp loads its pages from the Mac on the local network.</string>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>

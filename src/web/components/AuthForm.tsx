@@ -1,6 +1,7 @@
 import { useState, type FormEvent, type ReactNode } from 'react'
 import { ConsentBoxes } from '@/web/components/ConsentBoxes'
 import { Button, Field, Input, Kicker } from '@/web/components/ui'
+import { t } from '@/web/lib/i18n'
 
 /*
   Sign-in and sign-up by email, in two steps: the email (plus the two GDPR boxes for a new account),
@@ -29,7 +30,7 @@ export function AuthForm({
   direct?: boolean
   sendCode: { run: (email: string, done: () => void) => void; pending: boolean; error?: string | null }
   verifyCode?: { run: (email: string, code: string) => void; pending: boolean; error?: string | null }
-  // Another way in under the form (Continua con Google); `ready` = the consent boxes, when asked, are ticked.
+  // Another way in under the form (Continue with Google); `ready` = the consent boxes, when asked, are ticked.
   alt?: (ready: boolean) => ReactNode
   footer?: ReactNode
 }) {
@@ -58,7 +59,7 @@ export function AuthForm({
             <h1>{title}</h1>
             {intro && <p className="text-sm text-neutral-500">{intro}</p>}
           </div>
-          <Field label="Email">
+          <Field label={t.auth.form.email}>
             <Input
               type="email"
               inputMode="email"
@@ -76,7 +77,7 @@ export function AuthForm({
           </Button>
           {alt && (
             <>
-              <p className="text-center text-xs tracking-wider text-neutral-400 uppercase">oppure</p>
+              <p className="text-center text-xs tracking-wider text-neutral-400 uppercase">{t.auth.form.or}</p>
               {alt(agreed)}
             </>
           )}
@@ -85,13 +86,15 @@ export function AuthForm({
       ) : (
         <form onSubmit={verify} className="flex flex-1 flex-col justify-center space-y-5">
           <div className="space-y-2">
-            <Kicker>Controlla la tua email</Kicker>
-            <h1>Inserisci il codice</h1>
+            <Kicker>{t.auth.form.checkEmail}</Kicker>
+            <h1>{t.auth.form.enterCode}</h1>
             <p className="text-sm text-neutral-500">
-              L’abbiamo mandato a <b className="text-neutral-700">{email.trim()}</b>. Vale 10 minuti; dal computer puoi anche toccare il link nell’email.
+              {t.auth.form.codeSent[0]}
+              <b className="text-neutral-700">{email.trim()}</b>
+              {t.auth.form.codeSent[1]}
             </p>
           </div>
-          <Field label="Codice">
+          <Field label={t.auth.form.code}>
             <Input
               inputMode="numeric"
               autoComplete="one-time-code"
@@ -106,7 +109,7 @@ export function AuthForm({
           </Field>
           {verifyCode?.error && <p className="text-sm text-red-600">{verifyCode.error}</p>}
           <Button type="submit" disabled={verifyCode?.pending || code.length < 6} className="w-full">
-            {verifyCode?.pending ? '…' : 'Entra'}
+            {verifyCode?.pending ? '…' : t.auth.form.enter}
           </Button>
           <div className="flex justify-between text-sm font-semibold text-accent-700">
             <button
@@ -116,7 +119,7 @@ export function AuthForm({
                 setStep('email')
               }}
             >
-              Cambia email
+              {t.auth.form.changeEmail}
             </button>
             <button
               type="button"
@@ -126,7 +129,7 @@ export function AuthForm({
                 send()
               }}
             >
-              {resent && !sendCode.pending ? 'Inviato di nuovo' : 'Invia di nuovo'}
+              {resent && !sendCode.pending ? t.auth.form.resent : t.auth.form.resend}
             </button>
           </div>
         </form>

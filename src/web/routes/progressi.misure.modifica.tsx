@@ -5,6 +5,7 @@ import { todayISO } from '@/web/lib/diary'
 import { parseDecimal } from '@/web/lib/num'
 import { MEASURE_LABELS, useDeleteMeasurements, useMeasurements, useSaveMeasurements, type MeasureKey, type Measurement } from '@/web/lib/progress'
 import { ask } from '@/web/components/Confirm'
+import { t } from '@/web/lib/i18n'
 
 export const Route = createFileRoute('/progressi/misure/modifica')({ component: EditMeasures })
 
@@ -18,13 +19,11 @@ function EditMeasures() {
   return (
     <section className="space-y-6">
       <Link to="/progressi/misure" className="text-sm text-neutral-500">
-        ← Misure
+        {t.progress.backToMeasures}
       </Link>
-      <h1>{existing ? 'Correggi misure' : 'Nuove misure'}</h1>
-      <p className="text-sm text-neutral-500">
-        Misura sempre allo stesso modo: al mattino, a digiuno, metro aderente ma non stretto; vita all'altezza dell'ombelico. Ogni 1–2 settimane basta.
-      </p>
-      <Field label="Data">
+      <h1>{existing ? t.progress.editMeasures : t.progress.newMeasures}</h1>
+      <p className="text-sm text-neutral-500">{t.progress.howToMeasure}</p>
+      <Field label={t.progress.date}>
         <Input type="date" max={todayISO()} value={date} onChange={(e) => e.target.value && setDate(e.target.value)} />
       </Field>
       <MeasureForm key={`${date}-${existing?.updatedAt ?? 'new'}`} date={date} existing={existing} />
@@ -55,7 +54,7 @@ function MeasureForm({ date, existing }: { date: string; existing?: Measurement 
       </div>
       {(save.error || remove.error) && <p className="text-sm text-red-600">{(save.error ?? remove.error)!.message}</p>}
       <Button type="submit" className="w-full" disabled={save.isPending || KEYS.every((k) => !parseDecimal(v[k]))}>
-        Salva
+        {t.common.save}
       </Button>
       {existing && (
         <Button
@@ -64,14 +63,14 @@ function MeasureForm({ date, existing }: { date: string; existing?: Measurement 
           className="w-full"
           disabled={remove.isPending}
           onClick={() =>
-            ask('Eliminare le misure di questo giorno?').then((ok) => {
+            ask(t.progress.deleteMeasuresAsk).then((ok) => {
               if (!ok) return
               back()
               remove.mutate(date)
             })
           }
         >
-          Elimina misure di questo giorno
+          {t.progress.deleteMeasures}
         </Button>
       )}
     </form>

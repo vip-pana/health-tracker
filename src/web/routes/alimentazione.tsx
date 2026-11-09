@@ -7,6 +7,7 @@ import { MEAL_SLOTS, addDays, catchUpFactor, rankOptions, sumMacros, weekdayOf, 
 import { useCoachStatus } from '@/web/lib/coach'
 import { dayQuery, formatDay, todayISO, useDay, useSetDayType, type DayView } from '@/web/lib/diary'
 import { prefetch } from '@/web/lib/query'
+import { t } from '@/web/lib/i18n'
 
 export const Route = createFileRoute('/alimentazione')({
   validateSearch: (s: Record<string, unknown>): { d?: string } => (typeof s.d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s.d) ? { d: s.d } : {}),
@@ -28,16 +29,16 @@ function Today() {
   return (
     <OneScreen>
       <CenterHeader
-        title={date === todayISO() ? 'Oggi' : date === addDays(todayISO(), -1) ? 'Ieri' : 'Diario'}
+        title={date === todayISO() ? t.common.today : date === addDays(todayISO(), -1) ? t.common.yesterday : t.nutrition.today.diary}
         subtitle={formatDay(date)}
-        left={<Arrow dir="prev" label="Giorno precedente" onClick={() => go(-1)} />}
-        right={<Arrow dir="next" label="Giorno successivo" onClick={() => go(1)} />}
+        left={<Arrow dir="prev" label={t.nutrition.today.prevDay} onClick={() => go(-1)} />}
+        right={<Arrow dir="next" label={t.nutrition.today.nextDay} onClick={() => go(1)} />}
       />
 
       {isLoading ? (
         <OneScreenSkeleton rows={MEAL_SLOTS.length} />
       ) : error || !data ? (
-        <p className="text-sm text-red-600">{error?.message ?? 'Errore'}</p>
+        <p className="text-sm text-red-600">{error?.message ?? t.nutrition.error}</p>
       ) : (
         <Day day={data} />
       )}
@@ -45,10 +46,7 @@ function Today() {
   )
 }
 
-const DAY_TYPES = [
-  ['normale', 'Normale'],
-  ['allenamento', 'Allenamento'],
-] as const
+const DAY_TYPES = ['normale', 'allenamento'] as const
 
 function Day({ day }: { day: DayView }) {
   const setType = useSetDayType(day.date)
@@ -94,22 +92,22 @@ function Day({ day }: { day: DayView }) {
               <p className="mt-0.5 text-[9px] leading-tight font-semibold tracking-wider text-neutral-500 uppercase">
                 kcal
                 <br />
-                {remaining! < 0 ? 'in più' : 'rimaste'}
+                {remaining! < 0 ? t.nutrition.today.over : t.nutrition.today.left}
               </p>
             </Ring>
             <div className="min-w-0 flex-1 space-y-2">
               <div>
-                <p className="text-[11px] font-semibold tracking-wider text-neutral-500 uppercase">Mangiate</p>
+                <p className="text-[11px] font-semibold tracking-wider text-neutral-500 uppercase">{t.nutrition.today.eaten}</p>
                 <p className="text-sm text-neutral-500">
                   <b className="font-display text-3xl leading-none font-extrabold text-neutral-900">{Math.round(eaten.kcal)}</b> kcal
                 </p>
               </div>
               <p className="text-xs text-neutral-500">
-                Obiettivo <b className="font-semibold text-neutral-800">{target.kcal} kcal</b>
+                {t.nutrition.target} <b className="font-semibold text-neutral-800">{target.kcal} kcal</b>
               </p>
               {/* The target depends on the kind of day: the switch sits under it. */}
               <div className="flex rounded-full bg-neutral-100 p-0.5 text-xs">
-                {DAY_TYPES.map(([value, label]) => (
+                {DAY_TYPES.map((value) => (
                   <button
                     key={value}
                     type="button"
@@ -120,7 +118,7 @@ function Day({ day }: { day: DayView }) {
                         : 'flex-1 rounded-full py-1 font-semibold text-neutral-500'
                     }
                   >
-                    {label}
+                    {t.nutrition.today.dayTypes[value]}
                   </button>
                 ))}
               </div>
@@ -128,19 +126,19 @@ function Day({ day }: { day: DayView }) {
           </div>
           {/* Full names: P, C and G alone were not clear. */}
           <div className="grid grid-cols-3 gap-3">
-            <MacroBar label="Proteine" value={eaten.protein} target={target.protein} />
-            <MacroBar label="Carboidrati" value={eaten.carbs} target={target.carbs} />
-            <MacroBar label="Grassi" value={eaten.fat} target={target.fat} />
+            <MacroBar label={t.nutrition.macros.protein} value={eaten.protein} target={target.protein} />
+            <MacroBar label={t.nutrition.macros.carbs} value={eaten.carbs} target={target.carbs} />
+            <MacroBar label={t.nutrition.macros.fat} value={eaten.fat} target={target.fat} />
           </div>
         </div>
       ) : (
         <div className="shrink-0 space-y-3 rounded-3xl bg-neutral-50 p-5">
-          <Metric value={Math.round(eaten.kcal)} label="Kcal mangiate" size="lg" />
+          <Metric value={Math.round(eaten.kcal)} label={t.nutrition.today.kcalEaten} size="lg" />
           <p className="text-sm text-neutral-600">
             <Link to="/profilo" className="font-semibold text-accent-700">
-              Completa il profilo e pesati
-            </Link>{' '}
-            per avere il tuo target.
+              {t.nutrition.today.noTargetLink}
+            </Link>
+            {t.nutrition.today.noTargetRest}
           </p>
         </div>
       )}
@@ -175,7 +173,9 @@ function ReviewReminder() {
   if (data.lastReviewAt && now - new Date(data.lastReviewAt).getTime() < 6 * 86_400_000) return null
   return (
     <Link to="/coach/chat" className="block shrink-0 rounded-2xl bg-accent-50 px-4 py-2.5 text-sm text-accent-800 ring-1 ring-accent-200">
-      È domenica: fai la <b>revisione settimanale</b> con il coach →
+      {t.nutrition.today.reviewBefore}
+      <b>{t.nutrition.today.reviewBold}</b>
+      {t.nutrition.today.reviewAfter}
     </Link>
   )
 }
@@ -188,7 +188,7 @@ function MacroBar({ label, value, target }: { label: string; value: number; targ
       <p className="truncate text-[11px] font-semibold text-neutral-500">{label}</p>
       <p className="text-xs leading-none">
         <b className={over ? 'font-semibold text-amber-600' : 'font-semibold text-neutral-900'}>{Math.round(value)}</b>
-        <span className="text-neutral-400"> di {Math.round(target)} g</span>
+        <span className="text-neutral-400">{t.nutrition.today.ofGrams(Math.round(target))}</span>
       </p>
       <div className="h-1.5 overflow-hidden rounded-full bg-neutral-200">
         <div

@@ -1,15 +1,16 @@
 import { Link, createFileRoute } from '@tanstack/react-router'
-import { MEAL_SLOTS, SLOT_LABELS } from '@/shared/nutrition'
+import { MEAL_SLOTS } from '@/shared/nutrition'
 import { WEEKDAYS, useActivePlan, useSetCell, type FullPlan } from '@/web/lib/plans'
 import { useProfile } from '@/web/lib/profile'
 import { Loading } from '@/web/components/ui'
+import { t } from '@/web/lib/i18n'
 
 export const Route = createFileRoute('/piano/settimana')({ component: WeekPage })
 
 function WeekPage() {
   const { data, isLoading } = useActivePlan()
   if (isLoading) return <Loading />
-  if (!data) return <p className="text-sm text-neutral-500">Nessun piano attivo.</p>
+  if (!data) return <p className="text-sm text-neutral-500">{t.nutrition.plan.noActive}</p>
   return <WeekGrid full={data} />
 }
 
@@ -24,10 +25,10 @@ function WeekGrid({ full }: { full: FullPlan }) {
   return (
     <section className="space-y-4">
       <Link to="/piano" className="text-sm text-neutral-500">
-        ← Piano
+        {t.nutrition.plan.back}
       </Link>
-      <h1>Settimana</h1>
-      <p className="text-sm text-neutral-500">Il suggerimento è solo il default della giornata: in Oggi puoi sempre scegliere un'altra opzione.</p>
+      <h1>{t.nutrition.plan.week}</h1>
+      <p className="text-sm text-neutral-500">{t.nutrition.plan.weekIntro}</p>
       {setCell.error && <p className="text-sm text-red-600">{setCell.error.message}</p>}
 
       {WEEKDAYS.map((label, i) => {
@@ -54,7 +55,7 @@ function WeekGrid({ full }: { full: FullPlan }) {
             </div>
             {MEAL_SLOTS.map((slot) => (
               <label key={slot} className="flex min-w-0 items-center gap-2 text-sm">
-                <span className="w-20 shrink-0 text-neutral-500">{SLOT_LABELS[slot]}</span>
+                <span className="w-20 shrink-0 leading-tight text-neutral-500">{t.labels.slots[slot]}</span>
                 <select
                   className="w-0 min-w-0 flex-1 truncate rounded-xl border border-neutral-200 bg-neutral-50 px-2 py-1.5 text-neutral-900"
                   value={cell(weekday, slot) ?? ''}

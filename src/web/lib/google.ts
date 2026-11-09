@@ -1,8 +1,9 @@
 import { SocialLogin } from '@capgo/capacitor-social-login'
+import { t } from './i18n'
 import { isNative } from './native'
 
 /*
-  "Continua con Google", the device side: get an ID token from Google for the server to check.
+  "Continue with Google", the device side: get an ID token from Google for the server to check.
   - Web (PWA, browser): Google's redirect flow (response_type=id_token). The page goes to Google and
     comes back to /accedi/google with the token in the URL fragment; what it was for (login, sign-up
     with an invite, linking) waits in sessionStorage. No popups: they break in the Home-screen PWA.
@@ -28,7 +29,7 @@ export async function startGoogle(cfg: GoogleConfig, purpose: GooglePurpose): Pr
     })
     const { result } = await SocialLogin.login({ provider: 'google', options: { scopes: ['email', 'profile'], nonce } })
     const idToken = 'idToken' in result ? result.idToken : null
-    if (!idToken) throw new Error('Google non ha restituito l’accesso: riprova')
+    if (!idToken) throw new Error(t.auth.google.noToken)
     return { idToken, nonce }
   }
   const state = random()
@@ -59,8 +60,8 @@ export function finishGoogle(hash: string): ({ purpose: GooglePurpose } & Google
   } catch {
     // Nothing saved: handled below.
   }
-  if (params.get('error')) return { error: params.get('error') === 'access_denied' ? 'Accesso con Google annullato' : 'Google ha rifiutato l’accesso' }
+  if (params.get('error')) return { error: params.get('error') === 'access_denied' ? t.auth.google.cancelled : t.auth.google.refused }
   const idToken = params.get('id_token')
-  if (!saved || !idToken || params.get('state') !== saved.state) return { error: 'Accesso con Google non valido: riprova' }
+  if (!saved || !idToken || params.get('state') !== saved.state) return { error: t.auth.google.invalid }
   return { idToken, nonce: saved.nonce, purpose: saved.purpose }
 }

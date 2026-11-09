@@ -1,3 +1,5 @@
+import { coachText } from './texts'
+
 // Chat completions against Regolo (EU, zero data retention; OpenAI-compatible), for the AI coach.
 // Two models: COACH_MODEL for the quick calls (chat, review, meal estimates), COACH_PLAN_MODEL for
 // generating meal plans and programs, where a stronger model saves retries (defaults to COACH_MODEL).
@@ -32,7 +34,7 @@ export async function chat(messages: ChatMessage[], opts: ChatOptions = {}) {
   } catch (e) {
     // The signal also covers reading the body, so a reply that stalls halfway is cut too.
     if ((e as Error).name === 'TimeoutError' || (e as Error).name === 'AbortError')
-      throw new CoachError(`Il servizio AI non ha risposto entro ${Math.round(timeoutMs / 1000)} s`)
+      throw new CoachError(coachText().errors.timeout(Math.round(timeoutMs / 1000)))
     throw e
   }
 }
@@ -60,7 +62,7 @@ async function request(messages: ChatMessage[], opts: ChatOptions, signal: Abort
       .replace(/\s+/g, ' ')
       .trim()
       .slice(0, 120)
-    throw new CoachError(`Il servizio AI ha risposto con un errore (${res.status})${hint ? `: ${hint}` : ''}`)
+    throw new CoachError(coachText().errors.status(res.status, hint))
   }
   const streamed = opts.onDelta && res.body && res.headers.get('content-type')?.includes('text/event-stream')
   const content = streamed ? await readStream(res.body!, opts.onDelta!) : await whole(res)
@@ -102,7 +104,7 @@ async function readStream(body: ReadableStream<Uint8Array>, onDelta: (text: stri
 // First top-level JSON object in a reply (models sometimes wrap it in prose or code fences).
 export function extractJson(text: string): unknown {
   const start = text.indexOf('{')
-  if (start < 0) throw new CoachError('Nessun JSON nella risposta del modello')
+  if (start < 0) throw new CoachError(coachText().errors.noJson)
   let depth = 0
   let inString = false
   for (let i = start; i < text.length; i++) {
@@ -116,9 +118,9 @@ export function extractJson(text: string): unknown {
       try {
         return JSON.parse(text.slice(start, i + 1))
       } catch {
-        throw new CoachError('JSON non valido nella risposta del modello')
+        throw new CoachError(coachText().errors.badJson)
       }
     }
   }
-  throw new CoachError('JSON incompleto nella risposta del modello')
+  throw new CoachError(coachText().errors.incompleteJson)
 }
