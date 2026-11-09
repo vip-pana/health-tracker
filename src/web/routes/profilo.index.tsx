@@ -1,13 +1,12 @@
 import { intl } from '@/web/lib/i18n'
 import { Link, createFileRoute } from '@tanstack/react-router'
 import { useState, type ReactNode } from 'react'
-import { Pager, Screen } from '@/web/components/Pager'
+import { Pager, PagerSkeleton, Screen } from '@/web/components/Pager'
 import { Sheet } from '@/web/components/Sheet'
 import { ACTIVITY, GOAL_LABELS, ageOn } from '@/shared/energy'
 import { PLACE_LABELS, levelMinutes, type Place } from '@/shared/training'
 import { todayISO } from '@/web/lib/diary'
 import { EXPERIENCE_LABELS, useProfile, type ProfileSnapshot } from '@/web/lib/profile'
-import { Loading } from '@/web/components/ui'
 
 export const Route = createFileRoute('/profilo/')({ component: ProfileView })
 
@@ -15,7 +14,12 @@ export const Route = createFileRoute('/profilo/')({ component: ProfileView })
 function ProfileView() {
   const { data, isLoading } = useProfile()
   const [how, setHow] = useState(false)
-  if (isLoading || !data) return <Loading />
+  if (isLoading || !data)
+    return (
+      <Screen title="Profilo">
+        <PagerSkeleton />
+      </Screen>
+    )
   const p = data.profile
 
   const edit = (

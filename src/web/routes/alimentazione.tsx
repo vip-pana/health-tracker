@@ -1,8 +1,8 @@
 import { Link, createFileRoute, useNavigate } from '@tanstack/react-router'
 import { useState } from 'react'
 import { MealCard } from '@/web/components/MealCard'
-import { Arrow, CenterHeader, OneScreen, Rows } from '@/web/components/OneScreen'
-import { Loading, Metric, Ring } from '@/web/components/ui'
+import { Arrow, CenterHeader, OneScreen, OneScreenSkeleton, Rows } from '@/web/components/OneScreen'
+import { Metric, Ring } from '@/web/components/ui'
 import { MEAL_SLOTS, addDays, catchUpFactor, rankOptions, sumMacros, weekdayOf, type MealSlot } from '@/shared/nutrition'
 import { useCoachStatus } from '@/web/lib/coach'
 import { formatDay, todayISO, useDay, useSetDayType, type DayView } from '@/web/lib/diary'
@@ -31,7 +31,13 @@ function Today() {
         right={<Arrow dir="next" label="Giorno successivo" onClick={() => go(1)} />}
       />
 
-      {isLoading ? <Loading /> : error || !data ? <p className="text-sm text-red-600">{error?.message ?? 'Errore'}</p> : <Day day={data} />}
+      {isLoading ? (
+        <OneScreenSkeleton rows={MEAL_SLOTS.length} />
+      ) : error || !data ? (
+        <p className="text-sm text-red-600">{error?.message ?? 'Errore'}</p>
+      ) : (
+        <Day day={data} />
+      )}
     </OneScreen>
   )
 }

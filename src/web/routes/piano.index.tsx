@@ -2,9 +2,9 @@ import { OptionItems } from '@/web/components/OptionItems'
 import { Link, createFileRoute, useNavigate } from '@tanstack/react-router'
 import { useState } from 'react'
 import { PlanForm } from '@/web/components/PlanForm'
-import { Button, Loading, Macros } from '@/web/components/ui'
-import { SLOT_LABELS, dailyRange, type MealSlot } from '@/shared/nutrition'
-import { CenterHeader, OneScreen, Row, Rows } from '@/web/components/OneScreen'
+import { Button, Macros } from '@/web/components/ui'
+import { MEAL_SLOTS, SLOT_LABELS, dailyRange, type MealSlot } from '@/shared/nutrition'
+import { CenterHeader, OneScreen, OneScreenSkeleton, Row, Rows } from '@/web/components/OneScreen'
 import { Sheet } from '@/web/components/Sheet'
 import { useProfile } from '@/web/lib/profile'
 import { useActivatePlan, useActivePlan, useCreateOption, useDeletePlan, usePlans, useSavePlan, WEEKDAYS, type FullPlan } from '@/web/lib/plans'
@@ -17,7 +17,13 @@ function PlanPage() {
   const [creating, setCreating] = useState(false)
   const create = useSavePlan()
 
-  if (active.isLoading) return <Loading />
+  if (active.isLoading)
+    return (
+      <OneScreen>
+        <CenterHeader title="Piano" />
+        <OneScreenSkeleton rows={MEAL_SLOTS.length} />
+      </OneScreen>
+    )
 
   if (!active.data || creating) {
     return (

@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { Skeleton, SkeletonGroup } from './ui'
 
 /*
   The pattern of Alimentazione → Oggi, shared with Piano and Storico: one screen with no vertical
@@ -102,5 +103,29 @@ export function Row({
       </button>
       {children}
     </div>
+  )
+}
+
+// Loading shape of the summary card + rows below a CenterHeader (Oggi, Piano): same sizes as the real ones.
+export function OneScreenSkeleton({ rows }: { rows: number }) {
+  return (
+    <SkeletonGroup className="flex min-h-0 flex-1 flex-col gap-3">
+      <div className="flex shrink-0 items-center gap-4 rounded-3xl bg-neutral-50 p-4">
+        <Skeleton className="size-[92px] shrink-0" />
+        <div className="min-w-0 flex-1 space-y-3">
+          <Skeleton className="h-3 w-20" />
+          <Skeleton className="h-7 w-28" />
+          <Skeleton className="h-6 w-full" />
+        </div>
+      </div>
+      <Rows count={rows}>
+        {Array.from({ length: rows }, (_, i) => (
+          <div key={i} className="flex min-w-0 flex-col justify-center gap-2 rounded-2xl bg-neutral-50 px-3.5 py-2 short:flex-row short:items-center">
+            <Skeleton className="h-4 w-28" />
+            <Skeleton className="h-3 w-44 max-w-full" />
+          </div>
+        ))}
+      </Rows>
+    </SkeletonGroup>
   )
 }

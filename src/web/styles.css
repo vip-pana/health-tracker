@@ -231,3 +231,74 @@
     transform: none;
   }
 }
+
+/* Skeletons (SkeletonGroup): fade in after a short delay, so a fast load shows nothing in between. */
+@keyframes skeleton-in {
+  from {
+    opacity: 0;
+  }
+}
+@utility skeleton-in {
+  animation: skeleton-in 0.25s ease-out 0.1s both;
+}
+
+/*
+  Page changes (router defaultViewTransition, types from transitionTypes in lib/section.ts): the top
+  bar and the bottom nav stay put, the page cross-fades; switching area slides it sideways, in the
+  direction of the area tabs.
+*/
+@layer base {
+  ::view-transition-group(root) {
+    animation-duration: 0.2s;
+  }
+}
+@keyframes vt-out-left {
+  to {
+    opacity: 0;
+    transform: translateX(-12%);
+  }
+}
+@keyframes vt-in-right {
+  from {
+    opacity: 0;
+    transform: translateX(12%);
+  }
+}
+@keyframes vt-out-right {
+  to {
+    opacity: 0;
+    transform: translateX(12%);
+  }
+}
+@keyframes vt-in-left {
+  from {
+    opacity: 0;
+    transform: translateX(-12%);
+  }
+}
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 0.18s;
+}
+html:active-view-transition-type(area-next)::view-transition-old(root) {
+  animation: vt-out-left 0.22s ease-in both;
+}
+html:active-view-transition-type(area-next)::view-transition-new(root) {
+  animation: vt-in-right 0.22s ease-out both;
+}
+html:active-view-transition-type(area-prev)::view-transition-old(root) {
+  animation: vt-out-right 0.22s ease-in both;
+}
+html:active-view-transition-type(area-prev)::view-transition-new(root) {
+  animation: vt-in-left 0.22s ease-out both;
+}
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+  }
+  .skeleton-in {
+    animation: none;
+  }
+}

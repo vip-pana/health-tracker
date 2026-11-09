@@ -1,4 +1,5 @@
 import { useRef, useState, type ReactNode } from 'react'
+import { Skeleton, SkeletonGroup } from './ui'
 
 /*
   One-screen pages (no vertical scrolling): a title row and full-width cards you move between
@@ -91,5 +92,26 @@ export function Pager({ pages, maxTabs = 4 }: { pages: Page[]; maxTabs?: number 
         ))}
       </div>
     </div>
+  )
+}
+
+// Loading shape of a Pager (`tabs` > 0) or of a single full-height card (`tabs` = 0), inside a Screen.
+export function PagerSkeleton({ tabs = 3 }: { tabs?: number }) {
+  return (
+    <SkeletonGroup className="flex min-h-0 flex-1 flex-col gap-3">
+      {tabs > 0 && (
+        <div className="flex gap-1 rounded-full bg-neutral-100 p-1">
+          {Array.from({ length: tabs }, (_, i) => (
+            <div key={i} className={i === 0 ? 'h-8 flex-1 rounded-full bg-neutral-200' : 'h-8 flex-1'} />
+          ))}
+        </div>
+      )}
+      <div className="flex min-h-0 flex-1 flex-col gap-4 rounded-3xl bg-neutral-50 p-5">
+        <Skeleton className="h-3 w-24" />
+        <Skeleton className="h-12 w-36" />
+        <Skeleton className="h-3 w-3/4" />
+        <Skeleton className="mt-auto h-32 w-full rounded-2xl" />
+      </div>
+    </SkeletonGroup>
   )
 }

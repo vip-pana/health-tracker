@@ -4,8 +4,8 @@ import { routinesFor } from '@/shared/routines'
 import { routineMinutes } from '@/web/components/RoutineCard'
 import { Link, createFileRoute, useNavigate } from '@tanstack/react-router'
 import { useState } from 'react'
-import { Screen } from '@/web/components/Pager'
-import { Button, Loading, Metric, Segmented } from '@/web/components/ui'
+import { PagerSkeleton, Screen } from '@/web/components/Pager'
+import { Button, Metric, Segmented } from '@/web/components/ui'
 import { Effort } from '@/web/components/Effort'
 import { LEVELS, LEVEL_LABELS, PLACE_LABELS, activityOf, inLevel, type ActivityId, type Level, type Place } from '@/shared/training'
 import { ActivityPicker } from '@/web/components/ActivityPicker'
@@ -31,7 +31,12 @@ function TrainingHome() {
   const { data, isLoading } = useTrainingToday(date)
   const [again, setAgain] = useState(false)
 
-  if (isLoading || !data) return <Loading />
+  if (isLoading || !data)
+    return (
+      <Screen title="Oggi">
+        <PagerSkeleton tabs={0} />
+      </Screen>
+    )
   const { program, sessions } = data
   const open = sessions.find((s) => !s.finishedAt)
   const done = sessions.filter((s) => s.finishedAt)

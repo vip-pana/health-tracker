@@ -5,7 +5,7 @@ import { WeekPicker, shortDate as fmt } from '@/web/components/WeekPicker'
 import { addDays, mondayOf } from '@/shared/nutrition'
 import { formatDay, todayISO } from '@/web/lib/diary'
 import { useTrainingStats, useTrainingToday } from '@/web/lib/training'
-import { Loading } from '@/web/components/ui'
+import { Skeleton, SkeletonGroup } from '@/web/components/ui'
 import { Effort } from '@/web/components/Effort'
 import { LEVEL_LABELS, PLACE_LABELS, activityOf, type Level } from '@/shared/training'
 
@@ -25,7 +25,19 @@ function Progress() {
       <h1>Statistiche</h1>
       <WeekPicker monday={monday} onChange={setMonday} />
       {!data ? (
-        <Loading />
+        <SkeletonGroup className="space-y-4">
+          <div className="grid grid-cols-3 gap-3">
+            {[0, 1, 2].map((i) => (
+              <div key={i} className="flex flex-col items-center gap-2 rounded-2xl bg-neutral-50 p-3">
+                <Skeleton className="h-9 w-12" />
+                <Skeleton className="h-3 w-14" />
+              </div>
+            ))}
+          </div>
+          {[0, 1, 2, 3].map((i) => (
+            <Skeleton key={i} className="h-3 w-full" />
+          ))}
+        </SkeletonGroup>
       ) : (
         <>
           <div className="grid grid-cols-3 gap-3 text-center">

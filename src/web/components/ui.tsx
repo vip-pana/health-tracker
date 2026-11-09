@@ -203,7 +203,26 @@ export function Kicker({ children }: { children: ReactNode }) {
   return <h2 className="text-xs font-semibold tracking-wider text-neutral-500 uppercase">{children}</h2>
 }
 
-// Centered spinner in the area's accent: the one way to show that something is loading.
+/*
+  Skeletons: grey shapes where the page's content will appear, so the layout is there before the data
+  and nothing jumps when it arrives. Pages whose shape is known (OneScreen, Pager cards) use them
+  (OneScreen.tsx, Pager.tsx); the rest keep <Loading />.
+*/
+export function Skeleton({ className }: { className?: string }) {
+  return <div aria-hidden className={cx('animate-pulse rounded-full bg-neutral-100', className)} />
+}
+
+// Around a page's skeletons: announced as loading, and shown after a short delay (fast loads never flash it).
+export function SkeletonGroup({ className, children }: { className?: string; children: ReactNode }) {
+  return (
+    <div role="status" className={cx('skeleton-in', className)}>
+      {children}
+      <span className="sr-only">Caricamento</span>
+    </div>
+  )
+}
+
+// Centered spinner in the area's accent: what loading looks like where the page's shape is not known.
 export function Loading({ size = 'md', className }: { size?: 'sm' | 'md'; className?: string }) {
   const px = size === 'sm' ? 28 : 44
   return (

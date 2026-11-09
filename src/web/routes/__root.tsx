@@ -104,7 +104,7 @@ function AppLayout() {
 
   return (
     <div data-section={section} className="mx-auto flex min-h-dvh max-w-xl flex-col overflow-x-clip bg-white text-neutral-900">
-      <header className="sticky top-0 z-20 bg-white/85 px-3 pt-[max(0.75rem,env(safe-area-inset-top))] pb-3 backdrop-blur-md">
+      <header className="sticky top-0 z-20 bg-white/85 px-3 pt-[max(0.75rem,env(safe-area-inset-top))] pb-3 backdrop-blur-md [view-transition-name:app-header]">
         <div className="flex items-center gap-2">
           <div className="flex flex-1 rounded-full bg-neutral-100 p-1">
             {SECTIONS.map(({ value, label }) => (
@@ -134,7 +134,7 @@ function AppLayout() {
         {profile.data?.profile && path !== '/benvenuto' && <OpeningSheets />}
       </main>
 
-      <nav className="fixed inset-x-0 bottom-0 z-20 border-t border-neutral-100 bg-white/90 pb-[env(safe-area-inset-bottom)] backdrop-blur-md">
+      <nav className="fixed inset-x-0 bottom-0 z-20 border-t border-neutral-100 bg-white/90 pb-[env(safe-area-inset-bottom)] backdrop-blur-md [view-transition-name:app-nav]">
         {/*
           The area's three pages, the coach in the middle (a raised bubble, one thumb away from both hands)
           and Opzioni (Impostazioni) last: Oggi · Piano · ◎ · Storico · Opzioni.

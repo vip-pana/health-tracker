@@ -18,6 +18,20 @@ export function sectionOf(path: string): Section {
   return 'alimentazione'
 }
 
+const ORDER: Section[] = ['alimentazione', 'progressi', 'allenamento']
+
+/*
+  View-transition types for a page change (router defaultViewTransition, CSS in styles.css): moving to
+  another area slides the page towards it ('area-next' / 'area-prev', the order of the area tabs);
+  anything else is a plain cross-fade. Changing only the search (e.g. the day on Oggi) animates nothing.
+*/
+export function transitionTypes(from: string | undefined, to: string, pathChanged: boolean): string[] | false {
+  if (!pathChanged) return false
+  if (!from || isAreaNeutral(from) || isAreaNeutral(to)) return ['page']
+  const step = ORDER.indexOf(sectionOf(to)) - ORDER.indexOf(sectionOf(from))
+  return [step > 0 ? 'area-next' : step < 0 ? 'area-prev' : 'page']
+}
+
 const KEY = 'section'
 
 // The app reopens on the last area used; the very first time on Progressi.
