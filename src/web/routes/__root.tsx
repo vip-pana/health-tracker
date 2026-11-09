@@ -1,5 +1,5 @@
 import { Link, Navigate, Outlet, createRootRoute, useNavigate, useRouterState } from '@tanstack/react-router'
-import { useEffect, type ComponentType } from 'react'
+import { useEffect, useState, type ComponentType } from 'react'
 import { ONBOARDING_SKIPPED, useProfile } from '@/web/lib/profile'
 import { SECTION_HOME, isAreaNeutral, lastSection, rememberSection, sectionOf, type Section } from '@/web/lib/section'
 import { IconChat, IconChart, IconList, IconPlan, IconRuler, IconSettings, IconTarget, IconToday, IconTrend, IconUser } from '@/web/components/icons'
@@ -7,6 +7,8 @@ import { ConfirmHost } from '@/web/components/Confirm'
 import { sessionToken } from '@/web/lib/session'
 import { ConsentGate } from '@/web/components/ConsentGate'
 import { WhatsNew } from '@/web/components/WhatsNew'
+import { InstallSheet } from '@/web/components/InstallApp'
+import { installHintDue, postponeInstallHint } from '@/web/lib/install'
 
 // `also`: other paths that light this item up (the shopping list lives under Piano).
 type NavItem = { to: string; label: string; Icon: ComponentType<{ className?: string }>; exact?: boolean; also?: string[] }
@@ -51,6 +53,20 @@ function Layout() {
     <ConsentGate>
       <AppLayout />
     </ConsentGate>
+  )
+}
+
+// At launch, in the browser, "Aggiungi alla Home" first (the reminders in "Novità" need it on iPhone), then "Novità".
+function OpeningSheets() {
+  const [install, setInstall] = useState(installHintDue)
+  if (!install) return <WhatsNew />
+  return (
+    <InstallSheet
+      onClose={() => {
+        postponeInstallHint()
+        setInstall(false)
+      }}
+    />
   )
 }
 
@@ -115,7 +131,7 @@ function AppLayout() {
         <Outlet />
         <ConfirmHost />
         {/* Not over the guided setup, and only once the profile exists (a brand-new account goes there first). */}
-        {profile.data?.profile && path !== '/benvenuto' && <WhatsNew />}
+        {profile.data?.profile && path !== '/benvenuto' && <OpeningSheets />}
       </main>
 
       <nav className="fixed inset-x-0 bottom-0 z-20 border-t border-neutral-100 bg-white/90 pb-[env(safe-area-inset-bottom)] backdrop-blur-md">

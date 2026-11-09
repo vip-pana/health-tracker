@@ -42,6 +42,45 @@ export const it = {
       setup_tailnet_only: 'L’account principale si crea solo dalla rete di casa (Tailscale)',
     },
   },
+  install: {
+    title: 'Aggiungi alla Home',
+    intro:
+      'NunMollapp funziona meglio come app: si apre a tutto schermo dalla sua icona, senza le barre del browser, e può mandarti i promemoria e la notifica di fine recupero.',
+    button: 'Installa l’app',
+    installed: 'Fatto: trovi NunMollapp tra le tue app.',
+    steps: {
+      iosSafari: [
+        { icon: 'share', text: 'Tocca Condividi, il quadrato con la freccia in su. Su iOS 26 è nel menu ··· accanto all’indirizzo.' },
+        { icon: 'add', text: 'Scorri l’elenco e scegli “Aggiungi alla schermata Home”.' },
+        { icon: '', text: 'Lascia attivo “Apri come app web” e tocca Aggiungi.' },
+      ],
+      iosOther: [
+        {
+          icon: 'share',
+          text: 'Tocca Condividi, il quadrato con la freccia in su (in Chrome è accanto all’indirizzo; se non lo vedi, cercalo nel menu del browser).',
+        },
+        { icon: 'add', text: 'Scegli “Aggiungi alla schermata Home” e tocca Aggiungi.' },
+        { icon: '', text: 'Se la voce non c’è, apri nunmollapp.com in Safari e fai lo stesso da lì.' },
+      ],
+      inApp: [
+        { icon: 'menu', text: 'Sei nel browser interno di un’altra app: apri il suo menu (··· o ⋮) e scegli “Apri nel browser”.' },
+        { icon: '', text: 'Da lì l’app ti mostra di nuovo come aggiungerla alla Home.' },
+      ],
+      android: [
+        { icon: 'menu', text: 'Apri il menu del browser: i tre puntini ⋮ in alto a destra.' },
+        { icon: 'add', text: 'Scegli “Installa app” oppure “Aggiungi a schermata Home”.' },
+        { icon: '', text: 'Conferma: l’icona di NunMollapp compare tra le tue app.' },
+      ],
+      desktop: [
+        { icon: '', text: 'Chrome o Edge: tocca l’icona di installazione nella barra dell’indirizzo, oppure dal menu ⋮ scegli “Installa NunMollapp”.' },
+        { icon: '', text: 'Safari su Mac: menu File → “Aggiungi al Dock”.' },
+      ],
+    },
+    iosLogin: 'Poi apri l’app dall’icona e accedi di nuovo con il codice via email: Safari e l’app non condividono l’accesso.',
+    later: 'Lo ritrovi in Impostazioni → Aggiungi alla Home.',
+    row: 'Aggiungi alla Home',
+    rowHint: 'Usa NunMollapp come un’app, con i promemoria',
+  },
   whatsNew: {
     title: 'Novità',
     items: {

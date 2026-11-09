@@ -24,6 +24,8 @@ import {
   type ReminderConfig,
 } from '@/web/lib/push'
 import { isNative } from '@/web/lib/native'
+import { isInstalled } from '@/web/lib/install'
+import { InstallSheet } from '@/web/components/InstallApp'
 import { REMINDER_KINDS, TIME, type ReminderKind } from '@/shared/reminders'
 import { setThemeMode, themeMode, type ThemeMode } from '@/web/lib/theme'
 import { intl, languageMode, setLanguageMode, t, type LanguageMode } from '@/web/lib/i18n'
@@ -134,6 +136,7 @@ function Settings() {
         <Group title="Altro">
           <Row to="/profilo/modifica" label="Dati, obiettivo e preferenze" />
           <Row to="/benvenuto" label="Rifai la configurazione guidata" />
+          {!isInstalled() && <InstallRow />}
           {/* Also in the iOS app: it loads its pages from the server, so reloading picks up a new release. */}
           <button
             type="button"
@@ -487,6 +490,23 @@ function RemindersGroup() {
         )
       })}
     </Group>
+  )
+}
+
+// In the browser only: the steps to add the app to the Home screen (lib/install.ts).
+function InstallRow() {
+  const [open, setOpen] = useState(false)
+  return (
+    <>
+      <button type="button" onClick={() => setOpen(true)} className="flex w-full items-center justify-between py-1.5 text-left text-sm font-semibold">
+        <span>
+          {t.install.row}
+          <span className="block text-[11px] font-normal text-neutral-500">{t.install.rowHint}</span>
+        </span>
+        <span className="text-neutral-400">›</span>
+      </button>
+      {open && <InstallSheet fromSettings onClose={() => setOpen(false)} />}
+    </>
   )
 }
 

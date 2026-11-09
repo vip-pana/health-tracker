@@ -41,6 +41,45 @@ export const en: Messages = {
       setup_tailnet_only: 'The main account can only be created from the home network (Tailscale)',
     },
   },
+  install: {
+    title: 'Add to Home Screen',
+    intro:
+      'NunMollapp works best as an app: it opens full screen from its own icon, without the browser bars, and can send you reminders and the end-of-rest notification.',
+    button: 'Install the app',
+    installed: 'Done: NunMollapp is now among your apps.',
+    steps: {
+      iosSafari: [
+        { icon: 'share', text: 'Tap Share, the square with the arrow pointing up. On iOS 26 it is in the ··· menu next to the address.' },
+        { icon: 'add', text: 'Scroll the list and choose “Add to Home Screen”.' },
+        { icon: '', text: 'Leave “Open as Web App” on and tap Add.' },
+      ],
+      iosOther: [
+        {
+          icon: 'share',
+          text: 'Tap Share, the square with the arrow pointing up (in Chrome it is next to the address; if you cannot see it, look in the browser menu).',
+        },
+        { icon: 'add', text: 'Choose “Add to Home Screen” and tap Add.' },
+        { icon: '', text: 'If the option is missing, open nunmollapp.com in Safari and do the same there.' },
+      ],
+      inApp: [
+        { icon: 'menu', text: 'You are in another app’s built-in browser: open its menu (··· or ⋮) and choose “Open in browser”.' },
+        { icon: '', text: 'From there the app shows you again how to add it to your Home Screen.' },
+      ],
+      android: [
+        { icon: 'menu', text: 'Open the browser menu: the three dots ⋮ at the top right.' },
+        { icon: 'add', text: 'Choose “Install app” or “Add to Home screen”.' },
+        { icon: '', text: 'Confirm: the NunMollapp icon appears among your apps.' },
+      ],
+      desktop: [
+        { icon: '', text: 'Chrome or Edge: click the install icon in the address bar, or choose “Install NunMollapp” from the ⋮ menu.' },
+        { icon: '', text: 'Safari on Mac: File menu → “Add to Dock”.' },
+      ],
+    },
+    iosLogin: 'Then open the app from its icon and sign in again with the emailed code: Safari and the app do not share the sign-in.',
+    later: 'You can find this again in Settings → Add to Home Screen.',
+    row: 'Add to Home Screen',
+    rowHint: 'Use NunMollapp like an app, with reminders',
+  },
   whatsNew: {
     title: 'What’s new',
     items: {
