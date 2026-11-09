@@ -51,8 +51,9 @@ function Privacy() {
           </li>
         </ul>
         <p>
-          Non ci sono pubblicità, statistiche di navigazione, tracciamento né cookie di profilazione: l’app salva nel tuo dispositivo solo la sessione e le
-          preferenze (tema, suoni), che servono a farla funzionare.
+          Non ci sono pubblicità, statistiche di navigazione, tracciamento né cookie di profilazione: l’app salva nel tuo dispositivo solo la sessione, le
+          preferenze (tema, suoni) e una copia degli ultimi dati che ti ha mostrato (per aprirsi subito, anche con la rete lenta), che servono a farla
+          funzionare. La copia resta al massimo un giorno e si cancella quando esci dall’account.
         </p>
       </Section>
 

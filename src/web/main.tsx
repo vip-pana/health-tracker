@@ -1,11 +1,11 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
-import { QueryClientProvider } from '@tanstack/react-query'
+import { PersistQueryClientProvider } from '@tanstack/react-query-persist-client'
 import { RouterProvider, createRouter } from '@tanstack/react-router'
 import { registerSW } from 'virtual:pwa-register'
 import { routeTree } from './routeTree.gen'
 import { reloadOnStaleBuild } from './lib/stale-build'
-import { queryClient } from './lib/query'
+import { afterRestore, persistOptions, queryClient } from './lib/query'
 // Fonts here and not in styles.css: bun fmt's Tailwind class sorter reads styles.css and cannot follow
 // CSS imports from packages.
 import '@fontsource/barlow-condensed/700.css'
@@ -56,8 +56,8 @@ declare module '@tanstack/react-router' {
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <QueryClientProvider client={queryClient}>
+    <PersistQueryClientProvider client={queryClient} persistOptions={persistOptions} onSuccess={afterRestore}>
       <RouterProvider router={router} />
-    </QueryClientProvider>
+    </PersistQueryClientProvider>
   </StrictMode>,
 )
