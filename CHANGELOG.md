@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.20.0](https://github.com/vip-pana/health-tracker/compare/v1.19.0...v1.20.0) (2026-11-09)
+
+
+### Features
+
+* every screen, email and coach reply in English when the app is set to English ([#54](https://github.com/vip-pana/health-tracker/issues/54)) ([14fc568](https://github.com/vip-pana/health-tracker/commit/14fc56882fe1e60ef36016a01ec22bdf4f39ecd6))
+
 ## [1.19.0](https://github.com/vip-pana/health-tracker/compare/v1.18.0...v1.19.0) (2026-11-09)
 
 
