@@ -37,8 +37,7 @@ export const training = {
     first_load: () => 'Prima volta: scegli un carico con cui chiudi tutte le serie con 1–2 ripetizioni di margine.',
     first_hold: (n: Note<'first_hold'>) => `Prima volta: tieni la posizione fino a ${n.sec} s, fermati se perdi la forma.`,
     bw_hard: (n: Note<'bw_hard'>) => `Tutte a ${n.reps}, ma era al limite (fatica ${n.rpe}): oggi consolida ${reps(n.reps)}.`,
-    bw_more: (n: Note<'bw_more'>) =>
-      `Tutte le serie al massimo${n.easy ? ' e facili' : ''}: aggiungi ${n.more} ripetizioni o passa a una variante più difficile.`,
+    bw_harder: (n: Note<'bw_harder'>) => `Tutte le serie a ${n.reps}${n.easy ? ' e facili' : ''}: è ora di una variante più difficile.`,
     bw_target: (n: Note<'bw_target'>) => `Obiettivo: ${reps(n.reps)} in tutte le serie.`,
     load_hard: (n: Note<'load_hard'>) => `Tutte a ${n.reps}, ma era al limite (fatica ${n.rpe}): stesso carico, consolida.`,
     load_up: (n: Note<'load_up'>) => `Tutte le serie a ${n.reps}${n.easy ? ' senza fatica' : ''}: +${n.step} kg.`,

@@ -77,6 +77,9 @@ export const useAddSet = (sessionId: number) =>
 
 export const useDeleteSet = () => useTrainingMutation(async (setId: number) => unwrap(await t.sets[':id'].$delete(id(setId))))
 
+// "Inizia" on a program day opened as a preview: the session clock starts.
+export const useBeginSession = (sessionId: number) => useTrainingMutation(async () => unwrap(await t.sessions[':id'].start.$post(id(sessionId))))
+
 export const useFinishSession = (sessionId: number) =>
   useTrainingMutation(async (json: InferRequestType<(typeof t.sessions)[':id']['finish']['$post']>['json']) =>
     unwrap(await t.sessions[':id'].finish.$post({ ...id(sessionId), json })),

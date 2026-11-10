@@ -211,6 +211,13 @@
       "when": 1794220322895,
       "tag": "0029_talented_ozymandias",
       "breakpoints": true
+    },
+    {
+      "idx": 30,
+      "version": "6",
+      "when": 1794337098834,
+      "tag": "0030_many_quasimodo",
+      "breakpoints": true
     }
   ]
 }

@@ -51,7 +51,7 @@ describe('training rules', () => {
         t,
         all10.map((s) => ({ ...s, loadKg: null })),
       ),
-    ).toMatchObject({ loadKg: null, reps: 12 })
+    ).toMatchObject({ loadKg: null, reps: 10, note: { code: 'bw_harder' } })
     expect(progression('pesi', false, t, []).loadKg).toBeNull()
   })
 
@@ -64,7 +64,10 @@ describe('training rules', () => {
     expect(progression('pesi', false, t, all10, false, 7)).toMatchObject({ loadKg: 62.5 })
     const bw = all10.map((s) => ({ ...s, loadKg: null }))
     expect(progression('corpo_libero', false, t, bw, false, 10).reps).toBe(10)
-    expect(progression('corpo_libero', false, t, bw, false, 5).reps).toBe(14)
+    // Bodyweight never goes above the plan's range: at the top, a harder variant.
+    expect(progression('corpo_libero', false, t, bw, false, 5)).toMatchObject({ reps: 10, note: { code: 'bw_harder', easy: true } })
+    expect(progression('corpo_libero', false, t, bw, false, 7)).toMatchObject({ reps: 10, note: { code: 'bw_harder', easy: false } })
+    expect(progression('corpo_libero', false, t, [{ reps: 16, loadKg: null }, ...bw.slice(1)], false, 7).reps).toBe(10)
     const hold = { sets: 3, repsMin: 30, repsMax: 45, targetLoadKg: null }
     const held = [1, 2, 3].map(() => ({ reps: 45, loadKg: null }))
     expect(progression('corpo_libero', false, hold, held, true, 9).reps).toBe(45)
@@ -218,7 +221,13 @@ describe('training API', () => {
     )
     const dayId = (await json<{ days: { id: number }[] }>(req('GET', `/training/programs/${prog.id}`))).days[0]!.id
 
-    const s1 = await json<{ id: number }>(req('POST', '/training/sessions', { date: '2026-10-26', programDayId: dayId }))
+    // A program day opens as a preview: no clock until "Inizia" or the first set.
+    const s1 = await json<{ id: number; startedAt: string | null }>(req('POST', '/training/sessions', { date: '2026-10-26', programDayId: dayId }))
+    expect(s1.startedAt).toBeNull()
+    const begun = await json<{ startedAt: string }>(req('POST', `/training/sessions/${s1.id}/start`))
+    expect(begun.startedAt).not.toBeNull()
+    // Starting again keeps the first time.
+    expect((await json<{ startedAt: string }>(req('POST', `/training/sessions/${s1.id}/start`))).startedAt).toBe(begun.startedAt)
     for (const reps of [8, 8]) await req('POST', `/training/sessions/${s1.id}/sets`, { exerciseId: squat, reps, loadKg: 100 })
 
     // Before finishing: training day with a typical session of the profile (60' of weights at 80 kg = 320).
@@ -232,6 +241,7 @@ describe('training API', () => {
     expect((await json<Day>(req('GET', '/diary/day/2026-10-26'))).target.kcal).toBe(base + 294)
 
     const s2 = await json<{ id: number }>(req('POST', '/training/sessions', { date: '2026-10-29', programDayId: dayId }))
+    expect((await json<{ session: { startedAt: string | null } }>(req('GET', `/training/sessions/${s2.id}`))).session.startedAt).toBeNull()
     type View = { items: { exercise: { name: string }; last: { date: string } | null; suggestion: { loadKg: number } | null }[] }
     const view = await json<View>(req('GET', `/training/sessions/${s2.id}`))
     expect(view.items[0]).toMatchObject({ exercise: { name: 'Squat con bilanciere' }, last: { date: '2026-10-26' }, suggestion: { loadKg: 105 } })

@@ -26,6 +26,7 @@ export function RoutineCard({
   routine,
   done,
   readOnly,
+  onStart,
   onFinish,
   onSkip,
 }: {
@@ -33,6 +34,8 @@ export function RoutineCard({
   routine: Routine
   done: boolean
   readOnly: boolean
+  // "Inizia" tapped (the session clock starts with the warm-up).
+  onStart?: () => void
   onFinish: () => void
   onSkip: () => void
 }) {
@@ -77,6 +80,7 @@ export function RoutineCard({
 
   const start = (i = 0) => {
     unlockAudio()
+    onStart?.()
     setRun({ i, endAt: Date.now() + routine.drills[i]!.sec * 1000, pausedLeft: null })
   }
   const pause = () =>

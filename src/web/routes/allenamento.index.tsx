@@ -89,7 +89,10 @@ function InProgress({ session }: { session: Session }) {
         </p>
         {/* A free activity has no version, place or sets: just when it started. */}
         {activity ? (
-          <Metric value={new Date(session.createdAt).toLocaleTimeString(intl, { hour: '2-digit', minute: '2-digit' })} label={w.startedAt} />
+          <Metric
+            value={new Date(session.startedAt ?? session.createdAt).toLocaleTimeString(intl, { hour: '2-digit', minute: '2-digit' })}
+            label={w.startedAt}
+          />
         ) : (
           <>
             <p className="text-xs font-semibold tracking-wider text-neutral-500 uppercase">

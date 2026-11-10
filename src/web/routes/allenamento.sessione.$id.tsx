@@ -23,6 +23,7 @@ import {
   useAddSet,
   useDeleteSession,
   useDeleteSet,
+  useBeginSession,
   useFinishSession,
   useRoutineDone,
   useSession,
@@ -139,6 +140,11 @@ function Story({ view }: { view: SessionView }) {
   const cool = routines ? pre + cards.length : -1
   const last = pre + cards.length + (routines ? 1 : 0) + (intro ? 1 : 0) // index of the closing card
   const routineDone = useRoutineDone(session.id)
+  // A program day opens as a preview, clock still: "Inizia" on the warm-up starts both.
+  const begin = useBeginSession(session.id)
+  const startClock = () => {
+    if (!session.startedAt && !begin.isPending) begin.mutate()
+  }
 
   const track = useRef<HTMLDivElement>(null)
   // Open on the warm-up of a fresh session, else on the first exercise still to do, then the
@@ -185,7 +191,7 @@ function Story({ view }: { view: SessionView }) {
           {finished ? (
             <span className="text-xs font-semibold text-neutral-500 capitalize">{formatDay(session.date)}</span>
           ) : (
-            <Clock since={session.createdAt} />
+            <Clock since={session.startedAt} />
           )}
           {!finished && <SoundToggle />}
         </div>
@@ -228,6 +234,7 @@ function Story({ view }: { view: SessionView }) {
                 routine={routines.warmup}
                 done={session.warmupDone}
                 readOnly={finished}
+                onStart={startClock}
                 onFinish={() => {
                   routineDone.mutate({ part: 'warmup', done: true })
                   go(1)
@@ -257,7 +264,7 @@ function Story({ view }: { view: SessionView }) {
                 else setRest(null)
                 go(pre + i + 1)
               }}
-              startedAt={session.createdAt}
+              startedAt={session.startedAt}
             />
           </div>
         ))}
@@ -377,13 +384,14 @@ function useNow(ms: number) {
   return now
 }
 
-function Clock({ since, className = 'text-xl' }: { since: string; className?: string }) {
+// Not started yet (a program day in preview): a still 0:00, dimmed.
+function Clock({ since, className = 'text-xl' }: { since: string | null; className?: string }) {
   const now = useNow(1000)
-  const sec = Math.max(0, Math.floor((now - new Date(since).getTime()) / 1000))
+  const sec = since ? Math.max(0, Math.floor((now - new Date(since).getTime()) / 1000)) : 0
   const h = Math.floor(sec / 3600)
   const mm = String(Math.floor((sec % 3600) / 60)).padStart(h ? 2 : 1, '0')
   return (
-    <span className={`font-display leading-none font-extrabold tabular-nums ${className}`}>
+    <span className={`font-display leading-none font-extrabold tabular-nums ${className} ${since ? '' : 'opacity-40'}`}>
       {h ? `${h}:` : ''}
       {mm}:{String(sec % 60).padStart(2, '0')}
     </span>
@@ -412,7 +420,7 @@ function ExerciseCard({
   onComplete,
   startedAt,
 }: {
-  startedAt: string
+  startedAt: string | null
   sessionId: number
   item: SessionItem
   index: number
@@ -995,7 +1003,8 @@ function Stepper({ label, value, onChange, step, small }: { label: string; value
   )
 }
 
-const elapsedSince = (iso: string) => Math.min(600, Math.max(1, Math.round((Date.now() - new Date(iso).getTime()) / 60000)))
+// Minutes since the session started (never started: 1, the least a finished session can last).
+const elapsedSince = (iso: string | null) => (iso ? Math.min(600, Math.max(1, Math.round((Date.now() - new Date(iso).getTime()) / 60000))) : 1)
 
 function NumberField({
   label,
@@ -1075,7 +1084,7 @@ function FinishCard({ view, cards, onAdd }: { view: SessionView; cards: SessionI
   const finished = !!session.finishedAt
   // Minutes so far, kept current; "Termina" reads the clock again when tapped.
   useNow(15_000)
-  const elapsed = elapsedSince(session.createdAt)
+  const elapsed = elapsedSince(session.startedAt)
   const doneCount = cards.filter(isDone).length
   const setCount = cards.reduce((s, c) => s + c.sets.length, 0)
   const toEffort = () => navigate({ to: '/allenamento/fatica/$id', params: { id: String(session.id) }, replace: true })
@@ -1106,7 +1115,7 @@ function FinishCard({ view, cards, onAdd }: { view: SessionView; cards: SessionI
           disabled={finish.isPending}
           onClick={() =>
             finish
-              .mutateAsync({ durationMin: elapsedSince(session.createdAt), rpe: null, notes: null })
+              .mutateAsync({ durationMin: elapsedSince(session.startedAt), rpe: null, notes: null })
               .then(toEffort)
               .catch(() => {})
           }
@@ -1265,7 +1274,7 @@ function ActivityCard({ view, icon }: { view: SessionView; icon: string }) {
   const navigate = useNavigate()
   const finish = useFinishSession(session.id)
   const remove = useDeleteSession()
-  const elapsed = () => elapsedSince(session.createdAt)
+  const elapsed = () => elapsedSince(session.startedAt)
   return (
     <Card>
       <div className="flex flex-1 flex-col items-center justify-center gap-3 text-center">
@@ -1273,7 +1282,7 @@ function ActivityCard({ view, icon }: { view: SessionView; icon: string }) {
           {icon}
         </span>
         <p className="font-display text-4xl leading-none font-extrabold uppercase">{sessionLabel(session)}</p>
-        <Clock since={session.createdAt} className="text-7xl text-accent-600" />
+        <Clock since={session.startedAt} className="text-7xl text-accent-600" />
         <p className="max-w-64 text-sm text-neutral-500">{w.activityHint}</p>
       </div>
       {finish.error && <p className="text-sm text-red-600">{finish.error.message}</p>}

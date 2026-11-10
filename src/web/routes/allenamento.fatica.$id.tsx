@@ -35,7 +35,8 @@ function Effort({ view }: { view: SessionView }) {
   // The duration comes from the session clock ("Termina" stored it); only a session never
   // finished falls back to the time since it started.
   const [openedAt] = useState(() => Date.now())
-  const durationMin = session.durationMin ?? Math.min(600, Math.max(1, Math.round((openedAt - new Date(session.createdAt).getTime()) / 60000)))
+  const durationMin =
+    session.durationMin ?? Math.min(600, Math.max(1, Math.round((openedAt - new Date(session.startedAt ?? session.createdAt).getTime()) / 60000)))
   const [notes, setNotes] = useState(session.notes ?? '')
   const [details, setDetails] = useState(false)
   const sets = items.reduce((s, i) => s + i.sets.length, 0)

@@ -326,6 +326,9 @@ export const workoutSessions = sqliteTable(
     cooldownDone: integer('cooldown_done', { mode: 'boolean' }).notNull().default(false),
     // Estimated kcal above resting, set when the session is finished.
     kcalEst: real('kcal_est'),
+    // When the training began: a program day opens as a preview and starts with "Inizia" (or the
+    // first logged set); free sessions start when created. Null = not started yet.
+    startedAt: integer('started_at', { mode: 'timestamp' }),
     finishedAt: integer('finished_at', { mode: 'timestamp' }),
     ...timestamps(),
   },

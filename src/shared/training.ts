@@ -18,7 +18,7 @@ export type ProgressionNote =
   | { code: 'first_load' }
   | { code: 'first_hold'; sec: number }
   | { code: 'bw_hard'; reps: number | null; rpe: number | null }
-  | { code: 'bw_more'; more: number; easy: boolean }
+  | { code: 'bw_harder'; reps: number | null; easy: boolean }
   | { code: 'bw_target'; reps: number | null }
   | { code: 'load_hard'; reps: number | null; rpe: number | null }
   | { code: 'load_up'; reps: number | null; step: number; easy: boolean }
@@ -39,8 +39,10 @@ const effortOf = (rpe: number | null | undefined) => (rpe == null ? 'ok' : rpe >
 /**
  * Double progression for weights: when every target set reached the top of the rep range,
  * add load (+2.5 kg, or +5% rounded to 2.5 kg on compound lifts); otherwise keep the load and
- * chase reps. Bodyweight: more reps, then a harder variant. The last session's effort tunes the
- * step: at the limit (RPE ≥ 9) hold and consolidate; easy (RPE ≤ 5) take a double step.
+ * chase reps. Bodyweight: reps up to the top of the range, never above it (the plan's range is
+ * what the day says); once every set is there, the note says to move to a harder variant. The
+ * last session's effort tunes the step: at the limit (RPE ≥ 9) hold and consolidate; easy
+ * (RPE ≤ 5) take a double step.
  */
 export function progression(kind: ExerciseKind, compound: boolean, target: Target, last: DoneSet[], timed = false, lastRpe: number | null = null): Suggestion {
   if (timed) return holdProgression(target, last, lastRpe)
@@ -56,14 +58,7 @@ export function progression(kind: ExerciseKind, compound: boolean, target: Targe
 
   if (kind === 'corpo_libero' || lastLoad === 0) {
     if (allTop && effort === 'hard') return { loadKg: null, reps: top, note: { code: 'bw_hard', reps: top, rpe: lastRpe } }
-    if (allTop) {
-      const more = effort === 'easy' ? 4 : 2
-      return {
-        loadKg: null,
-        reps: (top ?? 0) + more,
-        note: { code: 'bw_more', more, easy: effort === 'easy' },
-      }
-    }
+    if (allTop) return { loadKg: null, reps: top, note: { code: 'bw_harder', reps: top, easy: effort === 'easy' } }
     return { loadKg: null, reps: top, note: { code: 'bw_target', reps: top } }
   }
   if (allTop && effort === 'hard') return { loadKg: lastLoad, reps: top, note: { code: 'load_hard', reps: top, rpe: lastRpe } }
