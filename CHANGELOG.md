@@ -1,5 +1,14 @@
 # Changelog
 
+## [1.21.0](https://github.com/vip-pana/health-tracker/compare/v1.20.0...v1.21.0) (2026-11-10)
+
+
+### Features
+
+* louder timer beeps that lower other apps' music in the iOS app ([#56](https://github.com/vip-pana/health-tracker/issues/56)) ([fab2d48](https://github.com/vip-pana/health-tracker/commit/fab2d482f80c68b28713907dcdb2671b3c753193))
+* the weekly review shows its plan and program drafts in one chat card ([#58](https://github.com/vip-pana/health-tracker/issues/58)) ([5930627](https://github.com/vip-pana/health-tracker/commit/5930627846ee482beb6b35c0957c4f53ed8d2e95))
+* workout session preview, weights floor, rest pill, run timer and bench angle ([#59](https://github.com/vip-pana/health-tracker/issues/59)) ([02ddb5c](https://github.com/vip-pana/health-tracker/commit/02ddb5c2d82ab121b84423273e4c91fee26dd2d9))
+
 ## [1.20.0](https://github.com/vip-pana/health-tracker/compare/v1.19.0...v1.20.0) (2026-11-09)
 
 
