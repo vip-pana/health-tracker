@@ -53,6 +53,10 @@ function useTrainingMutation<V, R>(fn: (v: V) => Promise<R>) {
   })
 }
 
+// Incline bench: the back rest angle, saved on the exercise so it is there next time.
+export const useBenchAngle = (exerciseId: number) =>
+  useTrainingMutation(async (deg: number) => unwrap(await t.exercises[':id']['bench-angle'].$put({ ...id(exerciseId), json: { deg } })))
+
 export const useCreateExercise = () =>
   useTrainingMutation(async (json: InferRequestType<typeof t.exercises.$post>['json']) => unwrap(await t.exercises.$post({ json })))
 

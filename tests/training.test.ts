@@ -3,6 +3,7 @@ import { app } from '@/server/app'
 import { db } from '@/server/db/client'
 import { bodyWeights, diaryDays, exercises, plans, trainingPrograms, userProfile, workoutSessions } from '@/server/db/schema'
 import { profileSnapshot } from '@/server/profile'
+import { seedExercises } from '@/server/exercise-seed'
 import { fatigueAlert, oneRepMax, pace, progression, sessionKcal } from '@/shared/training'
 import { eq } from 'drizzle-orm'
 
@@ -265,6 +266,19 @@ describe('training API', () => {
     // Deleting the only session of a day turns it back into a normal day.
     await req('DELETE', `/training/sessions/${s2.id}`)
     expect((await json<Day>(req('GET', '/diary/day/2026-10-29'))).dayType).toBe('normale')
+  })
+
+  test('incline bench: starts at 30°, the user sets it, a new seed keeps it', async () => {
+    const incline = exId('Panca inclinata con manubri')
+    const angle = () => db.select().from(exercises).where(eq(exercises.id, incline)).get()!.benchAngle
+    expect(angle()).toBe(30)
+    expect((await req('PUT', `/training/exercises/${incline}/bench-angle`, { deg: 45 })).status).toBe(200)
+    expect(angle()).toBe(45)
+    seedExercises(1)
+    expect(angle()).toBe(45)
+    // Only incline bench exercises have an angle; out of range is refused.
+    expect((await req('PUT', `/training/exercises/${exId('Panca con manubri')}/bench-angle`, { deg: 30 })).status).toBe(404)
+    expect((await req('PUT', `/training/exercises/${incline}/bench-angle`, { deg: 90 })).status).toBe(400)
   })
 
   test('validation', async () => {

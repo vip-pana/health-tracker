@@ -266,6 +266,10 @@ export const training = {
       hint: 'Con Fine i minuti vanno nel campo qui sotto: aggiungi km e FC e salva.',
     },
     lastTime: 'Ultima volta',
+    benchAt: (deg: number) => `Panca inclinata a ${deg}°`,
+    benchAngle: 'Inclinazione della panca',
+    benchHint:
+      'L’angolo dello schienale. Più è alto, più lavorano le spalle: tra 15° e 30° si lavora soprattutto la parte alta del petto. Resta salvato per la prossima volta.',
     setOf: (n: number, of: number) => `Serie ${n} di ${of}`,
     set: (n: number) => `Serie ${n}`,
     setOfDone: (n: number, of: number) => `Serie ${n} di ${of} fatta`,

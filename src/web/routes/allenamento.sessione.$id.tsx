@@ -8,7 +8,7 @@ import { ExerciseMedia } from '@/web/components/ExerciseMedia'
 import { ExercisePicker } from '@/web/components/ExercisePicker'
 import { RoutineCard } from '@/web/components/RoutineCard'
 import { Sheet } from '@/web/components/Sheet'
-import { Button, Loading, Metric } from '@/web/components/ui'
+import { Button, Loading, Metric, Segmented } from '@/web/components/ui'
 import { DEFAULT_HOLD_SEC, activityOf, pace, type Level } from '@/shared/training'
 import { formatDay } from '@/web/lib/diary'
 import { parseDecimal } from '@/web/lib/num'
@@ -21,6 +21,7 @@ import {
   sessionLabel,
   targetLabel,
   useAddSet,
+  useBenchAngle,
   useDeleteSession,
   useDeleteSet,
   useBeginSession,
@@ -555,6 +556,7 @@ function ExerciseCard({
           )}
           <SetDots item={item} />
         </div>
+        {exercise.benchAngle != null && <BenchAngle exerciseId={exercise.id} deg={exercise.benchAngle} readOnly={readOnly} />}
         {target?.notes && <p className="truncate text-xs text-neutral-500">{target.notes}</p>}
         {!readOnly && !done && <LastTime item={item} />}
         {suggestion && !readOnly && !done && <p className="line-clamp-2 text-xs text-accent-700">{progressionNote(suggestion.note)}</p>}
@@ -691,6 +693,40 @@ function LastTime({ item }: { item: SessionItem }) {
     <p className="truncate text-xs text-neutral-500">
       {w.lastTime}: <span className="font-semibold text-neutral-700 tabular-nums">{text}</span>
     </p>
+  )
+}
+
+// Incline bench: the back rest angle, tap to set it to your bench (saved on the exercise).
+const BENCH_ANGLES = [15, 30, 45, 60]
+function BenchAngle({ exerciseId, deg, readOnly }: { exerciseId: number; deg: number; readOnly: boolean }) {
+  const [open, setOpen] = useState(false)
+  const save = useBenchAngle(exerciseId)
+  if (readOnly) return <p className="text-xs font-semibold text-neutral-600">{w.benchAt(deg)}</p>
+  return (
+    <>
+      <button type="button" className="flex items-center gap-1.5 text-xs font-semibold text-neutral-600" onClick={() => setOpen(true)}>
+        {w.benchAt(deg)}
+        <span className="text-accent-700">{t.common.edit}</span>
+      </button>
+      {open && (
+        <Sheet title={w.benchAngle} onClose={() => setOpen(false)}>
+          <div className="space-y-3">
+            <Segmented
+              value={String(deg)}
+              options={[...new Set([...BENCH_ANGLES, deg])].sort((a, b) => a - b).map((d) => ({ value: String(d), label: `${d}°` }))}
+              onChange={(v) =>
+                save.mutateAsync(Number(v)).then(
+                  () => setOpen(false),
+                  () => {},
+                )
+              }
+            />
+            <p className="text-sm text-neutral-500">{w.benchHint}</p>
+            {save.error && <p className="text-sm text-red-600">{save.error.message}</p>}
+          </div>
+        </Sheet>
+      )}
+    </>
   )
 }
 

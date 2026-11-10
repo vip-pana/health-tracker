@@ -260,6 +260,10 @@ export const training: typeof It = {
       hint: 'Finish puts the minutes in the field below: add km and HR and save.',
     },
     lastTime: 'Last time',
+    benchAt: (deg) => `Incline bench at ${deg}°`,
+    benchAngle: 'Bench incline',
+    benchHint:
+      'The back rest angle. The higher it is, the more your shoulders work: between 15° and 30° it’s mostly the upper chest. It stays saved for next time.',
     setOf: (n, of) => `Set ${n} of ${of}`,
     set: (n) => `Set ${n}`,
     setOfDone: (n, of) => `Set ${n} of ${of} done`,

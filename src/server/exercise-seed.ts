@@ -1,3 +1,4 @@
+import { sql } from 'drizzle-orm'
 import { db } from './db/client'
 import { exercises } from './db/schema'
 
@@ -13,6 +14,8 @@ type Seed = {
   notes?: string
   muscles: string[]
   equipment?: string[]
+  // Incline bench: starting angle in degrees; the user's own setting wins once saved.
+  benchAngle?: number
 }
 
 // Starting catalog. `media` = folder of the two images (start/end position) in public/exercises/:
@@ -122,6 +125,7 @@ const SEED: Seed[] = [
     compound: true,
     muscles: ['petto', 'spalle'],
     equipment: ['manubri', 'panca'],
+    benchAngle: 30,
   },
   {
     name: 'Lento avanti con manubri',
@@ -348,6 +352,7 @@ export function seedExercises(userId = 1) {
           sided: e.sided ?? false,
           media: e.media ?? null,
           ...(e.notes && { notes: e.notes }),
+          ...(e.benchAngle && { benchAngle: sql`coalesce(${exercises.benchAngle}, ${e.benchAngle})` }),
         },
       })
       .run()

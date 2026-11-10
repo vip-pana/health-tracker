@@ -230,6 +230,17 @@ export const trainingRoutes = new Hono()
       )
     },
   )
+  // The back rest angle of an incline bench exercise, as set on the user's bench.
+  .put('/exercises/:id/bench-angle', zValidator('param', idParam), zValidator('json', z.object({ deg: z.number().int().min(5).max(85) })), (c) => {
+    const { id } = c.req.valid('param')
+    const updated = db
+      .update(exercises)
+      .set({ benchAngle: c.req.valid('json').deg, updatedAt: sql`(unixepoch())` })
+      .where(and(eq(exercises.userId, uid()), eq(exercises.id, id), isNotNull(exercises.benchAngle)))
+      .returning({ id: exercises.id })
+      .get()
+    return updated ? c.json({ ok: true }, 200) : c.json({ error: 'not_found' }, 404)
+  })
   .post('/exercises', zValidator('json', exerciseInput), (c) => {
     const input = c.req.valid('json')
     const clash = db
