@@ -486,6 +486,9 @@ function ExerciseCard({
   const [minutes, setMinutes] = useState(String(target?.durationMin ?? ''))
   const [km, setKm] = useState(String(target?.distanceKm ?? ''))
   const [hr, setHr] = useState('')
+  // Cardio: the run timer is going (or paused); saving waits for its "Fine".
+  const runKey = `ht.run.${sessionId}.${itemKey(item)}`
+  const [running, setRunning] = useState(() => isCardio && !!loadRun(runKey))
   // Reps and load are shown as a summary; the steppers open only on "Modifica".
   const [editing, setEditing] = useState(false)
 
@@ -594,11 +597,16 @@ function ExerciseCard({
         {showInputs &&
           !timed &&
           (isCardio ? (
-            <div className="grid grid-cols-3 gap-2">
-              <NumberField label={w.minutes} value={minutes} onChange={setMinutes} placeholder={String(elapsedSince(startedAt))} />
-              <NumberField label={w.km} value={km} onChange={setKm} />
-              <NumberField label={w.avgHr} value={hr} onChange={setHr} numeric />
-            </div>
+            <>
+              <RunTimer storageKey={runKey} goalMin={target?.durationMin ?? null} onRunning={setRunning} onStop={(min) => setMinutes(String(min))} />
+              {!running && (
+                <div className="grid grid-cols-3 gap-2">
+                  <NumberField label={w.minutes} value={minutes} onChange={setMinutes} placeholder={String(elapsedSince(startedAt))} />
+                  <NumberField label={w.km} value={km} onChange={setKm} />
+                  <NumberField label={w.avgHr} value={hr} onChange={setHr} numeric />
+                </div>
+              )}
+            </>
           ) : editing || !reps || (exercise.kind === 'pesi' && !parseDecimal(load)) ? (
             // Editing (or nothing to suggest, or weights with no kg yet): reps first and bigger, the load beside it.
             <div className="space-y-1.5">
@@ -637,7 +645,8 @@ function ExerciseCard({
         {!readOnly && !rest && (
           <>
             {showInputs ? (
-              !timed && (
+              !timed &&
+              !running && (
                 <Button className="w-full py-4 text-base" disabled={add.isPending} onClick={() => log()}>
                   {setLabel} ✓
                 </Button>
@@ -830,6 +839,143 @@ function RestTimer({ until: end, total, next, onDone, onExtend }: { until: numbe
           {w.notifyMe}
         </button>
       )}
+    </div>
+  )
+}
+
+/*
+  Run timer on cardio cards: start, pause, finish. It follows timestamps saved on the device, so it
+  keeps time with the phone locked or the page reloaded. With a planned duration it counts towards
+  it (bar, "mancano…", beeps in the last 3 seconds, a long one and a notification when the app is
+  in background at the goal) and keeps going after it. "Fine" puts the minutes in the field.
+*/
+type Run = { acc: number; since: number | null }
+const r = w.run
+
+function loadRun(key: string): Run | null {
+  try {
+    return JSON.parse(localStorage.getItem(key) ?? 'null') as Run | null
+  } catch {
+    return null
+  }
+}
+function saveRun(key: string, run: Run | null) {
+  try {
+    if (run) localStorage.setItem(key, JSON.stringify(run))
+    else localStorage.removeItem(key)
+  } catch {
+    // Storage unavailable: the timer lives in memory only.
+  }
+}
+const clock = (sec: number) => {
+  const h = Math.floor(sec / 3600)
+  const m = Math.floor((sec % 3600) / 60)
+  const s = String(sec % 60).padStart(2, '0')
+  return h ? `${h}:${String(m).padStart(2, '0')}:${s}` : `${m}:${s}`
+}
+
+function RunTimer({
+  storageKey,
+  goalMin,
+  onRunning,
+  onStop,
+}: {
+  storageKey: string
+  goalMin: number | null
+  onRunning: (on: boolean) => void
+  onStop: (minutes: number) => void
+}) {
+  const [run, setRunState] = useState<Run | null>(() => loadRun(storageKey))
+  const setRun = (x: Run | null) => {
+    setRunState(x)
+    saveRun(storageKey, x)
+    onRunning(!!x)
+  }
+  const now = useNow(run?.since ? 250 : 60_000)
+  const ms = run ? run.acc + (run.since ? now - run.since : 0) : 0
+  const sec = Math.floor(ms / 1000)
+  const goalSec = goalMin ? Math.round(goalMin * 60) : null
+  const left = goalSec ? goalSec - sec : null
+  const ending = !!run?.since && left !== null && left > 0 && left <= 3
+
+  useEffect(() => {
+    if (ending) tick()
+  }, [ending, left])
+  // The goal reached while watching: a long beep, once.
+  const reached = left !== null && left <= 0
+  const [beeped, setBeeped] = useState(reached)
+  useEffect(() => {
+    if (!reached || beeped || !run?.since) return
+    goSound()
+    buzz([200, 100, 200])
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- the beep fires once, when the clock gets there
+    setBeeped(true)
+  }, [reached, beeped, run?.since])
+  // In another app (or the phone locked) the page sleeps: the goal arrives as a notification.
+  const goalAt = run?.since && goalSec && !reached ? run.since + goalSec * 1000 - run.acc : null
+  useEffect(() => {
+    if (!goalAt || !goalMin) return
+    const onVisibility = () => (document.hidden ? scheduleTimerPush('run', goalAt, r.reached, r.reachedBody(goalMin)) : cancelTimerPush('run'))
+    document.addEventListener('visibilitychange', onVisibility)
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibility)
+      cancelTimerPush('run')
+    }
+  }, [goalAt, goalMin])
+
+  if (!run)
+    return (
+      <Button
+        className="w-full py-4 text-base"
+        onClick={() => {
+          unlockAudio()
+          setRun({ acc: 0, since: Date.now() })
+        }}
+      >
+        {r.start}
+      </Button>
+    )
+
+  const paused = !run.since
+  return (
+    <div className="space-y-3 rounded-2xl bg-accent-600 p-4 text-white">
+      <div className="flex items-end justify-between gap-3">
+        <div className="min-w-0">
+          <p className="text-[11px] font-bold tracking-wider uppercase">{paused ? r.paused : reached ? r.reached : goalMin ? r.goal(goalMin) : w.minutes}</p>
+          {left !== null && left > 0 && <p className="text-xs font-semibold opacity-70">{r.left(clock(left))}</p>}
+        </div>
+        <p
+          key={ending ? left : 'run'}
+          className={`font-display text-6xl leading-none font-extrabold tabular-nums ${ending ? 'beat' : ''} ${paused ? 'opacity-60' : ''}`}
+        >
+          {clock(sec)}
+        </p>
+      </div>
+      {goalSec && (
+        <div className="h-1.5 overflow-hidden rounded-full bg-black/20">
+          <div className="h-full bg-black transition-[width] duration-200" style={{ width: `${Math.min(1, sec / goalSec) * 100}%` }} />
+        </div>
+      )}
+      <div className="flex gap-2">
+        <button
+          type="button"
+          className="flex-1 rounded-full bg-black/15 py-2.5 text-xs font-bold uppercase"
+          onClick={() => setRun(paused ? { acc: run.acc, since: Date.now() } : { acc: ms, since: null })}
+        >
+          {paused ? r.resume : r.pause}
+        </button>
+        <button
+          type="button"
+          className="flex-1 rounded-full bg-black py-2.5 text-xs font-bold text-accent-500 uppercase"
+          onClick={() => {
+            setRun(null)
+            onStop(Math.max(1, Math.round(ms / 6000) / 10))
+          }}
+        >
+          {r.stop}
+        </button>
+      </div>
+      <p className="text-center text-[11px] font-semibold opacity-80">{r.hint}</p>
     </div>
   )
 }
