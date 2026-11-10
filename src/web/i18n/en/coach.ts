@@ -124,6 +124,10 @@ export const coach: typeof It = {
         'The app checks times and equipment',
       ],
     },
+    revisione: {
+      title: 'The coach is preparing the plan and the program',
+      steps: ['Reading the week’s numbers', 'Reviewing the meal plan', 'Reviewing the program', 'The app checks calories, times and equipment'],
+    },
     stima: {
       title: 'Estimating the meal',
       steps: ['Recognising the dishes', 'Estimating restaurant portions and cooking', 'Working out kcal and macros'],

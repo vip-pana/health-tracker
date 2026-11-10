@@ -123,6 +123,10 @@ export const coach = {
         'L’app controlla tempi e attrezzatura',
       ],
     },
+    revisione: {
+      title: 'Il coach prepara piano e scheda',
+      steps: ['Legge i numeri della settimana', 'Rivede il piano alimentare', 'Rivede la scheda', 'L’app controlla calorie, tempi e attrezzatura'],
+    },
     stima: {
       title: 'Stimo il pasto',
       steps: ['Riconosce i piatti', 'Stima porzioni e cotture da ristorante', 'Calcola kcal e macro'],

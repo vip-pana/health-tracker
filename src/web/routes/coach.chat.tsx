@@ -125,9 +125,13 @@ function ChatPage() {
           <Welcome onPick={(q) => setText(q)} />
         ) : (
           <ul className="space-y-5">
-            {messages.map((m) => (
-              <Message key={m.id} m={m} />
-            ))}
+            {groupReviewDrafts(messages).map((item) =>
+              Array.isArray(item) ? (
+                <ReviewDraftsCard key={item.map((m) => m.id).join('-')} drafts={item.map((m) => m.proposal)} />
+              ) : (
+                <Message key={item.id} m={item} />
+              ),
+            )}
             {send.isPending && (
               <>
                 <li className="flex justify-end">
@@ -321,6 +325,75 @@ function SuggestionCard({ m }: { m: ChatMessage }) {
   )
 }
 
+// The drafts a weekly review starts (plan and program, one card each in the data) shown as one card.
+type DraftMessage = ChatMessage & { proposal: NonNullable<ChatMessage['proposal']> }
+const isReviewDraft = (m: ChatMessage): m is DraftMessage => m.kind === 'proposal' && m.proposal?.origin === 'revisione'
+
+function groupReviewDrafts(messages: ChatMessage[]) {
+  const items: (ChatMessage | DraftMessage[])[] = []
+  for (const m of messages) {
+    const last = items.at(-1)
+    if (!isReviewDraft(m)) items.push(m)
+    else if (Array.isArray(last)) last.push(m)
+    else items.push([m])
+  }
+  return items
+}
+
+function DraftRow({ p }: { p: NonNullable<ChatMessage['proposal']> }) {
+  return (
+    <Link to="/coach/$id" params={{ id: String(p.id) }} className="flex items-center justify-between gap-3 px-4 py-3">
+      <span className="font-semibold">{KIND_LABELS[p.kind]}</span>
+      <DraftStatus status={p.status} />
+    </Link>
+  )
+}
+
+function DraftStatus({ status }: { status: NonNullable<ChatMessage['proposal']>['status'] }) {
+  return (
+    <span
+      className={
+        status === 'bozza'
+          ? 'shrink-0 font-semibold text-accent-700'
+          : status === 'errore'
+            ? 'shrink-0 text-red-600'
+            : status === 'in_corso'
+              ? 'shrink-0 animate-pulse text-neutral-500'
+              : 'shrink-0 text-neutral-500'
+      }
+    >
+      {status === 'bozza' ? t.coach.chat.toApprove : STATUS_LABELS[status]}
+    </span>
+  )
+}
+
+// One card for the review: a row per draft, one wait (and one "Lo sapevi?") while any is still running.
+function ReviewDraftsCard({ drafts }: { drafts: NonNullable<ChatMessage['proposal']>[] }) {
+  const running = drafts.filter((p) => p.status === 'in_corso')
+  const first = running[0]
+  return (
+    <li>
+      <div className="divide-y divide-neutral-200 rounded-2xl bg-neutral-50 text-sm ring-1 ring-neutral-200">
+        {drafts.map((p) => (
+          <div key={p.id}>
+            <DraftRow p={p} />
+            {p.status === 'errore' && (
+              <div className="pb-3">
+                <RetryLine id={p.id} error={p.error} />
+              </div>
+            )}
+          </div>
+        ))}
+      </div>
+      {first && (
+        <div className="mt-2">
+          <Waiting {...(running.length > 1 ? WAITS.revisione : WAITS[first.kind])} startedAt={first.createdAt} compact />
+        </div>
+      )}
+    </li>
+  )
+}
+
 // A draft followed from "in preparazione" to "da approvare".
 function ProposalCard({ p }: { p: NonNullable<ChatMessage['proposal']> }) {
   return (
@@ -334,19 +407,7 @@ function ProposalCard({ p }: { p: NonNullable<ChatMessage['proposal']> }) {
           {KIND_LABELS[p.kind]}
           {p.origin === 'revisione' && <span className="font-normal text-neutral-500"> · {t.coach.review}</span>}
         </span>
-        <span
-          className={
-            p.status === 'bozza'
-              ? 'shrink-0 font-semibold text-accent-700'
-              : p.status === 'errore'
-                ? 'shrink-0 text-red-600'
-                : p.status === 'in_corso'
-                  ? 'shrink-0 animate-pulse text-neutral-500'
-                  : 'shrink-0 text-neutral-500'
-          }
-        >
-          {p.status === 'bozza' ? t.coach.chat.toApprove : STATUS_LABELS[p.status]}
-        </span>
+        <DraftStatus status={p.status} />
       </Link>
       {p.status === 'in_corso' && (
         <div className="mt-2">
