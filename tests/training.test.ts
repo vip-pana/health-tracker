@@ -55,6 +55,16 @@ describe('training rules', () => {
     expect(progression('pesi', false, t, []).loadKg).toBeNull()
   })
 
+  test('weights: the note says the floor and the next load; no kg logged asks for them', () => {
+    const t = { sets: 3, repsMin: 8, repsMax: 12, targetLoadKg: null }
+    const short = [12, 11, 10].map((reps) => ({ reps, loadKg: 20 }))
+    expect(progression('pesi', false, t, short)).toMatchObject({ loadKg: 20, reps: 12, note: { code: 'load_same', load: 20, next: 22.5 } })
+    const all12 = [1, 2, 3].map(() => ({ reps: 12, loadKg: 20 }))
+    expect(progression('pesi', false, t, all12)).toMatchObject({ loadKg: 22.5, note: { code: 'load_up', load: 22.5, step: 2.5 } })
+    const noKg = [1, 2, 3].map(() => ({ reps: 12, loadKg: null }))
+    expect(progression('pesi', false, t, noKg)).toMatchObject({ loadKg: null, reps: 12, note: { code: 'no_load' } })
+  })
+
   test('last session effort tunes the step', () => {
     const all10 = [1, 2, 3].map(() => ({ reps: 10, loadKg: 60 }))
     // At the limit: same load, consolidate.

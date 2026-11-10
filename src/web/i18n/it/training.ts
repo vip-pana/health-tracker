@@ -3,6 +3,7 @@ import type { ProgressionNote } from '@/shared/training'
 
 type Note<C extends ProgressionNote['code']> = Extract<ProgressionNote, { code: C }>
 const reps = (n: number | null) => `${n ?? '?'} ripetizioni`
+const kg = (n: number) => `${String(Math.round(n * 100) / 100).replace('.', ',')} kg`
 
 // Italian texts of the training area (see it.ts).
 export const training = {
@@ -34,14 +35,15 @@ export const training = {
   // Next load/reps from the progression rules (shared/training.ts).
   notes: {
     first_bodyweight: () => 'Prima volta: fermati 1–2 ripetizioni prima di perdere la tecnica.',
-    first_load: () => 'Prima volta: scegli un carico con cui chiudi tutte le serie con 1–2 ripetizioni di margine.',
+    first_load: () => 'Prima volta: scegli un carico con cui chiudi tutte le serie con 1–2 ripetizioni di margine, e segna i kg.',
+    no_load: () => 'L’ultima volta non hai segnato i kg: segnali oggi, così la prossima volta sai quanto alzare e quando aumentare.',
     first_hold: (n: Note<'first_hold'>) => `Prima volta: tieni la posizione fino a ${n.sec} s, fermati se perdi la forma.`,
     bw_hard: (n: Note<'bw_hard'>) => `Tutte a ${n.reps}, ma era al limite (fatica ${n.rpe}): oggi consolida ${reps(n.reps)}.`,
     bw_harder: (n: Note<'bw_harder'>) => `Tutte le serie a ${n.reps}${n.easy ? ' e facili' : ''}: è ora di una variante più difficile.`,
     bw_target: (n: Note<'bw_target'>) => `Obiettivo: ${reps(n.reps)} in tutte le serie.`,
-    load_hard: (n: Note<'load_hard'>) => `Tutte a ${n.reps}, ma era al limite (fatica ${n.rpe}): stesso carico, consolida.`,
-    load_up: (n: Note<'load_up'>) => `Tutte le serie a ${n.reps}${n.easy ? ' senza fatica' : ''}: +${n.step} kg.`,
-    load_same: (n: Note<'load_same'>) => `Stesso carico, punta a ${reps(n.reps)} in tutte le serie.`,
+    load_hard: (n: Note<'load_hard'>) => `Tutte a ${n.reps}, ma era al limite (fatica ${n.rpe}): resta a ${kg(n.load)} e consolida.`,
+    load_up: (n: Note<'load_up'>) => `Tutte le serie a ${n.reps}${n.easy ? ' senza fatica' : ''}: oggi sali a ${kg(n.load)} (+${kg(n.step)}).`,
+    load_same: (n: Note<'load_same'>) => `Minimo ${kg(n.load)}. Quando fai ${reps(n.reps)} in tutte le serie, sali a ${kg(n.next)}.`,
     hold_hard: (n: Note<'hold_hard'>) => `Tutte a ${n.sec} s, ma era al limite (fatica ${n.rpe}): oggi consolida.`,
     hold_up: (n: Note<'hold_up'>) => `Tutte le serie a ${n.sec} s: oggi prova ${n.next} s.`,
     hold_target: (n: Note<'hold_target'>) => `Obiettivo: ${n.sec} s in tutte le serie.`,
@@ -251,6 +253,7 @@ export const training = {
     weekCap: (last: number, cap: number) => `Ultimi 7 giorni ${last} km: resta sotto ${cap} km questa settimana.`,
     deleteSet: (n: number) => `Eliminare la serie ${n}?`,
     howTo: 'Come si fa',
+    lastTime: 'Ultima volta',
     setOf: (n: number, of: number) => `Serie ${n} di ${of}`,
     set: (n: number) => `Serie ${n}`,
     setOfDone: (n: number, of: number) => `Serie ${n} di ${of} fatta`,

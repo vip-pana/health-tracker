@@ -521,6 +521,7 @@ function ExerciseCard({
           <SetDots item={item} />
         </div>
         {target?.notes && <p className="truncate text-xs text-neutral-500">{target.notes}</p>}
+        {!readOnly && !done && <LastTime item={item} />}
         {suggestion && !readOnly && !done && <p className="line-clamp-2 text-xs text-accent-700">{progressionNote(suggestion.note)}</p>}
         {isCardio && !readOnly && cardio.lastWeekKm > 0 && <p className="text-xs text-neutral-500">{w.weekCap(cardio.lastWeekKm, cardio.weekCapKm)}</p>}
       </div>
@@ -566,8 +567,8 @@ function ExerciseCard({
               <NumberField label={w.km} value={km} onChange={setKm} />
               <NumberField label={w.avgHr} value={hr} onChange={setHr} numeric />
             </div>
-          ) : editing || !reps ? (
-            // Editing (or nothing to suggest): reps first and bigger, the load beside it.
+          ) : editing || !reps || (exercise.kind === 'pesi' && !parseDecimal(load)) ? (
+            // Editing (or nothing to suggest, or weights with no kg yet): reps first and bigger, the load beside it.
             <div className="space-y-1.5">
               <div className="grid grid-cols-[3fr_2fr] gap-2">
                 <Stepper label={w.reps} value={reps} onChange={setReps} step={1} />
@@ -632,6 +633,23 @@ function ExerciseCard({
       {swapping && target && <SwapSheet sessionId={sessionId} item={item} onClose={() => setSwapping(false)} />}
       {explain && target && <PrescriptionSheet item={item} onClose={() => setExplain(false)} />}
     </Card>
+  )
+}
+
+// Weights: what was lifted last time, the floor for today ("10 · 10 · 9 × 20 kg").
+function LastTime({ item }: { item: SessionItem }) {
+  const sets = item.last?.sets.filter((s) => s.reps != null || s.loadKg != null) ?? []
+  if (item.exercise.kind !== 'pesi' || !sets.length) return null
+  const num = (n: number) => n.toLocaleString(intl)
+  const loads = new Set(sets.map((s) => s.loadKg ?? 0))
+  const text =
+    loads.size === 1
+      ? `${sets.map((s) => s.reps ?? '?').join(' · ')}${sets[0]!.loadKg ? ` × ${num(sets[0]!.loadKg)} kg` : ''}`
+      : sets.map((s) => `${s.reps ?? '?'}×${num(s.loadKg ?? 0)}`).join(' · ') + ' kg'
+  return (
+    <p className="truncate text-xs text-neutral-500">
+      {w.lastTime}: <span className="font-semibold text-neutral-700 tabular-nums">{text}</span>
+    </p>
   )
 }
 

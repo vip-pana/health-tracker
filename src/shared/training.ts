@@ -20,9 +20,10 @@ export type ProgressionNote =
   | { code: 'bw_hard'; reps: number | null; rpe: number | null }
   | { code: 'bw_harder'; reps: number | null; easy: boolean }
   | { code: 'bw_target'; reps: number | null }
-  | { code: 'load_hard'; reps: number | null; rpe: number | null }
-  | { code: 'load_up'; reps: number | null; step: number; easy: boolean }
-  | { code: 'load_same'; reps: number | null }
+  | { code: 'no_load' }
+  | { code: 'load_hard'; reps: number | null; rpe: number | null; load: number }
+  | { code: 'load_up'; reps: number | null; step: number; easy: boolean; load: number }
+  | { code: 'load_same'; reps: number | null; load: number; next: number }
   | { code: 'hold_hard'; sec: number; rpe: number | null }
   | { code: 'hold_up'; sec: number; next: number }
   | { code: 'hold_target'; sec: number }
@@ -56,18 +57,25 @@ export function progression(kind: ExerciseKind, compound: boolean, target: Targe
   const lastLoad = Math.max(...last.map((s) => s.loadKg ?? 0))
   const allTop = top !== null && last.length >= sets && last.every((s) => (s.reps ?? 0) >= top)
 
+  // Weights logged without kg: nothing to progress from, ask for them.
+  if (kind === 'pesi' && lastLoad === 0) return { loadKg: target.targetLoadKg, reps: top, note: { code: 'no_load' } }
   if (kind === 'corpo_libero' || lastLoad === 0) {
     if (allTop && effort === 'hard') return { loadKg: null, reps: top, note: { code: 'bw_hard', reps: top, rpe: lastRpe } }
     if (allTop) return { loadKg: null, reps: top, note: { code: 'bw_harder', reps: top, easy: effort === 'easy' } }
     return { loadKg: null, reps: top, note: { code: 'bw_target', reps: top } }
   }
-  if (allTop && effort === 'hard') return { loadKg: lastLoad, reps: top, note: { code: 'load_hard', reps: top, rpe: lastRpe } }
+  const base = compound ? Math.max(2.5, roundTo(lastLoad * 0.05, 2.5)) : 2.5
+  if (allTop && effort === 'hard') return { loadKg: lastLoad, reps: top, note: { code: 'load_hard', reps: top, rpe: lastRpe, load: lastLoad } }
   if (allTop) {
-    const base = compound ? Math.max(2.5, roundTo(lastLoad * 0.05, 2.5)) : 2.5
     const step = effort === 'easy' ? base * 2 : base
-    return { loadKg: lastLoad + step, reps: target.repsMin ?? top, note: { code: 'load_up', reps: top, step, easy: effort === 'easy' } }
+    return {
+      loadKg: lastLoad + step,
+      reps: target.repsMin ?? top,
+      note: { code: 'load_up', reps: top, step, easy: effort === 'easy', load: lastLoad + step },
+    }
   }
-  return { loadKg: lastLoad, reps: top, note: { code: 'load_same', reps: top } }
+  // Same load as the floor; the note says what unlocks the next step.
+  return { loadKg: lastLoad, reps: top, note: { code: 'load_same', reps: top, load: lastLoad, next: lastLoad + base } }
 }
 
 // Held positions: `reps` are seconds. All sets at the top of the range → +5 s next time.

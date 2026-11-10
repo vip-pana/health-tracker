@@ -1,6 +1,7 @@
 import type { training as It } from '../it/training'
 
 const reps = (n: number | null) => `${n ?? '?'} reps`
+const kg = (n: number) => `${Math.round(n * 100) / 100} kg`
 
 // English texts of the training area: the same keys as it/training.ts.
 export const training: typeof It = {
@@ -30,14 +31,15 @@ export const training: typeof It = {
 
   notes: {
     first_bodyweight: () => 'First time: stop 1–2 reps before your form breaks down.',
-    first_load: () => 'First time: pick a load that lets you finish every set with 1–2 reps to spare.',
+    first_load: () => 'First time: pick a load that lets you finish every set with 1–2 reps to spare, and log the kg.',
+    no_load: () => 'Last time you didn’t log the kg: log them today, so next time you know how much to lift and when to go up.',
     first_hold: (n) => `First time: hold the position up to ${n.sec} s, stop if your form slips.`,
     bw_hard: (n) => `All at ${n.reps}, but it was at your limit (effort ${n.rpe}): today consolidate ${reps(n.reps)}.`,
     bw_harder: (n) => `Every set at ${n.reps}${n.easy ? ' and easy' : ''}: time for a harder variation.`,
     bw_target: (n) => `Goal: ${reps(n.reps)} in every set.`,
-    load_hard: (n) => `All at ${n.reps}, but it was at your limit (effort ${n.rpe}): same load, consolidate.`,
-    load_up: (n) => `Every set at ${n.reps}${n.easy ? ' with ease' : ''}: +${n.step} kg.`,
-    load_same: (n) => `Same load, aim for ${reps(n.reps)} in every set.`,
+    load_hard: (n) => `All at ${n.reps}, but it was at your limit (effort ${n.rpe}): stay at ${kg(n.load)} and consolidate.`,
+    load_up: (n) => `Every set at ${n.reps}${n.easy ? ' with ease' : ''}: today go up to ${kg(n.load)} (+${kg(n.step)}).`,
+    load_same: (n) => `At least ${kg(n.load)}. Once you do ${reps(n.reps)} in every set, go up to ${kg(n.next)}.`,
     hold_hard: (n) => `All at ${n.sec} s, but it was at your limit (effort ${n.rpe}): today consolidate.`,
     hold_up: (n) => `Every set at ${n.sec} s: today try ${n.next} s.`,
     hold_target: (n) => `Goal: ${n.sec} s in every set.`,
@@ -245,6 +247,7 @@ export const training: typeof It = {
     weekCap: (last, cap) => `Last 7 days ${last} km: stay under ${cap} km this week.`,
     deleteSet: (n) => `Delete set ${n}?`,
     howTo: 'How to do it',
+    lastTime: 'Last time',
     setOf: (n, of) => `Set ${n} of ${of}`,
     set: (n) => `Set ${n}`,
     setOfDone: (n, of) => `Set ${n} of ${of} done`,
