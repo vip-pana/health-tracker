@@ -140,6 +140,9 @@ function Story({ view }: { view: SessionView }) {
   const cool = routines ? pre + cards.length : -1
   const last = pre + cards.length + (routines ? 1 : 0) + (intro ? 1 : 0) // index of the closing card
   const routineDone = useRoutineDone(session.id)
+  // The card the running rest belongs to (story index), -1 when none.
+  const restCard = rest ? cards.findIndex((c) => itemKey(c) === rest.key) : -1
+  const restAt = restCard >= 0 ? pre + restCard : -1
   // A program day opens as a preview, clock still: "Inizia" on the warm-up starts both.
   const begin = useBeginSession(session.id)
   const startClock = () => {
@@ -187,7 +190,12 @@ function Story({ view }: { view: SessionView }) {
           >
             ✕
           </Link>
-          <p className="min-w-0 flex-1 truncate text-xs font-bold tracking-wider uppercase">{sessionLabel(session)}</p>
+          {/* Resting while looking at another card: the rest stays in sight here, a tap goes back to it. */}
+          {rest && restAt >= 0 && restAt !== active ? (
+            <RestPill until={rest.until} name={cards[restAt - pre]!.exercise.name} onClick={() => go(restAt)} />
+          ) : (
+            <p className="min-w-0 flex-1 truncate text-xs font-bold tracking-wider uppercase">{sessionLabel(session)}</p>
+          )}
           {finished ? (
             <span className="text-xs font-semibold text-neutral-500 capitalize">{formatDay(session.date)}</span>
           ) : (
@@ -256,6 +264,7 @@ function Story({ view }: { view: SessionView }) {
               rest={rest?.key === itemKey(item) ? rest : null}
               onRest={(sec) => setRest({ key: itemKey(item), until: Date.now() + sec * 1000, total: sec })}
               onRestEnd={() => setRest(null)}
+              onRestExtend={() => rest && setRest({ ...rest, until: rest.until + 15000, total: rest.total + 15 })}
               onNext={() => go(pre + i + 1)}
               // Last planned set done: on to the next exercise, resting there before its first set.
               onComplete={(sec) => {
@@ -339,6 +348,27 @@ function RoutineSegment({ label, done, active, onClick }: { label: string; done:
   )
 }
 
+function RestPill({ until, name, onClick }: { until: number; name: string; onClick: () => void }) {
+  const now = useNow(250)
+  const left = Math.max(0, Math.ceil((until - now) / 1000))
+  const ending = left > 0 && left <= 3
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className="flex min-w-0 flex-1 items-center gap-2 rounded-full bg-accent-600 py-1.5 pr-3 pl-1.5 text-left text-white"
+    >
+      <span
+        key={ending ? left : 'run'}
+        className={`rounded-full bg-black/15 px-2 py-0.5 font-display text-lg leading-none font-extrabold tabular-nums ${ending ? 'beat' : ''}`}
+      >
+        {left > 0 ? `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}` : w.go}
+      </span>
+      <span className="min-w-0 truncate text-xs font-bold tracking-wider uppercase">{name}</span>
+    </button>
+  )
+}
+
 function SoundToggle() {
   const [muted, setState] = useState(isMuted)
   return (
@@ -416,6 +446,7 @@ function ExerciseCard({
   rest,
   onRest,
   onRestEnd,
+  onRestExtend,
   onNext,
   onComplete,
   startedAt,
@@ -430,6 +461,7 @@ function ExerciseCard({
   rest: Rest | null
   onRest: (sec: number) => void
   onRestEnd: () => void
+  onRestExtend: () => void
   onNext: () => void
   onComplete: (restSec: number) => void
 }) {
@@ -543,7 +575,7 @@ function ExerciseCard({
 
       <div className="space-y-3">
         {rest ? (
-          <RestTimer key={rest.until} until={rest.until} total={rest.total} next={planned ? w.setOf(n, planned) : w.set(n)} onDone={onRestEnd} />
+          <RestTimer until={rest.until} total={rest.total} next={planned ? w.setOf(n, planned) : w.set(n)} onDone={onRestEnd} onExtend={onRestExtend} />
         ) : done && !more ? (
           <Completed sets={sets.length} planned={planned} readOnly={readOnly} />
         ) : null}
@@ -728,9 +760,9 @@ function Completed({ sets, planned, readOnly }: { sets: number; planned: number 
   )
 }
 
-function RestTimer({ until, total, next, onDone }: { until: number; total: number; next: string; onDone: () => void }) {
+// The rest lives in the story (`until`), so "+15″" moves it there too: the header pill shows the same time.
+function RestTimer({ until: end, total, next, onDone, onExtend }: { until: number; total: number; next: string; onDone: () => void; onExtend: () => void }) {
   const [now, setNow] = useState(() => Date.now())
-  const [end, setEnd] = useState(until)
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), 250)
     return () => clearInterval(timer)
@@ -782,7 +814,7 @@ function RestTimer({ until, total, next, onDone }: { until: number; total: numbe
         <div className="h-full bg-black transition-[width] duration-200" style={{ width: `${Math.min(1, left / total) * 100}%` }} />
       </div>
       <div className="flex gap-2">
-        <button type="button" className="flex-1 rounded-full bg-black/15 py-2.5 text-xs font-bold uppercase" onClick={() => setEnd((e) => e + 15000)}>
+        <button type="button" className="flex-1 rounded-full bg-black/15 py-2.5 text-xs font-bold uppercase" onClick={onExtend}>
           +15″
         </button>
         <button type="button" className="flex-1 rounded-full bg-black py-2.5 text-xs font-bold text-accent-500 uppercase" onClick={onDone}>
