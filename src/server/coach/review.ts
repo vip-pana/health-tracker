@@ -1,4 +1,4 @@
-import { and, eq, gte, lte, sql } from 'drizzle-orm'
+import { and, eq, gte, isNotNull, lte, sql } from 'drizzle-orm'
 import { db } from '../db/client'
 import { bodyWeights, diaryDays, diaryEntries, workoutSessions, workoutSets } from '../db/schema'
 import { profileSnapshot, serverToday } from '../profile'
@@ -50,7 +50,7 @@ function weekWindow(end: string) {
   const sessions = db
     .select({ id: workoutSessions.id, rpe: workoutSessions.rpe })
     .from(workoutSessions)
-    .where(and(eq(workoutSessions.userId, uid()), gte(workoutSessions.date, start), lte(workoutSessions.date, end)))
+    .where(and(eq(workoutSessions.userId, uid()), gte(workoutSessions.date, start), lte(workoutSessions.date, end), isNotNull(workoutSessions.startedAt)))
     .all()
   const km =
     db

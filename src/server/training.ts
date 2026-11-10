@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { and, asc, desc, eq, inArray, ne, sql } from 'drizzle-orm'
+import { and, asc, desc, eq, inArray, isNotNull, ne, sql } from 'drizzle-orm'
 import { db } from './db/client'
 import { exercises, programDays, programExercises, trainingPrograms, workoutSessions, workoutSets } from './db/schema'
 import type { Tx } from './db/client'
@@ -213,6 +213,8 @@ export function suggestedDay(full: LoadedProgram, date: string) {
           full.days.map((d) => d.id),
         ),
         sql`${workoutSessions.date} < ${date}`,
+        // A preview never started was not trained.
+        isNotNull(workoutSessions.startedAt),
       ),
     )
     .orderBy(desc(workoutSessions.date), desc(workoutSessions.id))

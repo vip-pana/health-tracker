@@ -1,7 +1,7 @@
 import { Hono } from 'hono'
 import { zValidator } from '@hono/zod-validator'
 import { z } from 'zod'
-import { and, asc, eq, gte, lte, sql } from 'drizzle-orm'
+import { and, asc, eq, gte, isNotNull, lte, sql } from 'drizzle-orm'
 import { db } from '../db/client'
 import { bodyMeasurements, bodyWeights, diaryDays, diaryEntries, exercises, workoutSessions, workoutSets } from '../db/schema'
 import { currentWeight, profileSnapshot, serverToday } from '../profile'
@@ -84,7 +84,9 @@ export function progressSummary(today = serverToday()) {
     db
       .select({ n: sql<number>`count(*)` })
       .from(workoutSessions)
-      .where(and(eq(workoutSessions.userId, uid()), gte(workoutSessions.date, from), sql`${workoutSessions.date} < ${today}`))
+      .where(
+        and(eq(workoutSessions.userId, uid()), gte(workoutSessions.date, from), sql`${workoutSessions.date} < ${today}`, isNotNull(workoutSessions.startedAt)),
+      )
       .get()?.n ?? 0
   const programId = activeProgramId()
   const plannedPerWeek = programId ? (loadProgram(programId)?.days.length ?? 0) : (profile?.trainingDaysPerWeek ?? 0)

@@ -70,8 +70,11 @@ describe('daily reminders', () => {
     expect(sent[0]!.body.body).toBe('Oggi tocca a Giorno A.')
     // Tuesday: no day planned.
     expect(await runReminders(at(18, 0, 10), send)).toEqual({})
-    // Next Monday, already trained.
-    db.insert(workoutSessions).values({ userId: 1, date: '2026-11-16', label: 'Corsa' }).run()
+    // Next Monday, only a preview opened: still to do.
+    db.insert(workoutSessions).values({ userId: 1, date: '2026-11-16', label: 'Giorno A' }).run()
+    expect(await runReminders(at(18, 0, 16), send)).toEqual({ 1: ['workout'] })
+    // Already trained.
+    db.insert(workoutSessions).values({ userId: 1, date: '2026-11-16', label: 'Corsa', startedAt: new Date() }).run()
     expect(await runReminders(at(18, 0, 16), send)).toEqual({})
   })
 

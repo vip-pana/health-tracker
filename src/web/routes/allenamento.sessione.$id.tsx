@@ -141,6 +141,8 @@ function Story({ view }: { view: SessionView }) {
   const cool = routines ? pre + cards.length : -1
   const last = pre + cards.length + (routines ? 1 : 0) + (intro ? 1 : 0) // index of the closing card
   const routineDone = useRoutineDone(session.id)
+  const remove = useDeleteSession()
+  const navigate = useNavigate()
   // The card the running rest belongs to (story index), -1 when none.
   const restCard = rest ? cards.findIndex((c) => itemKey(c) === rest.key) : -1
   const restAt = restCard >= 0 ? pre + restCard : -1
@@ -184,9 +186,15 @@ function Story({ view }: { view: SessionView }) {
     >
       <header className="space-y-3 px-4 pb-3">
         <div className="flex items-center gap-3">
+          {/* A preview never started leaves nothing behind: closing it drops the session (leave first, then delete). */}
           <Link
             to="/allenamento"
             aria-label={t.common.close}
+            onClick={(e) => {
+              if (finished || session.startedAt) return
+              e.preventDefault()
+              void navigate({ to: '/allenamento' }).then(() => remove.mutate(session.id))
+            }}
             className="flex size-9 shrink-0 items-center justify-center rounded-full bg-neutral-100 text-lg leading-none"
           >
             ✕

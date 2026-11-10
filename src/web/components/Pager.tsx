@@ -12,7 +12,8 @@ export function Screen({ title, action, children }: { title: ReactNode; action?:
   return (
     <section className="flex h-[calc(100dvh-max(0.75rem,env(safe-area-inset-top))-11.5rem-2px)] min-h-[26rem] flex-col gap-3">
       <div className="flex items-center justify-between gap-3">
-        <h1 className="truncate">{title}</h1>
+        {/* The title keeps its width (up to 70%): a long action (the program's name) is what gets cut. */}
+        <h1 className="max-w-[70%] shrink-0 truncate">{title}</h1>
         {action}
       </div>
       {children}

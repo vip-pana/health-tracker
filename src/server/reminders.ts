@@ -1,4 +1,4 @@
-import { and, desc, eq } from 'drizzle-orm'
+import { and, desc, eq, isNotNull } from 'drizzle-orm'
 import { db } from './db/client'
 import { aiProposals, bodyWeights, diaryDays, diaryEntries, planSchedule, programDays, reminderSettings, workoutSessions } from './db/schema'
 import { asUser, uid } from './auth/user'
@@ -96,7 +96,7 @@ const CHECKS: Record<ReminderKind, (today: string) => string | null> = {
     const done = db
       .select({ id: workoutSessions.id })
       .from(workoutSessions)
-      .where(and(eq(workoutSessions.userId, uid()), eq(workoutSessions.date, today)))
+      .where(and(eq(workoutSessions.userId, uid()), eq(workoutSessions.date, today), isNotNull(workoutSessions.startedAt)))
       .get()
     return done ? null : day.name
   },

@@ -218,7 +218,10 @@ describe('training API', () => {
     // 2026-10-27 is a Tuesday; no weekdays set → first day, then rotation after a session on A.
     type Today = { suggestedDayId: number }
     expect((await json<Today>(req('GET', '/training/today/2026-10-27'))).suggestedDayId).toBe(a!.id)
-    await req('POST', '/training/sessions', { date: '2026-10-27', programDayId: a!.id })
+    const opened = await json<{ id: number }>(req('POST', '/training/sessions', { date: '2026-10-27', programDayId: a!.id }))
+    // Only looked at (a preview never started): the rotation doesn't move.
+    expect((await json<Today>(req('GET', '/training/today/2026-10-29'))).suggestedDayId).toBe(a!.id)
+    await req('POST', `/training/sessions/${opened.id}/start`)
     expect((await json<Today>(req('GET', '/training/today/2026-10-29'))).suggestedDayId).toBe(b!.id)
   })
 
@@ -266,6 +269,35 @@ describe('training API', () => {
     // Deleting the only session of a day turns it back into a normal day.
     await req('DELETE', `/training/sessions/${s2.id}`)
     expect((await json<Day>(req('GET', '/diary/day/2026-10-29'))).dayType).toBe('normale')
+  })
+
+  test('a program day is a preview until "Inizia": not in Oggi, not a training day, replaced by the next one', async () => {
+    const squat = exId('Squat con bilanciere')
+    const prog = await json<{ id: number }>(
+      req('POST', '/training/programs', {
+        name: 'P',
+        days: [
+          { name: 'A', exercises: [{ exerciseId: squat, sets: 2, repsMin: 5, repsMax: 8 }] },
+          { name: 'B', exercises: [{ exerciseId: squat, sets: 2, repsMin: 5, repsMax: 8 }] },
+        ],
+      }),
+    )
+    const [a, b] = (await json<{ days: { id: number }[] }>(req('GET', `/training/programs/${prog.id}`))).days
+    type Today = { sessions: { id: number }[] }
+    type Day = { dayType: string }
+    const first = await json<{ id: number }>(req('POST', '/training/sessions', { date: '2026-10-27', programDayId: a!.id }))
+    expect((await json<Today>(req('GET', '/training/today/2026-10-27'))).sessions).toEqual([])
+    expect((await json<Day>(req('GET', '/diary/day/2026-10-27'))).dayType).toBe('normale')
+    // Opening another day drops the untouched preview instead of reopening it.
+    const second = await json<{ id: number; programDayId: number }>(req('POST', '/training/sessions', { date: '2026-10-27', programDayId: b!.id }))
+    expect(second.programDayId).toBe(b!.id)
+    expect((await req('GET', `/training/sessions/${first.id}`)).status).toBe(404)
+    // "Inizia": now it is today's session and a training day.
+    await req('POST', `/training/sessions/${second.id}/start`)
+    expect((await json<Today>(req('GET', '/training/today/2026-10-27'))).sessions.map((s) => s.id)).toEqual([second.id])
+    expect((await json<Day>(req('GET', '/diary/day/2026-10-27'))).dayType).toBe('allenamento')
+    // A started session is reopened, not replaced.
+    expect((await json<{ id: number }>(req('POST', '/training/sessions', { date: '2026-10-27', programDayId: a!.id }))).id).toBe(second.id)
   })
 
   test('incline bench: starts at 30°, the user sets it, a new seed keeps it', async () => {
@@ -357,7 +389,8 @@ describe('versions, places and alternatives', () => {
     view = await json<View>(req('GET', `/training/sessions/${short.id}`))
     expect(view.items[0]!.exercise.name).toBe('Squat a corpo libero')
 
-    // While today's session is open, starting again reopens it instead of creating another.
+    // While today's session is open (started), starting again reopens it instead of creating another.
+    await req('POST', `/training/sessions/${short.id}/start`)
     const again = await json<{ id: number }>(req('POST', '/training/sessions', { date: '2026-10-26', programDayId: dayId, level: 3, place: 'palestra' }))
     expect(again.id).toBe(short.id)
     const today = await json<{ sessions: { id: number; setCount: number }[] }>(req('GET', '/training/today/2026-10-26'))

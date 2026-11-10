@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, gte, sql } from 'drizzle-orm'
+import { and, asc, desc, eq, gte, isNotNull, sql } from 'drizzle-orm'
 import { db } from '../db/client'
 import { bodyWeights, diaryDays, diaryEntries, exercises, workoutSessions, workoutSets, type UserProfile } from '../db/schema'
 import { activePlan, loadPlan } from '../plans'
@@ -82,7 +82,7 @@ export function recentHistory(weeks = 6, today = serverToday()) {
   const sessions = db
     .select({ date: workoutSessions.date, label: workoutSessions.label, rpe: workoutSessions.rpe, minutes: workoutSessions.durationMin })
     .from(workoutSessions)
-    .where(and(eq(workoutSessions.userId, uid()), gte(workoutSessions.date, from)))
+    .where(and(eq(workoutSessions.userId, uid()), gte(workoutSessions.date, from), isNotNull(workoutSessions.startedAt)))
     .all()
 
   const avg = (xs: number[]) => (xs.length ? Math.round((xs.reduce((a, b) => a + b, 0) / xs.length) * 10) / 10 : null)

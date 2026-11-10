@@ -67,6 +67,23 @@ const setInput = z.object({
 const mineProgram = (id: number) => and(eq(trainingPrograms.userId, uid()), eq(trainingPrograms.id, id))
 const mineSession = (id: number) => and(eq(workoutSessions.userId, uid()), eq(workoutSessions.id, id))
 
+// The training begins ("Inizia", or a first set with the warm-up skipped): the clock starts once,
+// and only now the day becomes a training day. Until then a program day is only a preview.
+function startSession(id: number) {
+  return db.transaction((tx) => {
+    const session = tx.select().from(workoutSessions).where(mineSession(id)).get()
+    if (!session || session.startedAt) return session
+    const started = tx
+      .update(workoutSessions)
+      .set({ startedAt: new Date(), updatedAt: sql`(unixepoch())` })
+      .where(mineSession(id))
+      .returning()
+      .get()!
+    touchDay(tx, session.date, 'allenamento')
+    return started
+  })
+}
+
 function activate(id: number) {
   db.transaction((tx) => {
     tx.update(trainingPrograms).set({ isActive: false }).where(eq(trainingPrograms.userId, uid())).run()
@@ -318,7 +335,8 @@ export const trainingRoutes = new Hono()
       .select({ session: workoutSessions, setCount: sql<number>`count(${workoutSets.id})` })
       .from(workoutSessions)
       .leftJoin(workoutSets, eq(workoutSets.sessionId, workoutSessions.id))
-      .where(and(eq(workoutSessions.userId, uid()), eq(workoutSessions.date, date)))
+      // A preview never started is not a session yet: Oggi still offers the day.
+      .where(and(eq(workoutSessions.userId, uid()), eq(workoutSessions.date, date), isNotNull(workoutSessions.startedAt)))
       .groupBy(workoutSessions.id)
       .orderBy(asc(workoutSessions.id))
       .all()
@@ -452,12 +470,14 @@ export const trainingRoutes = new Hono()
         : undefined
       if (programDayId && !day) return c.json({ error: 'not_found' }, 404)
       // One session at a time: if today's is still open, "Inizia" reopens it instead of starting another.
+      // A preview never started is only a look: it gives way to the one opened now.
       const open = db
         .select()
         .from(workoutSessions)
         .where(and(eq(workoutSessions.userId, uid()), eq(workoutSessions.date, date), isNull(workoutSessions.finishedAt)))
         .get()
-      if (open) return c.json(open, 200)
+      if (open?.startedAt) return c.json(open, 200)
+      if (open) db.delete(workoutSessions).where(mineSession(open.id)).run()
       const row = db.transaction((tx) => {
         const session = tx
           .insert(workoutSessions)
@@ -474,8 +494,8 @@ export const trainingRoutes = new Hono()
           })
           .returning()
           .get()
-        // A logged session makes it a training day in the diary.
-        touchDay(tx, date, 'allenamento')
+        // A started session makes it a training day in the diary (a preview waits for "Inizia").
+        if (session.startedAt) touchDay(tx, date, 'allenamento')
         return session
       })
       return c.json(row, 201)
@@ -595,19 +615,8 @@ export const trainingRoutes = new Hono()
   )
   // "Inizia": the session clock starts now (once; starting again keeps the first time).
   .post('/sessions/:id/start', zValidator('param', idParam), (c) => {
-    const { id } = c.req.valid('param')
-    const session = db.select().from(workoutSessions).where(mineSession(id)).get()
-    if (!session) return c.json({ error: 'not_found' }, 404)
-    if (session.startedAt) return c.json(session, 200)
-    return c.json(
-      db
-        .update(workoutSessions)
-        .set({ startedAt: new Date(), updatedAt: sql`(unixepoch())` })
-        .where(mineSession(id))
-        .returning()
-        .get()!,
-      200,
-    )
+    const session = startSession(c.req.valid('param').id)
+    return session ? c.json(session, 200) : c.json({ error: 'not_found' }, 404)
   })
   .get('/sessions/:id', zValidator('param', idParam), (c) => {
     const view = sessionView(c.req.valid('param').id)
@@ -619,10 +628,7 @@ export const trainingRoutes = new Hono()
     if (!db.select({ id: workoutSessions.id }).from(workoutSessions).where(mineSession(id)).get()) return c.json({ error: 'not_found' }, 404)
     if (missingExercises([input.exerciseId])) return c.json({ error: 'exercise_not_found' }, 400)
     // A set logged without "Inizia" (warm-up skipped): the training has begun.
-    db.update(workoutSessions)
-      .set({ startedAt: sql`coalesce(${workoutSessions.startedAt}, unixepoch())` })
-      .where(mineSession(id))
-      .run()
+    startSession(id)
     return c.json(
       db
         .insert(workoutSets)
@@ -665,6 +671,7 @@ export const trainingRoutes = new Hono()
           .set({
             ...input,
             kcalEst,
+            startedAt: session.startedAt ?? new Date(),
             finishedAt: new Date(),
             updatedAt: sql`(unixepoch())`,
           })
