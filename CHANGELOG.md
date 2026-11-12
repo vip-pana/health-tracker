@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.21.1](https://github.com/vip-pana/health-tracker/compare/v1.21.0...v1.21.1) (2026-11-12)
+
+
+### Bug Fixes
+
+* an unstarted session is only a preview, and the Oggi title stays readable ([#60](https://github.com/vip-pana/health-tracker/issues/60)) ([94116a2](https://github.com/vip-pana/health-tracker/commit/94116a2d058dde1edffaf28ce15bfbed017671d1))
+
 ## [1.21.0](https://github.com/vip-pana/health-tracker/compare/v1.20.0...v1.21.0) (2026-11-10)
 
 
