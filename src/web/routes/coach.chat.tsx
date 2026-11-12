@@ -2,10 +2,11 @@ import { intl, t } from '@/web/lib/i18n'
 import { ask } from '@/web/components/Confirm'
 import { Link, createFileRoute, useRouter } from '@tanstack/react-router'
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react'
-import { IconArrowUp, IconBack, IconCompose, IconHistory, IconPlus } from '@/web/components/icons'
+import { IconArrowUp, IconBack, IconCompose, IconHistory, IconMic, IconPlus, IconStop } from '@/web/components/icons'
 import { Sheet } from '@/web/components/Sheet'
 import { WAITS, Waiting } from '@/web/components/Waiting'
 import { useVisibleViewport } from '@/web/lib/viewport'
+import { createSpeaker, listen, stopListening, useVoiceAvailable } from '@/web/lib/voice'
 import {
   KIND_LABELS,
   STATUS_LABELS,
@@ -55,11 +56,20 @@ function ChatPage() {
   const pending = send.isPending || act.isPending
   const ready = !!(status.data?.enabled && status.data.hasTargets)
   const error = send.error ?? act.error
+  const voice = useVoiceTurns(send)
 
   // Keep the newest message in view (also when the keyboard resizes the list).
   useEffect(() => {
     list.current?.scrollTo({ top: list.current.scrollHeight, behavior: 'smooth' })
   }, [messages.length, pending, vp.height, send.partial.length])
+
+  // Spoken message: what was heard goes out by itself, and the reply is read aloud as it streams in.
+  const talk = async () => {
+    if (voice.listening) return void stopListening()
+    const heard = await voice.listen(setText)
+    setText('')
+    if (heard && !pending) voice.ask(heard)
+  }
 
   // The box grows with its text, up to about five lines.
   useLayoutEffect(() => {
@@ -75,7 +85,8 @@ function ChatPage() {
     if (!message || pending) return
     // Empty the box as soon as the message leaves (it shows as a pending bubble); give it back if sending fails.
     setText('')
-    send.mutate(message, { onError: () => setText((cur) => cur || message) })
+    voice.silence()
+    send.mutate({ message }, { onError: () => setText((cur) => cur || message) })
   }
   const run = (action: ChatAction) => {
     setMenu(false)
@@ -135,7 +146,7 @@ function ChatPage() {
             {send.isPending && (
               <>
                 <li className="flex justify-end">
-                  <div className="max-w-[85%] rounded-3xl bg-neutral-100 px-4 py-2.5 text-[15px] whitespace-pre-line opacity-70">{send.variables}</div>
+                  <div className="max-w-[85%] rounded-3xl bg-neutral-100 px-4 py-2.5 text-[15px] whitespace-pre-line opacity-70">{send.variables?.message}</div>
                 </li>
                 <li>
                   {/* The reply as it streams in; three dots only until the first words arrive (well under a second). */}
@@ -157,6 +168,19 @@ function ChatPage() {
 
       <div className="px-3 pt-1 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
         {error && <p className="px-2 pb-2 text-sm text-red-600">{error.message}</p>}
+        {voice.denied && <p className="px-2 pb-2 text-sm text-red-600">{t.coach.chat.voiceDenied}</p>}
+        {voice.speaking && (
+          <div className="flex justify-center pb-2">
+            <button
+              type="button"
+              onClick={voice.silence}
+              className="flex items-center gap-2 rounded-full bg-neutral-100 px-4 py-1.5 text-xs font-bold uppercase"
+            >
+              <span className="size-2 animate-pulse rounded-full bg-accent-600" aria-hidden />
+              {t.coach.chat.stopSpeaking}
+            </button>
+          </div>
+        )}
         {busy && <p className="px-2 pb-2 text-xs text-neutral-500">{t.coach.chat.busy}</p>}
         <form onSubmit={submit} className="flex items-end gap-2 rounded-[1.75rem] border border-neutral-200 bg-neutral-50 p-1.5">
           <button
@@ -172,7 +196,8 @@ function ChatPage() {
             ref={box}
             rows={1}
             value={text}
-            placeholder={t.coach.chat.placeholder}
+            placeholder={voice.listening ? t.coach.chat.listening : t.coach.chat.placeholder}
+            readOnly={voice.listening}
             onChange={(e) => setText(e.target.value)}
             onKeyDown={(e) => {
               if (e.key === 'Enter' && !e.shiftKey && !('ontouchstart' in window)) {
@@ -183,14 +208,26 @@ function ChatPage() {
             // 16px text: smaller fonts make iOS zoom the page on focus.
             className="max-h-[8.25rem] min-w-0 flex-1 resize-none bg-transparent py-1.5 text-base leading-6 text-neutral-900 outline-none placeholder:text-neutral-400"
           />
-          <button
-            type="submit"
-            disabled={!ready || pending || !text.trim()}
-            aria-label={t.coach.chat.send}
-            className="flex size-9 shrink-0 items-center justify-center rounded-full bg-accent-600 text-white transition disabled:bg-neutral-200 disabled:text-neutral-400"
-          >
-            <IconArrowUp className="size-5" />
-          </button>
+          {voice.available && (voice.listening || !text.trim()) ? (
+            <button
+              type="button"
+              disabled={!ready || pending}
+              onClick={() => void talk()}
+              aria-label={voice.listening ? t.coach.chat.stopListening : t.coach.chat.talk}
+              className={`flex size-9 shrink-0 items-center justify-center rounded-full text-white transition disabled:bg-neutral-200 disabled:text-neutral-400 ${voice.listening ? 'animate-pulse bg-red-600' : 'bg-accent-600'}`}
+            >
+              {voice.listening ? <IconStop className="size-5" /> : <IconMic className="size-5" />}
+            </button>
+          ) : (
+            <button
+              type="submit"
+              disabled={!ready || pending || !text.trim()}
+              aria-label={t.coach.chat.send}
+              className="flex size-9 shrink-0 items-center justify-center rounded-full bg-accent-600 text-white transition disabled:bg-neutral-200 disabled:text-neutral-400"
+            >
+              <IconArrowUp className="size-5" />
+            </button>
+          )}
         </form>
       </div>
 
@@ -212,6 +249,66 @@ function ChatPage() {
       {history && <ProposalsSheet onClose={() => setHistory(false)} />}
     </div>
   )
+}
+
+// The voice side of the chat (iOS app only): listening, and reading the coach's spoken replies aloud.
+function useVoiceTurns(send: ReturnType<typeof useSendMessage>) {
+  const available = useVoiceAvailable()
+  const [listening, setListening] = useState(false)
+  const [speaking, setSpeaking] = useState(false)
+  const [denied, setDenied] = useState(false)
+  const speaker = useRef<ReturnType<typeof createSpeaker> | null>(null)
+
+  const silence = () => {
+    speaker.current?.stop()
+    speaker.current = null
+  }
+
+  // Each new piece of a spoken reply: complete sentences are queued on the synthesizer right away.
+  useEffect(() => {
+    if (send.isPending) speaker.current?.feed(streaming(send.partial))
+  }, [send.partial, send.isPending])
+
+  // Leaving the chat stops the microphone and the voice.
+  useEffect(
+    () => () => {
+      void stopListening()
+      speaker.current?.stop()
+    },
+    [],
+  )
+
+  return {
+    available,
+    listening,
+    speaking,
+    denied,
+    silence,
+    async listen(onPartial: (text: string) => void) {
+      silence()
+      setDenied(false)
+      setListening(true)
+      try {
+        return await listen(onPartial)
+      } catch (e) {
+        // Permission refused (any other failure just leaves the box as it was).
+        setDenied((e as { code?: string }).code === 'denied')
+        return ''
+      } finally {
+        setListening(false)
+      }
+    },
+    ask(message: string) {
+      silence()
+      const s = createSpeaker(() => {
+        if (speaker.current === s) speaker.current = null
+        setSpeaking(false)
+      })
+      speaker.current = s
+      setSpeaking(true)
+      send.mutate({ message, voice: true }, { onSuccess: (reply) => s.end(streaming(reply)), onError: () => s.stop() })
+    },
+  }
 }
 
 function Welcome({ onPick }: { onPick: (q: string) => void }) {

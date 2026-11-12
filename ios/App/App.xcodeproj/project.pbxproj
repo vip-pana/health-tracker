@@ -18,6 +18,7 @@
 		A084ECDBA7D38E1E42DFC39D /* Pods_App.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = AF277DCFFFF123FFC6DF26C7 /* Pods_App.framework */; };
 		95C0FFEE2FF0000100000001 /* InfoPlist.strings in Resources */ = {isa = PBXBuildFile; fileRef = 95C0FFEE2FF0000100000002 /* InfoPlist.strings */; };
 		95A1D0012FF1000100000002 /* TimerSoundPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = 95A1D0012FF1000100000001 /* TimerSoundPlugin.swift */; };
+		95A1D0012FF1000100000006 /* VoicePlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = 95A1D0012FF1000100000005 /* VoicePlugin.swift */; };
 		95A1D0012FF1000100000004 /* MainViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 95A1D0012FF1000100000003 /* MainViewController.swift */; };
 /* End PBXBuildFile section */
 
@@ -38,6 +39,7 @@
 		95C0FFEE2FF0000100000003 /* en */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = en; path = en.lproj/InfoPlist.strings; sourceTree = "<group>"; };
 		95C0FFEE2FF0000100000004 /* it */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = it; path = it.lproj/InfoPlist.strings; sourceTree = "<group>"; };
 		95A1D0012FF1000100000001 /* TimerSoundPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TimerSoundPlugin.swift; sourceTree = "<group>"; };
+		95A1D0012FF1000100000005 /* VoicePlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VoicePlugin.swift; sourceTree = "<group>"; };
 		95A1D0012FF1000100000003 /* MainViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MainViewController.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
@@ -87,6 +89,7 @@
 				504EC3071FED79650016851F /* AppDelegate.swift */,
 				95A1D0012FF1000100000003 /* MainViewController.swift */,
 				95A1D0012FF1000100000001 /* TimerSoundPlugin.swift */,
+				95A1D0012FF1000100000005 /* VoicePlugin.swift */,
 				504EC30B1FED79650016851F /* Main.storyboard */,
 				504EC30E1FED79650016851F /* Assets.xcassets */,
 				504EC3101FED79650016851F /* LaunchScreen.storyboard */,
@@ -228,6 +231,7 @@
 				9582B6852FE996820072D4E8 /* SceneDelegate.swift in Sources */,
 				95A1D0012FF1000100000004 /* MainViewController.swift in Sources */,
 				95A1D0012FF1000100000002 /* TimerSoundPlugin.swift in Sources */,
+				95A1D0012FF1000100000006 /* VoicePlugin.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

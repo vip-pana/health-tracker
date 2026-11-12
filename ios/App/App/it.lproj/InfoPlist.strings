@@ -1,2 +1,4 @@
 /* Permission texts in Italian (Info.plist and en.lproj hold the English ones). */
 "NSLocalNetworkUsageDescription" = "In sviluppo NunMollapp carica le pagine dal Mac sulla rete locale.";
+"NSMicrophoneUsageDescription" = "NunMollapp ascolta quando tocchi il microfono per parlare con il coach.";
+"NSSpeechRecognitionUsageDescription" = "Quello che dici al coach diventa testo su questo iPhone: l'audio non esce dal telefono.";

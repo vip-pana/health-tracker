@@ -48,6 +48,10 @@
 			</dict>
 		</dict>
 	</dict>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>NunMollapp listens when you tap the microphone to talk to the coach.</string>
+	<key>NSSpeechRecognitionUsageDescription</key>
+	<string>What you say to the coach is turned into text on this iPhone; the audio never leaves it.</string>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>In development NunMollapp loads its pages from the Mac on the local network.</string>
 	<key>UIApplicationSceneManifest</key>

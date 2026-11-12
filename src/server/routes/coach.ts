@@ -127,13 +127,13 @@ export const coachRoutes = new Hono()
     expireStale()
     return c.json(listMessages())
   })
-  .post('/chat', zValidator('json', z.object({ message: z.string().trim().min(1).max(2000) })), async (c) => {
+  .post('/chat', zValidator('json', z.object({ message: z.string().trim().min(1).max(2000), voice: z.boolean().optional() })), async (c) => {
     if (!isCoachEnabled()) return c.json({ error: 'coach_disabled' }, 503)
     const limit = takeQuickCall('chat')
     if (limit) return c.json({ error: limit }, 429)
     // Server-sent events: "delta" with each piece of the reply as the model writes it, then "done" with the
     // saved answer, or "error". The answer is saved even if the app is closed halfway.
-    const message = c.req.valid('json').message
+    const { message, voice } = c.req.valid('json')
     return streamSSE(c, async (stream) => {
       // Writes go one after the other; a closed connection only stops the writes, not the reply.
       let queue = Promise.resolve()
@@ -141,7 +141,7 @@ export const coachRoutes = new Hono()
         queue = queue.then(() => (stream.aborted ? undefined : stream.writeSSE({ event, data: JSON.stringify(data) }))).catch(() => {})
       }
       try {
-        const answer = await sendMessage(message, { onDelta: (text) => send('delta', text) })
+        const answer = await sendMessage(message, { voice, onDelta: (text) => send('delta', text) })
         send('done', answer)
       } catch (e) {
         // The AI service's own messages are meant for the user; anything else (a database error…) stays in the log.

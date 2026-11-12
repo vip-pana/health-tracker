@@ -26,6 +26,9 @@ The app does not start anything by itself: it shows the user a button to prepare
 Plain text only, no Markdown (no ** or #); for lists use lines starting with "- ".
 Not medical advice: for pain that persists, sharp pain, or medical conditions, recommend seeing a doctor or physiotherapist.`
 
+// Added when the user spoke: the reply is read aloud by the phone.
+const VOICE = `The user is talking to you by voice and your reply will be read aloud by a speech synthesizer. Keep it short and conversational (2-4 sentences, ~60 words), no lists, no symbols or abbreviations (write "grams", "kilocalories"); round numbers. The AZIONE line, when needed, is still allowed at the end (it is not read aloud).`
+
 const action = z.object({ kind: z.enum(['piano_alimentare', 'scheda']), request: z.string().min(1) })
 
 // The chat shows plain text: drop Markdown emphasis and headings if the model uses them anyway.
@@ -116,18 +119,22 @@ export function acceptSuggestion(id: number) {
   return listMessages()
 }
 
-/** A typed message to the coach. `onDelta` gets the reply as it is written (the chat streams it); the saved answer is returned at the end. */
-export async function sendMessage(content: string, opts: { fetchFn?: typeof fetch; onDelta?: (text: string) => void } = {}) {
+/** A message to the coach, typed or spoken (`voice`: shorter replies, meant to be heard). `onDelta` gets the reply as it is written (the chat streams it); the saved answer is returned at the end. */
+export async function sendMessage(content: string, opts: { voice?: boolean; fetchFn?: typeof fetch; onDelta?: (text: string) => void } = {}) {
+  const { voice, ...chatOpts } = opts
   const history = db.select().from(coachMessages).where(eq(coachMessages.userId, uid())).orderBy(desc(coachMessages.id)).limit(HISTORY).all().reverse()
   db.insert(coachMessages).values({ userId: uid(), role: 'user', content }).run()
 
   const ctx = userContext()
   const messages: ChatMessage[] = [
-    { role: 'system', content: `${system(replyLanguage())}\n\nCONTEXT: ${JSON.stringify(ctx)}\n\nREVIEW_FACTS: ${JSON.stringify(reviewFacts())}` },
+    {
+      role: 'system',
+      content: `${system(replyLanguage())}${voice ? `\n${VOICE}` : ''}\n\nCONTEXT: ${JSON.stringify(ctx)}\n\nREVIEW_FACTS: ${JSON.stringify(reviewFacts())}`,
+    },
     ...history.map((m) => ({ role: m.role, content: m.content })),
     { role: 'user', content },
   ]
-  const reply = await chat(messages, { thinking: false, maxTokens: 1200, timeoutMs: 120_000, ...opts })
+  const reply = await chat(messages, { thinking: false, maxTokens: 1200, timeoutMs: 120_000, ...chatOpts })
   const { text, action: act } = splitAction(reply)
   const answer = say({ role: 'assistant', content: text || '…' })
   // A change is only offered: the draft starts when the user taps "Prepara" on this card.

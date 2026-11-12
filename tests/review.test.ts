@@ -190,6 +190,28 @@ describe('chat streaming', () => {
     expect(all.at(-1)).toMatchObject({ event: 'done', data: { role: 'assistant', content: "Bevi un po' d'acqua prima." } })
   })
 
+  test('a spoken message asks the coach for a short reply meant to be heard', async () => {
+    seed(2000, 85, -0.5)
+    const prompts: string[] = []
+    const fetchSpy = spyOn(globalThis, 'fetch').mockImplementation(async (_url, init) => {
+      prompts.push((JSON.parse(String(init?.body)) as { messages: { content: string }[] }).messages[0]!.content)
+      return new Response('data: ' + JSON.stringify({ choices: [{ delta: { content: 'Ok.' } }] }) + '\n\ndata: [DONE]\n\n', {
+        headers: { 'content-type': 'text/event-stream' },
+      })
+    })
+    for (const voice of [true, false])
+      await (
+        await app.request('/api/coach/chat', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ message: 'ciao', voice }),
+        })
+      ).text()
+    fetchSpy.mockRestore()
+    expect(prompts[0]).toContain('read aloud')
+    expect(prompts[1]).not.toContain('read aloud')
+  })
+
   test('a provider error ends the stream with an error event', async () => {
     seed(2000, 85, -0.5)
     const fetchSpy = spyOn(globalThis, 'fetch').mockImplementation(async () => new Response('down', { status: 503 }))

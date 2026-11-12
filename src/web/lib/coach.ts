@@ -78,16 +78,22 @@ export const useChatAction = () =>
  */
 export function useSendMessage() {
   const [partial, setPartial] = useState('')
-  const mutation = useCoachMutation(async (message: string) => {
+  // `voice`: the message was spoken, the reply will be read aloud (shorter). Resolves with the streamed reply.
+  const mutation = useCoachMutation(async (json: { message: string; voice?: boolean }) => {
     setPartial('')
-    const res = await c.chat.$post({ json: { message } })
+    const res = await c.chat.$post({ json })
     if (!res.ok || !res.body) await unwrap(res)
     let failed: string | null = null
+    let reply = ''
     await readEvents(res.body!, (event, data) => {
-      if (event === 'delta') setPartial((p) => p + (JSON.parse(data) as string))
-      else if (event === 'error') failed = (JSON.parse(data) as { error: string }).error
+      if (event === 'delta') {
+        const piece = JSON.parse(data) as string
+        reply += piece
+        setPartial((p) => p + piece)
+      } else if (event === 'error') failed = (JSON.parse(data) as { error: string }).error
     })
     if (failed) throw new Error(failed)
+    return reply
   })
   return { ...mutation, partial }
 }
