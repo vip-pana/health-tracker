@@ -18,6 +18,8 @@ const it = {
   actions: { revisione: 'Revisione settimanale', piano_alimentare: 'Nuovo piano alimentare', scheda: 'Nuova scheda di allenamento' },
   started: (kind: string) => `Ho avviato la bozza: ${kind}.`,
   suggestion: (kind: string, request: string) => `Proposta: ${kind} (${request}).`,
+  // A change for one workout only, offered by the coach during the session ("Panca piana → Piegamenti").
+  swaps: (list: string) => `Cambi proposti per oggi: ${list}.`,
   reviewMessage: (notes: string) => `I numeri della settimana: ${notes}`,
   unresolved: (problem: string) => `Non risolto: ${problem}`,
   avgDayOff: (kcal: number, target: number) => `In media una giornata vale ${kcal} kcal contro ${target} di target.`,
@@ -61,6 +63,7 @@ const en: typeof it = {
   actions: { revisione: 'Weekly review', piano_alimentare: 'New meal plan', scheda: 'New training program' },
   started: (kind) => `Draft started: ${kind}.`,
   suggestion: (kind, request) => `Suggestion: ${kind} (${request}).`,
+  swaps: (list) => `Changes offered for today: ${list}.`,
   reviewMessage: (notes) => `This week's numbers: ${notes}`,
   unresolved: (problem) => `Unresolved: ${problem}`,
   avgDayOff: (kcal, target) => `On average a day comes to ${kcal} kcal against a target of ${target}.`,

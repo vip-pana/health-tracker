@@ -76,12 +76,15 @@ export const useChatAction = () =>
  * A typed message. The reply streams in (`partial` grows as the coach writes); when it is done the chat
  * is reloaded, with the saved answer and any card the coach offered.
  */
-export function useSendMessage() {
+export const useSendMessage = () => useStreamingReply((json: { message: string; voice?: boolean }) => c.chat.$post({ json }))
+
+// `voice`: the message was spoken, the reply will be read aloud (shorter). Resolves with the streamed reply.
+type Streamed = { ok: boolean; status: number; body: ReadableStream<Uint8Array> | null; json(): Promise<unknown> }
+function useStreamingReply<V>(post: (v: V) => Promise<Streamed>) {
   const [partial, setPartial] = useState('')
-  // `voice`: the message was spoken, the reply will be read aloud (shorter). Resolves with the streamed reply.
-  const mutation = useCoachMutation(async (json: { message: string; voice?: boolean }) => {
+  const mutation = useCoachMutation(async (v: V) => {
     setPartial('')
-    const res = await c.chat.$post({ json })
+    const res = await post(v)
     if (!res.ok || !res.body) await unwrap(res)
     let failed: string | null = null
     let reply = ''
@@ -128,3 +131,19 @@ export const useClearChat = () => useCoachMutation(async () => unwrap(await c.ch
 
 // True while the coach is preparing something: new requests wait (the server refuses them anyway).
 export const useCoachBusy = () => useProposals().data?.some((p) => p.status === 'in_corso') ?? false
+
+// --- the coach during a workout: one thread per session (questions on the exercise, swaps for today)
+export type SessionMessage = InferResponseType<(typeof c.session)[':id']['$get'], 200>[number]
+export type SessionSwaps = { swaps: { slot: number; to: number; from: string; toName: string }[]; applied: boolean }
+
+export const useSessionChat = (sessionId: number, enabled = true) =>
+  useQuery({ queryKey: ['coach', 'session', sessionId], queryFn: async () => unwrap(await c.session[':id'].$get(id(sessionId))), enabled })
+
+// `exerciseId`: the exercise on screen, what "this exercise" means.
+export const useSendSessionMessage = (sessionId: number) =>
+  useStreamingReply((json: { message: string; exerciseId?: number | null; voice?: boolean }) => c.session[':id'].$post({ ...id(sessionId), json }))
+
+export const useApplySwaps = (sessionId: number) =>
+  useCoachMutation(async (messageId: number) =>
+    unwrap(await c.session[':id'].apply[':messageId'].$post({ param: { id: String(sessionId), messageId: String(messageId) } })),
+  )

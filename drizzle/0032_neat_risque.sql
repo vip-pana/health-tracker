@@ -1,0 +1,1 @@
+ALTER TABLE `coach_messages` ADD `session_id` integer REFERENCES workout_sessions(id) ON DELETE cascade;

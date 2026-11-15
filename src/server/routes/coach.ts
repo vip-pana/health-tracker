@@ -1,19 +1,20 @@
-import { Hono } from 'hono'
+import { Hono, type Context } from 'hono'
 import { zValidator } from '@hono/zod-validator'
 import { streamSSE } from 'hono/streaming'
 import { z } from 'zod'
 import { and, desc, eq, sql } from 'drizzle-orm'
 import { db } from '../db/client'
-import { aiProposals, coachMessages } from '../db/schema'
+import { aiProposals, coachMessages, workoutSessions } from '../db/schema'
 import { profileSnapshot } from '../profile'
 import { CoachError, coachConfig, isCoachEnabled } from '../coach/llm'
 import { estimateMeal } from '../coach/estimate'
 import { approve, getProposal, retryProposal, startProposal } from '../coach/proposals'
 import { reviewFacts } from '../coach/review'
 import { COACH_LIMITS, coachBusy, expireStale, proposalBlock, proposalsToday, takeQuickCall } from '../coach/limits'
-import { acceptSuggestion, listMessages, runAction, sendMessage } from '../coach/chat'
+import { acceptSuggestion, listMessages, mainThread, runAction, sendMessage } from '../coach/chat'
 import { uid } from '../auth/user'
 import { coachText } from '../coach/texts'
+import { applySessionSwaps, listSessionMessages, sendSessionMessage } from '../coach/session'
 
 const idParam = z.object({ id: z.coerce.number().int().positive() })
 const KINDS = ['piano_alimentare', 'scheda'] as const
@@ -30,6 +31,38 @@ const listFields = {
   appliedId: aiProposals.appliedId,
   createdAt: aiProposals.createdAt,
 }
+
+/*
+  Server-sent events: "delta" with each piece of the reply as the model writes it, then "done" with the saved
+  answer, or "error". The answer is saved even if the app is closed halfway.
+*/
+function replyStream(c: Context, reply: (onDelta: (text: string) => void) => Promise<unknown>) {
+  return streamSSE(c, async (stream) => {
+    // Writes go one after the other; a closed connection only stops the writes, not the reply.
+    let queue = Promise.resolve()
+    const send = (event: string, data: unknown) => {
+      queue = queue.then(() => (stream.aborted ? undefined : stream.writeSSE({ event, data: JSON.stringify(data) }))).catch(() => {})
+    }
+    try {
+      send('done', await reply((text) => send('delta', text)))
+    } catch (e) {
+      // The AI service's own messages are meant for the user; anything else (a database error…) stays in the log.
+      if (e instanceof CoachError) send('error', { error: e.message })
+      else {
+        console.error('chat failed', e)
+        send('error', { error: coachText().errors.generic })
+      }
+    }
+    await queue
+  })
+}
+
+const ownSession = (id: number) =>
+  !!db
+    .select({ id: workoutSessions.id })
+    .from(workoutSessions)
+    .where(and(eq(workoutSessions.userId, uid()), eq(workoutSessions.id, id)))
+    .get()
 
 export const coachRoutes = new Hono()
   // Estimate a described meal ("Descrivi" in Fuori piano). Counts against the chat's daily cap.
@@ -131,28 +164,8 @@ export const coachRoutes = new Hono()
     if (!isCoachEnabled()) return c.json({ error: 'coach_disabled' }, 503)
     const limit = takeQuickCall('chat')
     if (limit) return c.json({ error: limit }, 429)
-    // Server-sent events: "delta" with each piece of the reply as the model writes it, then "done" with the
-    // saved answer, or "error". The answer is saved even if the app is closed halfway.
     const { message, voice } = c.req.valid('json')
-    return streamSSE(c, async (stream) => {
-      // Writes go one after the other; a closed connection only stops the writes, not the reply.
-      let queue = Promise.resolve()
-      const send = (event: string, data: unknown) => {
-        queue = queue.then(() => (stream.aborted ? undefined : stream.writeSSE({ event, data: JSON.stringify(data) }))).catch(() => {})
-      }
-      try {
-        const answer = await sendMessage(message, { voice, onDelta: (text) => send('delta', text) })
-        send('done', answer)
-      } catch (e) {
-        // The AI service's own messages are meant for the user; anything else (a database error…) stays in the log.
-        if (e instanceof CoachError) send('error', { error: e.message })
-        else {
-          console.error('chat failed', e)
-          send('error', { error: coachText().errors.generic })
-        }
-      }
-      await queue
-    })
+    return replyStream(c, (onDelta) => sendMessage(message, { voice, onDelta }))
   })
   // Quick actions from the chat: weekly review (plan + program) or a new plan/program from scratch.
   .post(
@@ -178,6 +191,36 @@ export const coachRoutes = new Hono()
     return c.json(messages, 202)
   })
   .delete('/chat', (c) => {
-    db.delete(coachMessages).where(eq(coachMessages.userId, uid())).run()
+    db.delete(coachMessages).where(mainThread()).run()
     return c.json({ ok: true })
+  })
+
+  // --- the coach during a workout: its own thread per session
+  .get('/session/:id', zValidator('param', idParam), (c) => {
+    const { id } = c.req.valid('param')
+    if (!ownSession(id)) return c.json({ error: 'not_found' }, 404)
+    return c.json(listSessionMessages(id), 200)
+  })
+  .post(
+    '/session/:id',
+    zValidator('param', idParam),
+    zValidator(
+      'json',
+      z.object({ message: z.string().trim().min(1).max(2000), exerciseId: z.number().int().positive().nullish(), voice: z.boolean().optional() }),
+    ),
+    (c) => {
+      if (!isCoachEnabled()) return c.json({ error: 'coach_disabled' }, 503)
+      const { id } = c.req.valid('param')
+      if (!ownSession(id)) return c.json({ error: 'not_found' }, 404)
+      const limit = takeQuickCall('chat')
+      if (limit) return c.json({ error: limit }, 429)
+      const { message, exerciseId, voice } = c.req.valid('json')
+      return replyStream(c, (onDelta) => sendSessionMessage(id, message, { exerciseId, voice, onDelta }))
+    },
+  )
+  // "Applica" on the swaps the coach offered: today's session only.
+  .post('/session/:id/apply/:messageId', zValidator('param', idParam.extend({ messageId: z.coerce.number().int().positive() })), (c) => {
+    const { id, messageId } = c.req.valid('param')
+    const messages = applySessionSwaps(id, messageId)
+    return messages ? c.json(messages, 200) : c.json({ error: 'not_found' }, 404)
   })

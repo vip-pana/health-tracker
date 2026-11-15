@@ -7,6 +7,8 @@ import { Effort } from '@/web/components/Effort'
 import { ExerciseMedia } from '@/web/components/ExerciseMedia'
 import { ExercisePicker } from '@/web/components/ExercisePicker'
 import { RoutineCard } from '@/web/components/RoutineCard'
+import { SessionCoach } from '@/web/components/SessionCoach'
+import { IconChat } from '@/web/components/icons'
 import { Sheet } from '@/web/components/Sheet'
 import { Button, Loading, Metric, Segmented } from '@/web/components/ui'
 import { DEFAULT_HOLD_SEC, activityOf, pace, type Level } from '@/shared/training'
@@ -124,6 +126,8 @@ function Story({ view }: { view: SessionView }) {
     saveRest(session.id, r)
   }
   const [adding, setAdding] = useState(false)
+  // The coach over the session: questions on the exercise on screen, swaps for today.
+  const [coach, setCoach] = useState(false)
   const shown = new Set(items.map((i) => i.exercise.id))
   const cards: SessionItem[] = [
     ...items,
@@ -165,6 +169,7 @@ function Story({ view }: { view: SessionView }) {
     return routines && !session.cooldownDone ? cool : last
   })
   const [active, setActive] = useState(start)
+  const onScreen = active >= pre && active < pre + cards.length ? cards[active - pre]!.exercise : null
   const go = (i: number, behavior: ScrollBehavior = 'smooth') => track.current?.scrollTo({ left: i * track.current.clientWidth, behavior })
   useLayoutEffect(() => {
     go(start, 'instant')
@@ -209,6 +214,16 @@ function Story({ view }: { view: SessionView }) {
             <span className="text-xs font-semibold text-neutral-500 capitalize">{formatDay(session.date)}</span>
           ) : (
             <Clock since={session.startedAt} />
+          )}
+          {!finished && (
+            <button
+              type="button"
+              aria-label={w.coach.open}
+              className="flex size-9 shrink-0 items-center justify-center rounded-full bg-accent-600 text-white"
+              onClick={() => setCoach(true)}
+            >
+              <IconChat className="size-5" />
+            </button>
           )}
           {!finished && <SoundToggle />}
         </div>
@@ -283,6 +298,7 @@ function Story({ view }: { view: SessionView }) {
                 go(pre + i + 1)
               }}
               startedAt={session.startedAt}
+              onAskCoach={() => setCoach(true)}
             />
           </div>
         ))}
@@ -329,6 +345,7 @@ function Story({ view }: { view: SessionView }) {
         )}
       </div>
 
+      {coach && <SessionCoach sessionId={session.id} exercise={onScreen && { id: onScreen.id, name: onScreen.name }} onClose={() => setCoach(false)} />}
       {adding && (
         <Sheet title={w.offPlan} onClose={() => setAdding(false)}>
           <ExercisePicker
@@ -459,8 +476,10 @@ function ExerciseCard({
   onNext,
   onComplete,
   startedAt,
+  onAskCoach,
 }: {
   startedAt: string | null
+  onAskCoach: () => void
   sessionId: number
   item: SessionItem
   index: number
@@ -498,8 +517,13 @@ function ExerciseCard({
   // Cardio: the run timer is going (or paused); saving waits for its "Fine".
   const runKey = `ht.run.${sessionId}.${itemKey(item)}`
   const [running, setRunning] = useState(() => isCardio && !!loadRun(runKey))
-  // Reps and load are shown as a summary; the steppers open only on "Modifica".
-  const [editing, setEditing] = useState(false)
+  // Weights can't be logged without the kg: the set waits until the load is picked.
+  const needsLoad = exercise.kind === 'pesi'
+  const loadMissing = needsLoad && !parseDecimal(load)
+  // Reps and load are shown as a summary; the steppers open on "Modifica", or by themselves when something is
+  // still to fill in. Once open they stay open until "Fatto" or the set is logged: closing them as soon as a
+  // value arrived swapped the inputs for the summary under the finger, at the first digit or the first "+".
+  const [editing, setEditing] = useState(() => !reps || loadMissing)
 
   const log = (heldSec?: number) => {
     const json = isCardio
@@ -512,6 +536,7 @@ function ExerciseCard({
     add.mutate({ ...json, plannedExerciseId: target?.exerciseId ?? 0 } as Parameters<typeof add.mutate>[0], {
       onSuccess: () => {
         setMore(false)
+        setEditing(false)
         const nowDone = planned ? sets.length + 1 >= planned : isCardio
         // Between sets: rest here. After the last planned one (not an extra set): straight to the
         // next exercise, resting before it.
@@ -617,14 +642,24 @@ function ExerciseCard({
                 </div>
               )}
             </>
-          ) : editing || !reps || (exercise.kind === 'pesi' && !parseDecimal(load)) ? (
+          ) : editing || !reps || loadMissing ? (
             // Editing (or nothing to suggest, or weights with no kg yet): reps first and bigger, the load beside it.
             <div className="space-y-1.5">
+              {loadMissing && <p className="text-center text-xs font-semibold text-accent-700">{w.pickLoadHint}</p>}
               <div className="grid grid-cols-[3fr_2fr] gap-2">
                 <Stepper label={w.reps} value={reps} onChange={setReps} step={1} />
-                <Stepper label={exercise.kind === 'pesi' ? w.kg : w.kgExtra} value={load} onChange={setLoad} step={exercise.kind === 'pesi' ? 2.5 : 1} small />
+                <Stepper
+                  label={needsLoad ? w.kg : w.kgExtra}
+                  value={load}
+                  onChange={setLoad}
+                  step={needsLoad ? 2.5 : 1}
+                  // From empty, the first "+" goes to the empty barbell rather than 2.5 kg.
+                  first={exercise.equipment.includes('bilanciere') ? 20 : undefined}
+                  highlight={loadMissing}
+                  small
+                />
               </div>
-              {reps && (
+              {reps && !loadMissing && (
                 <button type="button" className="w-full py-0.5 text-center text-xs font-semibold text-neutral-500" onClick={() => setEditing(false)}>
                   {t.common.done}
                 </button>
@@ -657,8 +692,8 @@ function ExerciseCard({
             {showInputs ? (
               !timed &&
               !running && (
-                <Button className="w-full py-4 text-base" disabled={add.isPending} onClick={() => log()}>
-                  {setLabel} ✓
+                <Button className="w-full py-4 text-base" disabled={add.isPending || loadMissing} onClick={() => log()}>
+                  {loadMissing ? w.pickLoad : `${setLabel} ✓`}
                 </Button>
               )
             ) : (
@@ -681,7 +716,17 @@ function ExerciseCard({
         )}
       </div>
 
-      {swapping && target && <SwapSheet sessionId={sessionId} item={item} onClose={() => setSwapping(false)} />}
+      {swapping && target && (
+        <SwapSheet
+          sessionId={sessionId}
+          item={item}
+          onClose={() => setSwapping(false)}
+          onAskCoach={() => {
+            setSwapping(false)
+            onAskCoach()
+          }}
+        />
+      )}
       {explain && target && <PrescriptionSheet item={item} onClose={() => setExplain(false)} />}
     </Card>
   )
@@ -1203,10 +1248,31 @@ function Hold({
 
 const fmt = (n: number) => String(Math.round(n * 100) / 100)
 
-function Stepper({ label, value, onChange, step, small }: { label: string; value: string; onChange: (v: string) => void; step: number; small?: boolean }) {
-  const bump = (d: number) => onChange(fmt(Math.max(0, (parseDecimal(value) ?? 0) + d)))
+function Stepper({
+  label,
+  value,
+  onChange,
+  step,
+  first,
+  highlight,
+  small,
+}: {
+  label: string
+  value: string
+  onChange: (v: string) => void
+  step: number
+  // The value the first "+" gives an empty field (default: one step).
+  first?: number
+  // Still to fill in: ringed in the accent.
+  highlight?: boolean
+  small?: boolean
+}) {
+  const bump = (d: number) => {
+    const current = parseDecimal(value)
+    onChange(fmt(!current && d > 0 && first ? first : Math.max(0, (current ?? 0) + d)))
+  }
   return (
-    <div className="rounded-2xl bg-neutral-100 p-2">
+    <div className={highlight ? 'rounded-2xl bg-neutral-100 p-2 ring-2 ring-accent-600' : 'rounded-2xl bg-neutral-100 p-2'}>
       <p className="text-center text-[10px] font-bold tracking-wider text-neutral-500 uppercase">{label}</p>
       <div className="flex items-center">
         <button
@@ -1223,7 +1289,11 @@ function Stepper({ label, value, onChange, step, small }: { label: string; value
           value={value}
           placeholder="–"
           onChange={(e) => onChange(e.target.value)}
-          onFocus={(e) => e.currentTarget.select()}
+          // Select all after the tap is through: iOS drops a selection made during focus and leaves the caret instead.
+          onFocus={(e) => {
+            const el = e.currentTarget
+            setTimeout(() => el.setSelectionRange(0, el.value.length), 0)
+          }}
           className={
             small
               ? 'w-full min-w-0 bg-transparent text-center font-display text-2xl font-extrabold tabular-nums outline-none placeholder:text-neutral-400'
@@ -1273,7 +1343,7 @@ function NumberField({
   )
 }
 
-function SwapSheet({ sessionId, item, onClose }: { sessionId: number; item: SessionItem; onClose: () => void }) {
+function SwapSheet({ sessionId, item, onClose, onAskCoach }: { sessionId: number; item: SessionItem; onClose: () => void; onAskCoach: () => void }) {
   const swap = useSwap(sessionId)
   const target = item.target!
   return (
@@ -1310,6 +1380,9 @@ function SwapSheet({ sessionId, item, onClose }: { sessionId: number; item: Sess
           onPick={(e) => swap.mutate({ plannedExerciseId: target.exerciseId, exerciseId: e.id === target.exerciseId ? null : e.id }, { onSuccess: onClose })}
         />
       </div>
+      <button type="button" className="w-full py-1 text-center text-sm font-semibold text-accent-700" onClick={onAskCoach}>
+        {w.askCoachSwap}
+      </button>
     </Sheet>
   )
 }

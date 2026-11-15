@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { and, asc, desc, eq } from 'drizzle-orm'
+import { and, asc, desc, eq, isNull } from 'drizzle-orm'
 import { db } from '../db/client'
 import { aiProposals, coachMessages } from '../db/schema'
 import { userContext } from './context'
@@ -49,6 +49,9 @@ export function splitAction(reply: string) {
   }
 }
 
+// The main chat: the talks during a workout (coach/session.ts) are their own threads.
+export const mainThread = () => and(eq(coachMessages.userId, uid()), isNull(coachMessages.sessionId))
+
 // Messages with the live status of the draft they refer to, so cards render without extra calls.
 export const listMessages = () =>
   db
@@ -65,7 +68,7 @@ export const listMessages = () =>
     })
     .from(coachMessages)
     .leftJoin(aiProposals, eq(aiProposals.id, coachMessages.proposalId))
-    .where(eq(coachMessages.userId, uid()))
+    .where(mainThread())
     .orderBy(asc(coachMessages.id))
     .all()
     .map(({ message, proposal }) => ({ ...message, proposal: proposal?.id ? proposal : null }))
@@ -122,7 +125,7 @@ export function acceptSuggestion(id: number) {
 /** A message to the coach, typed or spoken (`voice`: shorter replies, meant to be heard). `onDelta` gets the reply as it is written (the chat streams it); the saved answer is returned at the end. */
 export async function sendMessage(content: string, opts: { voice?: boolean; fetchFn?: typeof fetch; onDelta?: (text: string) => void } = {}) {
   const { voice, ...chatOpts } = opts
-  const history = db.select().from(coachMessages).where(eq(coachMessages.userId, uid())).orderBy(desc(coachMessages.id)).limit(HISTORY).all().reverse()
+  const history = db.select().from(coachMessages).where(mainThread()).orderBy(desc(coachMessages.id)).limit(HISTORY).all().reverse()
   db.insert(coachMessages).values({ userId: uid(), role: 'user', content }).run()
 
   const ctx = userContext()

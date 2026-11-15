@@ -1,0 +1,203 @@
+import { z } from 'zod'
+import { and, asc, desc, eq, sql } from 'drizzle-orm'
+import { db } from '../db/client'
+import { coachMessages, exercises, workoutSessions } from '../db/schema'
+import { getProfile } from '../profile'
+import { sessionView } from '../session-view'
+import { chat, type ChatMessage } from './llm'
+import { plain } from './chat'
+import { uid } from '../auth/user'
+import { coachText, replyLanguage } from './texts'
+
+/*
+  The coach during a workout, asked from the session screen: its own thread per session (coach_messages.session_id),
+  not in the main chat. It knows the day being done (exercises, targets, sets so far, the one on screen) and
+  answers about form, set-up and what an exercise trains. When something cannot be done today (equipment
+  missing, a machine taken, a sore joint) it offers swaps for this session only: a card the user applies with
+  one tap (session.swaps, the same as "Cambia"). The program itself never changes from here.
+*/
+
+const HISTORY = 20
+
+const system = (
+  lang: string,
+) => `You are the user's strength & conditioning coach, standing next to them during the workout in SESSION. Answer in ${lang}, short and practical (max ~100 words unless asked for detail): they are between sets, phone in hand.
+SESSION lists the day's exercises in order, each with its program "slot", the exercise being done for it, the target, the sets logged so far and what was done last time. CURRENT is the exercise on screen: "this exercise" means that one.
+Questions about technique, set-up (bench angle, grip, stance, seat height), breathing, what an exercise trains, which weight to pick, how hard to push: answer from the exercise data and good coaching practice. Use the real numbers in SESSION; never invent data you do not have.
+When the user cannot do an exercise today (equipment missing or busy, a different gym, a sore joint) or asks to change exercises, propose a replacement for THIS SESSION only, chosen from CATALOG, preferring the same movement "pattern" and equipment the user says they have. Respect PERSON.injuries. Then end your reply with ONE line exactly in this form:
+CAMBI: [{"slot": <slot of the exercise to replace>, "to": <exerciseId from CATALOG>}]
+Several exercises can be changed in one line. "to" equal to the slot puts the planned exercise back. The app shows a button: the change happens only when the user taps it, so offer it ("${lang === 'English' ? 'tap Apply to switch' : 'tocca Applica per cambiarlo'}"), never say it is done. Only off-plan exercises (slot null) cannot be swapped.
+This changes today's session only. If the user wants the change for good, tell them to ask in the coach chat, which prepares a new program to approve.
+Plain text only, no Markdown; for lists use lines starting with "- ".
+Not medical advice: for sharp or persisting pain, stop the exercise and recommend a doctor or physiotherapist.`
+
+const VOICE = `The user is talking to you by voice and your reply will be read aloud. Keep it to 2-3 short spoken sentences, no lists, no symbols or abbreviations; round numbers. The CAMBI line, when needed, is still allowed at the end (it is not read aloud).`
+
+const swapLine = z.array(z.object({ slot: z.number().int(), to: z.number().int() })).min(1)
+
+export type SessionSwap = { slot: number; to: number; from: string; toName: string }
+export type SwapsData = { swaps: SessionSwap[]; applied: boolean }
+
+const mineSession = (id: number) => and(eq(workoutSessions.userId, uid()), eq(workoutSessions.id, id))
+const thread = (sessionId: number) => and(eq(coachMessages.userId, uid()), eq(coachMessages.sessionId, sessionId))
+
+export const listSessionMessages = (sessionId: number) => db.select().from(coachMessages).where(thread(sessionId)).orderBy(asc(coachMessages.id)).all()
+
+// Pull the optional "CAMBI: [...]" line off the end of a reply.
+export function splitSwaps(reply: string) {
+  const m = reply.match(/\n?\s*CAMBI:\s*(\[[\s\S]*\])\s*$/)
+  if (!m) return { text: plain(reply), swaps: null }
+  try {
+    return { text: plain(reply.slice(0, m.index)), swaps: swapLine.parse(JSON.parse(m[1]!)) }
+  } catch {
+    return { text: plain(reply.slice(0, m.index)), swaps: null }
+  }
+}
+
+const compact = <T extends Record<string, unknown>>(o: T) => Object.fromEntries(Object.entries(o).filter(([, v]) => v != null && v !== '' && v !== false))
+
+// What the model sees about the session, the person and the exercises it may swap to.
+function sessionContext(view: NonNullable<ReturnType<typeof sessionView>>, currentExerciseId: number | null) {
+  const profile = getProfile()
+  const catalog = db.select().from(exercises).where(eq(exercises.userId, uid())).orderBy(asc(exercises.name)).all()
+  const items = view.items.map((it) => ({
+    slot: it.target?.exerciseId ?? null,
+    exercise: compact({
+      id: it.exercise.id,
+      name: it.exercise.name,
+      kind: it.exercise.kind,
+      pattern: it.exercise.pattern,
+      muscles: it.exercise.muscles.join(', '),
+      equipment: it.exercise.equipment.join(', '),
+      timed: it.exercise.timed,
+      sided: it.exercise.sided,
+      benchAngle: it.exercise.benchAngle,
+      howTo: it.exercise.notes,
+    }),
+    ...(it.original && { insteadOf: it.original.name }),
+    ...(it.missing && { cannotBeDoneHere: true }),
+    target: it.target
+      ? compact({
+          sets: it.target.sets,
+          repsMin: it.target.repsMin,
+          repsMax: it.target.repsMax,
+          targetLoadKg: it.target.targetLoadKg,
+          restSec: it.target.restSec,
+          durationMin: it.target.durationMin,
+          distanceKm: it.target.distanceKm,
+          targetPace: it.target.targetPace,
+          hrZone: it.target.hrZone,
+          cardioType: it.target.cardioType,
+          notes: it.target.notes,
+        })
+      : 'off-plan',
+    setsDone: it.sets.map((s) => compact({ reps: s.reps, loadKg: s.loadKg, durationMin: s.durationMin, distanceKm: s.distanceKm })),
+    ...(it.last && { lastTime: it.last.sets.map((s) => compact({ reps: s.reps, loadKg: s.loadKg })) }),
+  }))
+  const current = view.items.find((it) => it.exercise.id === currentExerciseId)?.exercise.name ?? null
+  return {
+    SESSION: compact({ day: view.session.label, place: view.session.place, started: !!view.session.startedAt, exercises: items }),
+    CURRENT: current,
+    PERSON: compact({
+      experience: profile?.experience,
+      injuries: profile?.injuries,
+      trainingNotes: profile?.trainingNotes,
+      equipmentAtPlace: view.session.place && view.session.place !== 'palestra' ? profile?.equipmentByPlace[view.session.place] : null,
+    }),
+    CATALOG: catalog.map((e) => compact({ id: e.id, name: e.name, kind: e.kind, pattern: e.pattern, equipment: e.equipment.join(', ') })),
+  }
+}
+
+// The swaps the model offered, kept only when they make sense: a planned slot of this session and an exercise of the catalog.
+function checkSwaps(view: NonNullable<ReturnType<typeof sessionView>>, swaps: z.infer<typeof swapLine>): SessionSwap[] {
+  const catalog = new Map(
+    db
+      .select({ id: exercises.id, name: exercises.name })
+      .from(exercises)
+      .where(eq(exercises.userId, uid()))
+      .all()
+      .map((e) => [e.id, e.name]),
+  )
+  const seen = new Set<number>()
+  return swaps.flatMap(({ slot, to }) => {
+    const item = view.items.find((it) => it.target?.exerciseId === slot)
+    const toName = catalog.get(to)
+    if (!item || !toName || item.exercise.id === to || seen.has(slot)) return []
+    seen.add(slot)
+    return [{ slot, to, from: item.exercise.name, toName }]
+  })
+}
+
+/**
+ * A message to the coach during a workout. `exerciseId`: the exercise on screen. Null when the session is not the
+ * user's. The caller has already checked the limits.
+ */
+export async function sendSessionMessage(
+  sessionId: number,
+  content: string,
+  opts: { exerciseId?: number | null; voice?: boolean; fetchFn?: typeof fetch; onDelta?: (text: string) => void } = {},
+) {
+  const view = sessionView(sessionId)
+  if (!view) return null
+  const { exerciseId, voice, ...chatOpts } = opts
+  const history = db.select().from(coachMessages).where(thread(sessionId)).orderBy(desc(coachMessages.id)).limit(HISTORY).all().reverse()
+  db.insert(coachMessages).values({ userId: uid(), sessionId, role: 'user', content }).run()
+
+  const ctx = sessionContext(view, exerciseId ?? null)
+  const messages: ChatMessage[] = [
+    {
+      role: 'system',
+      content: `${system(replyLanguage())}${voice ? `\n${VOICE}` : ''}\n\n${Object.entries(ctx)
+        .map(([k, v]) => `${k}: ${JSON.stringify(v)}`)
+        .join('\n\n')}`,
+    },
+    ...history.map((m) => ({ role: m.role, content: m.content })),
+    { role: 'user', content },
+  ]
+  const reply = await chat(messages, { thinking: false, maxTokens: 1000, timeoutMs: 90_000, ...chatOpts })
+  const { text, swaps } = splitSwaps(reply)
+  const say = (values: Omit<typeof coachMessages.$inferInsert, 'userId' | 'sessionId'>) =>
+    db
+      .insert(coachMessages)
+      .values({ ...values, userId: uid(), sessionId })
+      .returning()
+      .get()
+  const answer = say({ role: 'assistant', content: text || '…' })
+  const offered = swaps ? checkSwaps(view, swaps) : []
+  if (offered.length)
+    say({
+      role: 'assistant',
+      kind: 'swaps',
+      data: { swaps: offered, applied: false } satisfies SwapsData,
+      content: coachText().swaps(offered.map((s) => `${s.from} → ${s.toName}`).join(', ')),
+    })
+  return answer
+}
+
+/** "Applica" on a swaps card: today's session does those exercises instead. Null when there is no such card. */
+export function applySessionSwaps(sessionId: number, messageId: number) {
+  const row = db
+    .select()
+    .from(coachMessages)
+    .where(and(thread(sessionId), eq(coachMessages.id, messageId)))
+    .get()
+  const session = db.select().from(workoutSessions).where(mineSession(sessionId)).get()
+  if (!row || row.kind !== 'swaps' || !session) return null
+  const data = row.data as SwapsData
+  const swaps = { ...session.swaps }
+  for (const s of data.swaps) {
+    if (s.to === s.slot) delete swaps[String(s.slot)]
+    else swaps[String(s.slot)] = s.to
+  }
+  db.transaction((tx) => {
+    tx.update(workoutSessions)
+      .set({ swaps, updatedAt: sql`(unixepoch())` })
+      .where(mineSession(sessionId))
+      .run()
+    tx.update(coachMessages)
+      .set({ data: { ...data, applied: true } satisfies SwapsData })
+      .where(eq(coachMessages.id, row.id))
+      .run()
+  })
+  return listSessionMessages(sessionId)
+}

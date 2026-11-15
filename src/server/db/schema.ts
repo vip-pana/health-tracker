@@ -411,7 +411,8 @@ export const coachMessages = sqliteTable(
     // proposal = card tracking a draft (see proposalId); review = card with the computed review facts (data);
     // suggestion = a change the coach offered in the chat ({ kind, request } in data), waiting for the user's ok:
     // accepting it starts the draft and turns the row into a proposal card.
-    kind: text('kind', { enum: ['text', 'action', 'proposal', 'review', 'suggestion'] })
+    // swaps = exercises the coach offered to change for one workout session only ({ swaps: [{ slot, to }], applied } in data).
+    kind: text('kind', { enum: ['text', 'action', 'proposal', 'review', 'suggestion', 'swaps'] })
       .notNull()
       .default('text'),
     // Readable text for every kind: it is also what the model sees in the conversation history.
@@ -419,6 +420,8 @@ export const coachMessages = sqliteTable(
     data: text('data', { mode: 'json' }).$type<unknown>(),
     // Set when the message is about a draft (plan or program change) to approve.
     proposalId: integer('proposal_id').references(() => aiProposals.id, { onDelete: 'set null' }),
+    // Set for the talk during a workout (asked from the session screen): its own thread, not in the main chat.
+    sessionId: integer('session_id').references(() => workoutSessions.id, { onDelete: 'cascade' }),
     createdAt: integer('created_at', { mode: 'timestamp' })
       .notNull()
       .default(sql`(unixepoch())`),

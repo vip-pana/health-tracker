@@ -6,7 +6,8 @@ import { IconArrowUp, IconBack, IconCompose, IconHistory, IconMic, IconPlus, Ico
 import { Sheet } from '@/web/components/Sheet'
 import { WAITS, Waiting } from '@/web/components/Waiting'
 import { useVisibleViewport } from '@/web/lib/viewport'
-import { createSpeaker, listen, stopListening, useVoiceAvailable } from '@/web/lib/voice'
+import { stopListening } from '@/web/lib/voice'
+import { streaming, useVoiceTurns } from '@/web/lib/voice-turns'
 import {
   KIND_LABELS,
   STATUS_LABELS,
@@ -251,66 +252,6 @@ function ChatPage() {
   )
 }
 
-// The voice side of the chat (iOS app only): listening, and reading the coach's spoken replies aloud.
-function useVoiceTurns(send: ReturnType<typeof useSendMessage>) {
-  const available = useVoiceAvailable()
-  const [listening, setListening] = useState(false)
-  const [speaking, setSpeaking] = useState(false)
-  const [denied, setDenied] = useState(false)
-  const speaker = useRef<ReturnType<typeof createSpeaker> | null>(null)
-
-  const silence = () => {
-    speaker.current?.stop()
-    speaker.current = null
-  }
-
-  // Each new piece of a spoken reply: complete sentences are queued on the synthesizer right away.
-  useEffect(() => {
-    if (send.isPending) speaker.current?.feed(streaming(send.partial))
-  }, [send.partial, send.isPending])
-
-  // Leaving the chat stops the microphone and the voice.
-  useEffect(
-    () => () => {
-      void stopListening()
-      speaker.current?.stop()
-    },
-    [],
-  )
-
-  return {
-    available,
-    listening,
-    speaking,
-    denied,
-    silence,
-    async listen(onPartial: (text: string) => void) {
-      silence()
-      setDenied(false)
-      setListening(true)
-      try {
-        return await listen(onPartial)
-      } catch (e) {
-        // Permission refused (any other failure just leaves the box as it was).
-        setDenied((e as { code?: string }).code === 'denied')
-        return ''
-      } finally {
-        setListening(false)
-      }
-    },
-    ask(message: string) {
-      silence()
-      const s = createSpeaker(() => {
-        if (speaker.current === s) speaker.current = null
-        setSpeaking(false)
-      })
-      speaker.current = s
-      setSpeaking(true)
-      send.mutate({ message, voice: true }, { onSuccess: (reply) => s.end(streaming(reply)), onError: () => s.stop() })
-    },
-  }
-}
-
 function Welcome({ onPick }: { onPick: (q: string) => void }) {
   return (
     <div className="flex h-full flex-col justify-end gap-4 pb-2">
@@ -336,16 +277,6 @@ function Welcome({ onPick }: { onPick: (q: string) => void }) {
       </div>
     </div>
   )
-}
-
-// The reply while it is written: without the "AZIONE: {...}" line the server turns into a card (also while
-// only its first letters have arrived) and without Markdown emphasis.
-function streaming(text: string) {
-  return text
-    .replace(/\n?\s*AZIONE:[\s\S]*$/, '')
-    .replace(/\n\s*A(Z(I(O(N(E)?)?)?)?)?$/, '')
-    .replace(/\*\*/g, '')
-    .trim()
 }
 
 function Message({ m }: { m: ChatMessage }) {
