@@ -510,9 +510,9 @@ function ExerciseCard({
   const [reps, setReps] = useState(
     String(timed ? (suggestion?.reps ?? target?.repsMax ?? DEFAULT_HOLD_SEC) : (prev?.reps ?? suggestion?.reps ?? target?.repsMax ?? target?.repsMin ?? '')),
   )
-  const [load, setLoad] = useState(String(prev?.loadKg ?? suggestion?.loadKg ?? target?.targetLoadKg ?? ''))
+  const [load, setLoad] = useState(numText(prev?.loadKg ?? suggestion?.loadKg ?? target?.targetLoadKg))
   const [minutes, setMinutes] = useState(String(target?.durationMin ?? ''))
-  const [km, setKm] = useState(String(target?.distanceKm ?? ''))
+  const [km, setKm] = useState(numText(target?.distanceKm))
   const [hr, setHr] = useState('')
   // Cardio: the run timer is going (or paused); saving waits for its "Fine".
   const runKey = `ht.run.${sessionId}.${itemKey(item)}`
@@ -646,7 +646,7 @@ function ExerciseCard({
             // Editing (or nothing to suggest, or weights with no kg yet): reps first and bigger, the load beside it.
             <div className="space-y-1.5">
               {loadMissing && <p className="text-center text-xs font-semibold text-accent-700">{w.pickLoadHint}</p>}
-              <div className="grid grid-cols-[3fr_2fr] gap-2">
+              <div className="grid grid-cols-2 gap-2">
                 <Stepper label={w.reps} value={reps} onChange={setReps} step={1} />
                 <Stepper
                   label={needsLoad ? w.kg : w.kgExtra}
@@ -732,20 +732,29 @@ function ExerciseCard({
   )
 }
 
-// Weights: what was lifted last time, the floor for today ("10 · 10 · 9 × 20 kg").
+// Weights: what was lifted last time, the floor for today. Consecutive sets at the same load form one group
+// ("12 · 12 · 10 × 14 kg"); groups wrap instead of being cut, so every set stays readable.
 function LastTime({ item }: { item: SessionItem }) {
   const sets = item.last?.sets.filter((s) => s.reps != null || s.loadKg != null) ?? []
   if (item.exercise.kind !== 'pesi' || !sets.length) return null
-  const num = (n: number) => n.toLocaleString(intl)
-  const loads = new Set(sets.map((s) => s.loadKg ?? 0))
-  const text =
-    loads.size === 1
-      ? `${sets.map((s) => s.reps ?? '?').join(' · ')}${sets[0]!.loadKg ? ` × ${num(sets[0]!.loadKg)} kg` : ''}`
-      : sets.map((s) => `${s.reps ?? '?'}×${num(s.loadKg ?? 0)}`).join(' · ') + ' kg'
+  const groups: { load: number; reps: (number | null)[] }[] = []
+  for (const s of sets) {
+    const load = s.loadKg ?? 0
+    const last = groups.at(-1)
+    if (last && last.load === load) last.reps.push(s.reps)
+    else groups.push({ load, reps: [s.reps] })
+  }
   return (
-    <p className="truncate text-xs text-neutral-500">
-      {w.lastTime}: <span className="font-semibold text-neutral-700 tabular-nums">{text}</span>
-    </p>
+    <div className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 text-xs text-neutral-500">
+      <span>{w.lastTime}:</span>
+      {groups.map((g, i) => (
+        // Each group ends in "kg": the gap alone tells them apart, a separator would dangle at a line end.
+        <span key={i} className="font-semibold whitespace-nowrap text-neutral-700 tabular-nums">
+          {g.reps.map((r) => r ?? '?').join(' · ')}
+          {g.load ? ` × ${numText(g.load)} kg` : ''}
+        </span>
+      ))}
+    </div>
   )
 }
 
@@ -837,8 +846,8 @@ function SetTrack({ item, onDelete }: { item: SessionItem; onDelete?: (setId: nu
             : exercise.timed
               ? `${s.reps ?? '?'} s`
               : s.reps == null
-                ? `${w.set(i + 1)}${s.loadKg ? ` · ${s.loadKg} kg` : ''}`
-                : `${s.reps}${s.loadKg ? ` × ${s.loadKg} kg` : ` ${w.repsShort}`}`}
+                ? `${w.set(i + 1)}${s.loadKg ? ` · ${numText(s.loadKg)} kg` : ''}`
+                : `${s.reps}${s.loadKg ? ` × ${numText(s.loadKg)} kg` : ` ${w.repsShort}`}`}
           {onDelete && <span className="ml-1.5 text-neutral-400">✕</span>}
         </button>
       ))}
@@ -1031,7 +1040,6 @@ function RunTimer({
       <div className="flex items-end justify-between gap-3">
         <div className="min-w-0">
           <p className="text-[11px] font-bold tracking-wider uppercase">{paused ? r.paused : reached ? r.reached : goalMin ? r.goal(goalMin) : w.minutes}</p>
-          {left !== null && left > 0 && <p className="text-xs font-semibold opacity-70">{r.left(clock(left))}</p>}
         </div>
         <p
           key={ending ? left : 'run'}
@@ -1246,7 +1254,8 @@ function Hold({
   )
 }
 
-const fmt = (n: number) => String(Math.round(n * 100) / 100)
+// A number as the user types it: the locale's decimal separator (12,5 in Italian), no thousands grouping.
+const numText = (n: number | null | undefined) => (n == null ? '' : n.toLocaleString(intl, { maximumFractionDigits: 2, useGrouping: false }))
 
 function Stepper({
   label,
@@ -1269,7 +1278,7 @@ function Stepper({
 }) {
   const bump = (d: number) => {
     const current = parseDecimal(value)
-    onChange(fmt(!current && d > 0 && first ? first : Math.max(0, (current ?? 0) + d)))
+    onChange(numText(!current && d > 0 && first ? first : Math.max(0, (current ?? 0) + d)))
   }
   return (
     <div className={highlight ? 'rounded-2xl bg-neutral-100 p-2 ring-2 ring-accent-600' : 'rounded-2xl bg-neutral-100 p-2'}>
@@ -1278,7 +1287,7 @@ function Stepper({
         <button
           type="button"
           aria-label={w.less(label)}
-          className="flex size-10 shrink-0 items-center justify-center rounded-full bg-neutral-200 text-xl font-bold"
+          className={`flex ${small ? 'size-8' : 'size-10'} shrink-0 items-center justify-center rounded-full bg-neutral-200 text-xl font-bold`}
           onClick={() => bump(-step)}
         >
           −
@@ -1294,16 +1303,15 @@ function Stepper({
             const el = e.currentTarget
             setTimeout(() => el.setSelectionRange(0, el.value.length), 0)
           }}
-          className={
-            small
-              ? 'w-full min-w-0 bg-transparent text-center font-display text-2xl font-extrabold tabular-nums outline-none placeholder:text-neutral-400'
-              : 'w-full min-w-0 bg-transparent text-center font-display text-4xl font-extrabold tabular-nums outline-none placeholder:text-neutral-400'
-          }
+          // Shrinks with the digits so a decimal load (102,5) still fits between the buttons.
+          className={`w-full min-w-0 bg-transparent text-center font-display font-extrabold tabular-nums outline-none placeholder:text-neutral-400 ${
+            small ? (value.length > 4 ? 'text-xl' : 'text-2xl') : value.length > 3 ? 'text-2xl' : 'text-4xl'
+          }`}
         />
         <button
           type="button"
           aria-label={w.more(label)}
-          className="flex size-10 shrink-0 items-center justify-center rounded-full bg-neutral-200 text-xl font-bold"
+          className={`flex ${small ? 'size-8' : 'size-10'} shrink-0 items-center justify-center rounded-full bg-neutral-200 text-xl font-bold`}
           onClick={() => bump(step)}
         >
           +
@@ -1542,8 +1550,8 @@ function setsSummary(c: SessionItem) {
   return loads.length === 0
     ? `${reps} ${w.repsShort}`
     : loads.length === 1
-      ? `${reps} × ${loads[0]} kg`
-      : sets.map((x) => `${x.reps ?? '–'}×${x.loadKg ?? 0}`).join(' · ')
+      ? `${reps} × ${numText(loads[0])} kg`
+      : sets.map((x) => `${x.reps ?? '–'}×${numText(x.loadKg ?? 0)}`).join(' · ')
 }
 
 // What the prescription means, with this exercise's own numbers.
@@ -1563,7 +1571,7 @@ function PrescriptionSheet({ item, onClose }: { item: SessionItem; onClose: () =
     if (p.sets) rows.push([t.training.sets(p.sets), x.sets(p.sets)])
     if (range)
       rows.push(timed ? [`${range} s`, x.hold] : [x.repsKey(range), p.repsMin && p.repsMax && p.repsMin !== p.repsMax ? x.range(p.repsMin, p.repsMax) : x.reps])
-    if (p.targetLoadKg) rows.push([`${p.targetLoadKg} kg`, x.load])
+    if (p.targetLoadKg) rows.push([`${numText(p.targetLoadKg)} kg`, x.load])
     if (p.targetRpe) rows.push([`RPE ${p.targetRpe}`, x.rpe(p.targetRpe, Math.max(0, 10 - p.targetRpe))])
     if (p.restSec) rows.push([`${t.training.target.rest} ${p.restSec}″`, x.rest])
   }

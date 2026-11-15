@@ -260,7 +260,6 @@ export const training = {
       stop: 'Fine',
       paused: 'In pausa',
       goal: (min: number) => `Obiettivo ${min}′`,
-      left: (time: string) => `mancano ${time}`,
       reached: 'Obiettivo raggiunto',
       reachedBody: (min: number) => `${min}′ fatti: puoi rallentare e chiudere.`,
       hint: 'Con Fine i minuti vanno nel campo qui sotto: aggiungi km e FC e salva.',

@@ -254,7 +254,6 @@ export const training: typeof It = {
       stop: 'Finish',
       paused: 'Paused',
       goal: (min) => `Goal ${min}′`,
-      left: (time) => `${time} to go`,
       reached: 'Goal reached',
       reachedBody: (min) => `${min}′ done: you can slow down and wrap up.`,
       hint: 'Finish puts the minutes in the field below: add km and HR and save.',
