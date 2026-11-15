@@ -1,5 +1,17 @@
 # Changelog
 
+## [1.22.0](https://github.com/vip-pana/health-tracker/compare/v1.21.1...v1.22.0) (2026-11-15)
+
+
+### Features
+
+* coach during the workout, coach voice, weights required before a set ([#62](https://github.com/vip-pana/health-tracker/issues/62)) ([9aeb7b7](https://github.com/vip-pana/health-tracker/commit/9aeb7b7e90f0aa752c651bd38f92bbf119639bdc))
+
+
+### Bug Fixes
+
+* decimal loads fit the stepper, last time shows every set, run timer shows one clock ([#64](https://github.com/vip-pana/health-tracker/issues/64)) ([0ce1fca](https://github.com/vip-pana/health-tracker/commit/0ce1fca2a380fd5fbb9aab003aaf67e3d560ad2c))
+
 ## [1.21.1](https://github.com/vip-pana/health-tracker/compare/v1.21.0...v1.21.1) (2026-11-12)
 
 
