@@ -6,8 +6,18 @@ import { db } from '../db/client'
 import { EXERCISE_KINDS, TRAINING_PLACES, exercises, programDays, trainingPrograms, workoutSessions, workoutSets } from '../db/schema'
 import { touchDay } from '../diary'
 import { currentWeight, getProfile, serverToday } from '../profile'
-import { sessionView } from '../session-view'
-import { activeProgramId, createProgram, estimateMinutes, loadProgram, missingExercises, programInput, suggestedDay, writeDays } from '../training'
+import { kmBetween, sessionView } from '../session-view'
+import {
+  activeProgramId,
+  createProgram,
+  estimateMinutes,
+  lastPerformances,
+  loadProgram,
+  missingExercises,
+  programInput,
+  suggestedDay,
+  writeDays,
+} from '../training'
 import { addDays, mondayOf } from '../../shared/nutrition'
 import { levelMinutes, oneRepMax, ACTIVITY_IDS, activityOf, fatigueAlert, sessionKcal, type ExerciseKind } from '../../shared/training'
 import { uid } from '../auth/user'
@@ -36,20 +46,27 @@ const setInput = z.object({
   avgHr: z.number().int().min(30).max(240).nullish(),
   // Program slot the set belongs to (see workout_sets.planned_exercise_id); 0 = off-plan.
   plannedExerciseId: z.number().int().min(0).nullish(),
+  clientId: z.string().min(1).max(64).nullish(),
+  at: z.number().int().positive().nullish(),
 })
+
+// Changes made on the phone with no connection arrive later with the time they were made (ms):
+// that time counts, never one in the future.
+const when = (at?: number | null) => new Date(Math.min(at ?? Date.now(), Date.now()))
+const atInput = z.object({ at: z.number().int().positive().nullish() })
 
 const mineProgram = (id: number) => and(eq(trainingPrograms.userId, uid()), eq(trainingPrograms.id, id))
 const mineSession = (id: number) => and(eq(workoutSessions.userId, uid()), eq(workoutSessions.id, id))
 
 // The training begins ("Inizia", or a first set with the warm-up skipped): the clock starts once,
 // and only now the day becomes a training day. Until then a program day is only a preview.
-function startSession(id: number) {
+function startSession(id: number, at?: number | null) {
   return db.transaction((tx) => {
     const session = tx.select().from(workoutSessions).where(mineSession(id)).get()
     if (!session || session.startedAt) return session
     const started = tx
       .update(workoutSessions)
-      .set({ startedAt: new Date(), updatedAt: sql`(unixepoch())` })
+      .set({ startedAt: when(at), updatedAt: sql`(unixepoch())` })
       .where(mineSession(id))
       .returning()
       .get()!
@@ -320,10 +337,23 @@ export const trainingRoutes = new Hono()
         place: z.enum(TRAINING_PLACES).nullish(),
         // Free session: what kind (corsa, padel…). Ignored with a program day.
         activity: z.enum(ACTIVITY_IDS).nullish(),
+        // Started on the phone with no connection (see workout_sessions.client_id): its id, and when
+        // a free session began.
+        clientId: z.string().min(1).max(64).nullish(),
+        at: z.number().int().positive().nullish(),
       }),
     ),
     (c) => {
-      const { date, programDayId, level, place } = c.req.valid('json')
+      const { date, programDayId, level, place, clientId, at } = c.req.valid('json')
+      // Sent again (the answer got lost on a weak connection): the session made the first time.
+      const sent = clientId
+        ? db
+            .select()
+            .from(workoutSessions)
+            .where(and(eq(workoutSessions.userId, uid()), eq(workoutSessions.clientId, clientId)))
+            .get()
+        : undefined
+      if (sent) return c.json(sent, 200)
       const activity = programDayId ? null : activityOf(c.req.valid('json').activity)
       const day = programDayId
         ? db
@@ -354,7 +384,8 @@ export const trainingRoutes = new Hono()
             level,
             place: place ?? null,
             // A program day opens as a preview: its clock starts with "Inizia". A free session starts now.
-            startedAt: day ? null : new Date(),
+            startedAt: day ? null : when(at),
+            clientId: clientId ?? null,
           })
           .returning()
           .get()
@@ -478,8 +509,8 @@ export const trainingRoutes = new Hono()
     },
   )
   // "Inizia": the session clock starts now (once; starting again keeps the first time).
-  .post('/sessions/:id/start', zValidator('param', idParam), (c) => {
-    const session = startSession(c.req.valid('param').id)
+  .post('/sessions/:id/start', zValidator('param', idParam), zValidator('json', atInput), (c) => {
+    const session = startSession(c.req.valid('param').id, c.req.valid('json').at)
     return session ? c.json(session, 200) : c.json({ error: 'not_found' }, 404)
   })
   .get('/sessions/:id', zValidator('param', idParam), (c) => {
@@ -488,15 +519,24 @@ export const trainingRoutes = new Hono()
   })
   .post('/sessions/:id/sets', zValidator('param', idParam), zValidator('json', setInput), (c) => {
     const { id } = c.req.valid('param')
-    const input = c.req.valid('json')
+    const { at, ...input } = c.req.valid('json')
     if (!db.select({ id: workoutSessions.id }).from(workoutSessions).where(mineSession(id)).get()) return c.json({ error: 'not_found' }, 404)
     if (missingExercises([input.exerciseId])) return c.json({ error: 'exercise_not_found' }, 400)
+    // Sent again after a lost answer: the set is already there.
+    const sent = input.clientId
+      ? db
+          .select()
+          .from(workoutSets)
+          .where(and(eq(workoutSets.userId, uid()), eq(workoutSets.clientId, input.clientId)))
+          .get()
+      : undefined
+    if (sent) return c.json(sent, 200)
     // A set logged without "Inizia" (warm-up skipped): the training has begun.
-    startSession(id)
+    startSession(id, at)
     return c.json(
       db
         .insert(workoutSets)
-        .values({ ...input, userId: uid(), sessionId: id })
+        .values({ ...input, userId: uid(), sessionId: id, createdAt: when(at) })
         .returning()
         .get(),
       201,
@@ -520,11 +560,13 @@ export const trainingRoutes = new Hono()
         durationMin: z.number().min(1).max(600),
         rpe: z.number().min(1).max(10).nullish(),
         notes: z.string().trim().max(2000).nullish(),
+        // When "Termina" was tapped, if the phone sends it later.
+        at: z.number().int().positive().nullish(),
       }),
     ),
     (c) => {
       const { id } = c.req.valid('param')
-      const input = c.req.valid('json')
+      const { at, ...input } = c.req.valid('json')
       const session = db.select().from(workoutSessions).where(mineSession(id)).get()
       if (!session) return c.json({ error: 'not_found' }, 404)
       const kcalEst = estimateKcal(id, session.activity, input.durationMin, input.rpe)
@@ -535,8 +577,9 @@ export const trainingRoutes = new Hono()
           .set({
             ...input,
             kcalEst,
-            startedAt: session.startedAt ?? new Date(),
-            finishedAt: new Date(),
+            startedAt: session.startedAt ?? when(at),
+            // Saving the effort later keeps the time the session ended.
+            finishedAt: session.finishedAt ?? when(at),
             updatedAt: sql`(unixepoch())`,
           })
           .where(mineSession(id))
@@ -563,6 +606,22 @@ export const trainingRoutes = new Hono()
       .get()
     db.transaction((tx) => touchDay(tx, row.date, others ? undefined : 'normale'))
     return c.json({ ok: true }, 200)
+  })
+
+  // What the phone keeps to run a session with no connection (web/lib/offline.ts): the catalog, the
+  // active program, the equipment of each place, the last time of every exercise and the km run in
+  // the week before `date`. Enough to open a program day or a free session and log it offline.
+  .get('/offline/:date', zValidator('param', z.object({ date: isoDate })), (c) => {
+    const { date } = c.req.valid('param')
+    const programId = activeProgramId()
+    return c.json({
+      date,
+      exercises: db.select().from(exercises).where(eq(exercises.userId, uid())).orderBy(asc(exercises.name)).all(),
+      program: programId ? loadProgram(programId) : null,
+      equipmentByPlace: getProfile()?.equipmentByPlace ?? {},
+      last: lastPerformances(),
+      weekKm: kmBetween(addDays(date, -7), addDays(date, -1)),
+    })
   })
 
   // --- progress: weekly volume per muscle, km, records

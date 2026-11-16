@@ -245,6 +245,13 @@ export const training: typeof It = {
     create: 'Create',
   },
 
+  // Workouts logged with no connection (lib/offline.ts).
+  offline: {
+    pending: 'Saved on this phone: it will be sent as soon as you are online.',
+    pendingShort: 'Not sent yet',
+    coachOffline: 'The coach can answer once the session has reached the server: you need a connection.',
+  },
+
   session: {
     notFound: 'Session not found.',
     end: 'End',

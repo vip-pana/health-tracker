@@ -96,6 +96,7 @@ export const it = {
   // Server error codes ({ error: 'code' }) shown to the user, see unwrap() in lib/api.ts.
   errors: {
     status: (status: number) => `Errore ${status}`,
+    offline: 'Nessuna connessione: riprova quando sei online',
     codes: {
       barcode_exists: 'Esiste già un prodotto con questo barcode',
       label_reader_disabled: 'Lettura etichetta non configurata (manca REGOLO_API_KEY)',

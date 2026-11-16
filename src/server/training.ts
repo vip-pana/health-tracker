@@ -241,3 +241,25 @@ export function lastPerformance(exerciseId: number, excludeSessionId?: number) {
     .all()
   return { date: session.date, rpe: session.rpe, sets }
 }
+
+// lastPerformance of every exercise done at least once, by exercise id: what a session opened with no
+// connection shows as "last time" (GET /training/offline).
+export function lastPerformances() {
+  const latest = new Map<number, { id: number; date: string; rpe: number | null }>()
+  const rows = db
+    .selectDistinct({ exerciseId: workoutSets.exerciseId, id: workoutSessions.id, date: workoutSessions.date, rpe: workoutSessions.rpe })
+    .from(workoutSets)
+    .innerJoin(workoutSessions, eq(workoutSessions.id, workoutSets.sessionId))
+    .where(eq(workoutSets.userId, uid()))
+    .orderBy(desc(workoutSessions.date), desc(workoutSessions.id))
+    .all()
+  for (const r of rows) if (!latest.has(r.exerciseId)) latest.set(r.exerciseId, r)
+  const sessionIds = [...new Set([...latest.values()].map((s) => s.id))]
+  const sets = sessionIds.length ? db.select().from(workoutSets).where(inArray(workoutSets.sessionId, sessionIds)).orderBy(asc(workoutSets.id)).all() : []
+  return Object.fromEntries(
+    [...latest].map(([exerciseId, s]) => [
+      String(exerciseId),
+      { date: s.date, rpe: s.rpe, sets: sets.filter((x) => x.sessionId === s.id && x.exerciseId === exerciseId) },
+    ]),
+  )
+}

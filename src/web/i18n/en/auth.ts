@@ -182,7 +182,7 @@ export const auth: typeof It = {
           text: ': your IP address, used only to limit failed sign-in attempts (kept in memory for 15 minutes); the sign-in session (stored encrypted); if you turn on notifications, the address of your device’s notification service and the reminder times you choose.',
         },
       ],
-      note: 'There is no advertising, no browsing analytics, no tracking and no profiling cookies: the app stores on your device only the session and your preferences (theme, sounds), which it needs to work.',
+      note: 'There is no advertising, no browsing analytics, no tracking and no profiling cookies: the app stores on your device only the session, your preferences (theme, sounds) and a copy of your training and profile data, so it also works with no connection; the copy is removed when you sign out.',
     },
     why: {
       title: 'Why, and on what basis',

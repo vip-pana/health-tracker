@@ -185,7 +185,7 @@ export const auth = {
           text: ': l’indirizzo IP, usato solo per limitare i tentativi di accesso sbagliati (tenuto in memoria 15 minuti); la sessione di accesso (salvata cifrata); se attivi le notifiche, l’indirizzo del servizio di notifica del tuo dispositivo e gli orari dei promemoria che scegli.',
         },
       ],
-      note: 'Non ci sono pubblicità, statistiche di navigazione, tracciamento né cookie di profilazione: l’app salva nel tuo dispositivo solo la sessione e le preferenze (tema, suoni), che servono a farla funzionare.',
+      note: 'Non ci sono pubblicità, statistiche di navigazione, tracciamento né cookie di profilazione: l’app salva nel tuo dispositivo solo la sessione, le preferenze (tema, suoni) e una copia dei dati di allenamento e del profilo, per funzionare anche senza connessione; la copia sparisce quando esci dall’account.',
     },
     why: {
       title: 'Perché e su che base',

@@ -10,6 +10,7 @@ import { WhatsNew } from '@/web/components/WhatsNew'
 import { InstallSheet } from '@/web/components/InstallApp'
 import { installHintDue, postponeInstallHint } from '@/web/lib/install'
 import { t } from '@/web/lib/i18n'
+import { useOfflineReady } from '@/web/lib/training'
 
 // `also`: other paths that light this item up (the shopping list lives under Piano).
 type NavItem = { to: string; label: string; Icon: ComponentType<{ className?: string }>; exact?: boolean; also?: string[] }
@@ -76,6 +77,8 @@ function AppLayout() {
   const neutral = isAreaNeutral(path)
   const section = neutral ? lastSection() : sectionOf(path)
   const profile = useProfile()
+  // The workout also runs with no connection (gyms often have none): keep what it needs on the phone.
+  useOfflineReady()
 
   useEffect(() => {
     if (!neutral) rememberSection(section)

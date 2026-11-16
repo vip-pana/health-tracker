@@ -40,6 +40,9 @@ export default defineConfig(({ mode }) => ({
         ],
       },
       workbox: {
+        // The whole app is kept by the service worker: it opens with no connection, and the workout runs
+        // offline (lib/offline.ts). Fonts: only the Latin subsets (Italian and English).
+        globPatterns: ['**/*.{js,css,html}', '**/*-latin-*.woff2'],
         navigateFallbackDenylist: [/^\/api/],
         // Web Push for the rest timer (public/push-sw.js).
         importScripts: ['/push-sw.js'],

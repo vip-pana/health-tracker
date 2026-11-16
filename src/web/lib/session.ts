@@ -17,7 +17,9 @@ export function saveSession(token: string) {
 }
 
 // Per-account things this device remembers: forgotten with the session, so the next account starts clean.
-const PER_ACCOUNT = ['onboarding-skipped', 'section']
+// `ht.cache` is the saved query cache (lib/persist.ts). Workouts logged offline and not sent yet
+// (`ht.outbox`, lib/offline.ts) stay: they know their account and wait for it to sign in again.
+const PER_ACCOUNT = ['onboarding-skipped', 'section', 'ht.cache']
 
 export function forgetSession() {
   try {

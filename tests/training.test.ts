@@ -313,6 +313,75 @@ describe('training API', () => {
     expect((await req('PUT', `/training/exercises/${incline}/bench-angle`, { deg: 90 })).status).toBe(400)
   })
 
+  test('offline: changes sent later keep their time and count once when sent twice', async () => {
+    const squat = exId('Squat con bilanciere')
+    const prog = await json<{ id: number }>(
+      req('POST', '/training/programs', { name: 'P', days: [{ name: 'Gambe', exercises: [{ exerciseId: squat, sets: 3, repsMin: 5, repsMax: 8 }] }] }),
+    )
+    const dayId = (await json<{ days: { id: number }[] }>(req('GET', `/training/programs/${prog.id}`))).days[0]!.id
+    const t0 = Date.now() - 2 * 3600_000
+    type Session = { id: number; clientId: string | null; startedAt: string | null; finishedAt: string | null }
+    const body = { date: '2026-10-26', programDayId: dayId, clientId: 'sess-1' }
+    const made = await req('POST', '/training/sessions', body)
+    expect(made.status).toBe(201)
+    const s = (await made.json()) as Session
+    expect(s.clientId).toBe('sess-1')
+    // The answer got lost and the phone sends it again: same session, no second one.
+    const again = await req('POST', '/training/sessions', body)
+    expect(again.status).toBe(200)
+    expect(((await again.json()) as Session).id).toBe(s.id)
+
+    // "Inizia", a set and "Termina" tapped two hours ago: those times, not the time they arrive.
+    const begun = await json<Session>(req('POST', `/training/sessions/${s.id}/start`, { at: t0 }))
+    expect(new Date(begun.startedAt!).getTime()).toBe(Math.floor(t0 / 1000) * 1000)
+    const set = { exerciseId: squat, reps: 5, loadKg: 100, plannedExerciseId: squat, clientId: 'set-1', at: t0 + 600_000 }
+    const first = await req('POST', `/training/sessions/${s.id}/sets`, set)
+    expect(first.status).toBe(201)
+    const firstSet = (await first.json()) as { id: number; createdAt: string }
+    expect(new Date(firstSet.createdAt).getTime()).toBe(Math.floor((t0 + 600_000) / 1000) * 1000)
+    const second = await req('POST', `/training/sessions/${s.id}/sets`, set)
+    expect(second.status).toBe(200)
+    expect(((await second.json()) as { id: number }).id).toBe(firstSet.id)
+    type View = { items: { sets: unknown[] }[] }
+    expect((await json<View>(req('GET', `/training/sessions/${s.id}`))).items[0]!.sets).toHaveLength(1)
+
+    const done = await json<Session>(req('POST', `/training/sessions/${s.id}/finish`, { durationMin: 45, at: t0 + 2700_000 }))
+    expect(new Date(done.finishedAt!).getTime()).toBe(Math.floor((t0 + 2700_000) / 1000) * 1000)
+    // The effort saved afterwards keeps the time the session ended.
+    expect((await json<Session>(req('POST', `/training/sessions/${s.id}/finish`, { durationMin: 45, rpe: 7 }))).finishedAt).toBe(done.finishedAt)
+    // A time in the future counts as now.
+    const later = await json<Session>(
+      req('POST', '/training/sessions', { date: '2026-10-27', activity: 'corsa', clientId: 'sess-2', at: Date.now() + 3600_000 }),
+    )
+    expect(new Date(later.startedAt!).getTime()).toBeLessThanOrEqual(Date.now())
+  })
+
+  test('offline pack: catalog, active program, equipment and the last time of every exercise', async () => {
+    const squat = exId('Squat con bilanciere')
+    const bench = exId('Panca piana con bilanciere')
+    await req('POST', '/training/programs', { name: 'P', days: [{ name: 'A', exercises: [{ exerciseId: squat, sets: 3, repsMin: 5, repsMax: 8 }] }] })
+    const old = await json<{ id: number }>(req('POST', '/training/sessions', { date: '2026-10-20', activity: 'pesi' }))
+    await req('POST', `/training/sessions/${old.id}/sets`, { exerciseId: squat, reps: 5, loadKg: 90 })
+    await req('POST', `/training/sessions/${old.id}/finish`, { durationMin: 40, rpe: 8 })
+    const recent = await json<{ id: number }>(req('POST', '/training/sessions', { date: '2026-10-22', activity: 'pesi' }))
+    for (const loadKg of [100, 102.5]) await req('POST', `/training/sessions/${recent.id}/sets`, { exerciseId: squat, reps: 5, loadKg })
+    await req('POST', `/training/sessions/${recent.id}/sets`, { exerciseId: bench, reps: 8, loadKg: 60 })
+
+    type Pack = {
+      exercises: { id: number }[]
+      program: { days: { name: string }[] } | null
+      last: Record<string, { date: string; sets: { loadKg: number }[] }>
+      weekKm: number
+    }
+    const pack = await json<Pack>(req('GET', '/training/offline/2026-10-24'))
+    expect(pack.exercises.some((e) => e.id === squat)).toBe(true)
+    expect(pack.program?.days.map((d) => d.name)).toEqual(['A'])
+    // The latest session with the exercise, only its own sets.
+    expect(pack.last[String(squat)]).toMatchObject({ date: '2026-10-22', sets: [{ loadKg: 100 }, { loadKg: 102.5 }] })
+    expect(pack.last[String(bench)]!.sets).toHaveLength(1)
+    expect(pack.weekKm).toBe(0)
+  })
+
   test('validation', async () => {
     expect((await req('POST', '/training/programs', { name: 'X', days: [] })).status).toBe(400)
     expect((await req('POST', '/training/programs', { name: 'X', days: [{ name: 'A', exercises: [{ exerciseId: 999999 }] }] })).status).toBe(400)

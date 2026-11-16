@@ -333,9 +333,12 @@ export const workoutSessions = sqliteTable(
     // first logged set); free sessions start when created. Null = not started yet.
     startedAt: integer('started_at', { mode: 'timestamp' }),
     finishedAt: integer('finished_at', { mode: 'timestamp' }),
+    // Made by the phone with no connection and sent later (web/lib/offline.ts): sending it again
+    // returns the same row instead of a second one.
+    clientId: text('client_id'),
     ...timestamps(),
   },
-  (t) => [index('workout_sessions_user_date').on(t.userId, t.date)],
+  (t) => [index('workout_sessions_user_date').on(t.userId, t.date), uniqueIndex('workout_sessions_user_client').on(t.userId, t.clientId)],
 )
 
 export const workoutSets = sqliteTable(
@@ -358,11 +361,17 @@ export const workoutSets = sqliteTable(
     // in its place; 0 for exercises added off-plan; null for sets logged before 2026-11-02 (matched
     // by exercise). Keeps an exercise done twice in one session (off-plan and as a swap) as two cards.
     plannedExerciseId: integer('planned_exercise_id'),
+    // Logged with no connection and sent later: see workout_sessions.client_id.
+    clientId: text('client_id'),
     createdAt: integer('created_at', { mode: 'timestamp' })
       .notNull()
       .default(sql`(unixepoch())`),
   },
-  (t) => [index('workout_sets_session').on(t.sessionId), index('workout_sets_exercise').on(t.exerciseId)],
+  (t) => [
+    index('workout_sets_session').on(t.sessionId),
+    index('workout_sets_exercise').on(t.exerciseId),
+    uniqueIndex('workout_sets_user_client').on(t.userId, t.clientId),
+  ],
 )
 
 export type Exercise = typeof exercises.$inferSelect

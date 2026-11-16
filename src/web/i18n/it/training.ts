@@ -251,6 +251,13 @@ export const training = {
     create: 'Crea',
   },
 
+  // Workouts logged with no connection (lib/offline.ts).
+  offline: {
+    pending: 'Salvato sul telefono: lo invio appena c’è connessione.',
+    pendingShort: 'Da inviare',
+    coachOffline: 'Il coach risponde quando la sessione è arrivata al server: serve la connessione.',
+  },
+
   session: {
     notFound: 'Sessione non trovata.',
     end: 'Fine',

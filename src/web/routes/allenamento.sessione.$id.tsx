@@ -18,6 +18,8 @@ import { go as goSound, isMuted, setMuted, tick, unlockAudio } from '@/web/lib/s
 import { buzz } from '@/web/lib/haptics'
 import { holdOverrun } from '@/web/lib/workout-prefs'
 import { cancelTimerPush, enablePush, pushEnabled, pushSupported, scheduleTimerPush } from '@/web/lib/push'
+import { useOutbox, useRealId } from '@/web/lib/offline'
+import { PendingSync } from '@/web/components/PendingSync'
 import {
   progressionNote,
   sessionLabel,
@@ -78,6 +80,13 @@ function SessionPage() {
   const id = Number(Route.useParams().id)
   const { data, isLoading, error } = useSession(id)
   useFullScreen()
+  // Started offline (negative id): once the server has it, the page moves to its real address
+  // (same screen, same state: only the id changes).
+  const real = useRealId(id)
+  const navigate = useNavigate()
+  useEffect(() => {
+    if (real !== id) void navigate({ to: '/allenamento/sessione/$id', params: { id: String(real) }, replace: true, viewTransition: false })
+  }, [id, real, navigate])
 
   if (isLoading)
     return (
@@ -148,6 +157,7 @@ function Story({ view }: { view: SessionView }) {
   const routineDone = useRoutineDone(session.id)
   const remove = useDeleteSession()
   const navigate = useNavigate()
+  const { pending } = useOutbox()
   // The card the running rest belongs to (story index), -1 when none.
   const restCard = rest ? cards.findIndex((c) => itemKey(c) === rest.key) : -1
   const restAt = restCard >= 0 ? pre + restCard : -1
@@ -209,7 +219,11 @@ function Story({ view }: { view: SessionView }) {
           {rest && restAt >= 0 && restAt !== active ? (
             <RestPill until={rest.until} name={cards[restAt - pre]!.exercise.name} onClick={() => go(restAt)} />
           ) : (
-            <p className="min-w-0 flex-1 truncate text-xs font-bold tracking-wider uppercase">{sessionLabel(session)}</p>
+            <p className="flex min-w-0 flex-1 items-center gap-1.5 text-xs font-bold tracking-wider uppercase">
+              {/* Changes kept on the phone, not sent yet (no connection): the closing card says it in words. */}
+              {pending > 0 && <span role="img" aria-label={t.training.offline.pendingShort} className="size-2 shrink-0 rounded-full bg-amber-500" />}
+              <span className="truncate">{sessionLabel(session)}</span>
+            </p>
           )}
           {finished ? (
             <span className="text-xs font-semibold text-neutral-500 capitalize">{formatDay(session.date)}</span>
@@ -346,7 +360,15 @@ function Story({ view }: { view: SessionView }) {
         )}
       </div>
 
-      {coach && <SessionCoach sessionId={session.id} exercise={onScreen && { id: onScreen.id, name: onScreen.name }} onClose={() => setCoach(false)} />}
+      {coach &&
+        (session.id > 0 ? (
+          <SessionCoach sessionId={session.id} exercise={onScreen && { id: onScreen.id, name: onScreen.name }} onClose={() => setCoach(false)} />
+        ) : (
+          // Started offline and not on the server yet: the coach has nothing to read.
+          <Sheet title={w.coach.title} onClose={() => setCoach(false)}>
+            <p>{t.training.offline.coachOffline}</p>
+          </Sheet>
+        ))}
       {adding && (
         <Sheet title={w.offPlan} onClose={() => setAdding(false)}>
           <ExercisePicker
@@ -496,7 +518,7 @@ function ExerciseCard({
 }) {
   const { exercise, target, suggestion, sets, original, missing } = item
   const add = useAddSet(sessionId)
-  const remove = useDeleteSet()
+  const remove = useDeleteSet(sessionId)
   const [swapping, setSwapping] = useState(false)
   const [explain, setExplain] = useState(false)
   const [musclesOpen, setMusclesOpen] = useState(false)
@@ -1477,6 +1499,7 @@ function FinishCard({ view, cards, onAdd }: { view: SessionView; cards: SessionI
           {w.left(cards.length - doneCount)}: {w.leftHint}
         </p>
       )}
+      <PendingSync />
       {finish.error && <p className="text-sm text-red-600">{finish.error.message}</p>}
 
       <div className="mt-auto space-y-2">
@@ -1549,6 +1572,7 @@ function SessionSummary({ view, cards, onEditEffort }: { view: SessionView; card
         )}
         <Metric value={session.kcalEst ? Math.round(session.kcalEst) : '—'} label={w.kcal} />
       </div>
+      <PendingSync />
       <button type="button" onClick={onEditEffort} className="block w-full rounded-2xl bg-neutral-100 p-3 text-left">
         <Effort rpe={session.rpe} />
       </button>

@@ -90,6 +90,7 @@ export const en: Messages = {
   },
   errors: {
     status: (status: number) => `Error ${status}`,
+    offline: 'No connection: try again when you are online',
     codes: {
       barcode_exists: 'A product with this barcode already exists',
       label_reader_disabled: 'Label reading not set up (REGOLO_API_KEY missing)',

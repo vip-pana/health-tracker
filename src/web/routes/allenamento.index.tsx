@@ -26,6 +26,7 @@ import {
   weekdayName,
 } from '@/web/lib/training'
 import { prefetch } from '@/web/lib/query'
+import { PendingSync } from '@/web/components/PendingSync'
 
 const w = t.training.home
 
@@ -63,6 +64,7 @@ function TrainingHome() {
 
   return (
     <Screen title={w.title} action={programLink}>
+      <PendingSync />
       {open ? (
         <InProgress session={open} />
       ) : done.length && !again ? (

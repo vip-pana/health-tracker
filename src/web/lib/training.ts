@@ -1,7 +1,11 @@
+import { useEffect } from 'react'
 import { queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { InferRequestType, InferResponseType } from 'hono/client'
-import { api, unwrap } from './api'
+import { api, OfflineError, unwrap } from './api'
 import { useProfile } from './profile'
+import { todayISO } from './diary'
+import { prefetch } from './query'
+import { anyPending, clientId, pendingFor, perform, readOffline, realId, startSync, tempId, todayFromCache } from './offline'
 import { intl, t as text } from './i18n'
 import { effortStep } from '@/shared/effort'
 import type { Drill, RoutineTip } from '@/shared/routines'
@@ -17,14 +21,26 @@ export type TrainingToday = InferResponseType<(typeof t.today)[':date']['$get'],
 export type SessionView = InferResponseType<(typeof t.sessions)[':id']['$get'], 200>
 export type SessionItem = SessionView['items'][number]
 export type SetInput = InferRequestType<(typeof t.sessions)[':id']['sets']['$post']>['json']
+export type StartInput = InferRequestType<typeof t.sessions.$post>['json']
+export type FinishInput = InferRequestType<(typeof t.sessions)[':id']['finish']['$post']>['json']
+export type OfflinePack = InferResponseType<(typeof t.offline)[':date']['$get'], 200>
 
 const id = (n: number) => ({ param: { id: String(n) } })
 
+// The whole catalog, searched here (it is also there offline).
+const exercisesQuery = () =>
+  queryOptions({
+    queryKey: ['training', 'exercises'],
+    networkMode: 'always',
+    queryFn: ({ queryKey, signal }) => readOffline(queryKey, signal, async (init) => unwrap(await t.exercises.$get({ query: {} }, { init }))),
+  })
 export const useExercises = (q: string) =>
   useQuery({
-    queryKey: ['training', 'exercises', q],
-    queryFn: async () => unwrap(await t.exercises.$get({ query: { q } })),
-    placeholderData: (prev) => prev,
+    ...exercisesQuery(),
+    select: (all) => {
+      const term = q.trim().toLowerCase()
+      return term ? all.filter((e) => e.name.toLowerCase().includes(term)) : all
+    },
   })
 
 export const programsQuery = () => queryOptions({ queryKey: ['training', 'programs'], queryFn: async () => unwrap(await t.programs.$get()) })
@@ -33,12 +49,75 @@ export const usePrograms = () => useQuery(programsQuery())
 export const useProgram = (programId: number) =>
   useQuery({ queryKey: ['training', 'program', programId], queryFn: async () => unwrap(await t.programs[':id'].$get(id(programId))) })
 
+// Offline: changes still to send are already in the cached copy; a day never loaded starts from the last one kept.
 export const trainingTodayQuery = (date: string) =>
-  queryOptions({ queryKey: ['training', 'today', date], queryFn: async () => unwrap(await t.today[':date'].$get({ param: { date } })) })
+  queryOptions({
+    queryKey: ['training', 'today', date],
+    networkMode: 'always',
+    queryFn: ({ queryKey, signal }) =>
+      readOffline(queryKey, signal, async (init) => unwrap(await t.today[':date'].$get({ param: { date } }, { init })), {
+        local: anyPending(),
+        fallback: () => todayFromCache(date),
+      }),
+  })
 export const useTrainingToday = (date: string) => useQuery(trainingTodayQuery(date))
 
+// A session started offline (negative id) lives only here until the server has it.
 export const useSession = (sessionId: number) =>
-  useQuery({ queryKey: ['training', 'session', sessionId], queryFn: async () => unwrap(await t.sessions[':id'].$get(id(sessionId))) })
+  useQuery({
+    queryKey: ['training', 'session', sessionId],
+    networkMode: 'always',
+    queryFn: ({ queryKey, signal }) =>
+      readOffline(
+        queryKey,
+        signal,
+        async (init) => {
+          if (realId(sessionId) < 0) throw new Error(text.training.session.notFound)
+          return unwrap(await t.sessions[':id'].$get(id(realId(sessionId)), { init }))
+        },
+        { local: pendingFor(sessionId) || realId(sessionId) < 0 },
+      ),
+  })
+
+// What a session needs to start with no connection (lib/offline.ts).
+const offlinePackQuery = () =>
+  queryOptions({
+    queryKey: ['training', 'offline'],
+    networkMode: 'always',
+    staleTime: 5 * 60_000,
+    queryFn: ({ queryKey, signal }) =>
+      readOffline(queryKey, signal, async (init) => unwrap(await t.offline[':date'].$get({ param: { date: todayISO() } }, { init }))),
+  })
+
+/**
+ * Keeps on the phone what a workout needs when the gym has no connection: the offline pack (refreshed
+ * with every training change), Oggi, the catalog and the photos of the program's exercises; and
+ * starts sending what was logged offline. Mounted once by the app layout.
+ */
+export function useOfflineReady() {
+  const { data } = useQuery({ ...offlinePackQuery(), notifyOnChangeProps: ['data'] })
+  useEffect(() => {
+    startSync()
+    prefetch(trainingTodayQuery(todayISO()))
+    prefetch(exercisesQuery())
+  }, [])
+  useEffect(() => {
+    if (data) cachePhotos(data)
+  }, [data])
+}
+
+// The service worker keeps exercise photos once fetched (vite.config.ts): fetch the program's now.
+const photosAsked = new Set<string>()
+function cachePhotos(pack: OfflinePack) {
+  if (!navigator.serviceWorker?.controller) return
+  for (const day of pack.program?.days ?? [])
+    for (const { exercise } of day.exercises) {
+      const media = exercise.media
+      if (!media || photosAsked.has(media)) continue
+      photosAsked.add(media)
+      for (const i of [0, 1]) void fetch(`/exercises/${media}/${i}.${media.startsWith('ek-') ? 'png' : 'jpg'}`).catch(() => {})
+    }
+}
 
 export const trainingStatsQuery = (from: string, to: string) =>
   queryOptions({ queryKey: ['training', 'stats', from, to], queryFn: async () => unwrap(await t.stats.$get({ query: { from, to } })) })
@@ -69,41 +148,48 @@ export const useActivateProgram = () => useTrainingMutation(async (programId: nu
 
 export const useDeleteProgram = () => useTrainingMutation(async (programId: number) => unwrap(await t.programs[':id'].$delete(id(programId))))
 
-export const useStartSession = () =>
-  useTrainingMutation(async (json: InferRequestType<typeof t.sessions.$post>['json']) => unwrap(await t.sessions.$post({ json })))
+// Session changes go through lib/offline.ts: made here at once, sent when the server answers. They
+// resolve right away (no network wait), so `networkMode: 'always'` (React Query would pause them offline).
+const useSessionChange = <V>(fn: (v: V) => void) => useMutation({ networkMode: 'always', mutationFn: async (v: V) => fn(v) })
+
+// Starts here (offline pack), else on the server (no pack yet, or a day the pack does not know).
+export function useStartSession() {
+  const qc = useQueryClient()
+  return useMutation({
+    networkMode: 'always',
+    mutationFn: async (input: StartInput): Promise<{ id: number }> => {
+      const json = { ...input, clientId: clientId(), at: Date.now() }
+      const sessionId = tempId()
+      try {
+        perform({ kind: 'create', sessionId, json })
+        return { id: sessionId }
+      } catch (e) {
+        if (!(e instanceof OfflineError)) throw e
+      }
+      const row = unwrap(await t.sessions.$post({ json }))
+      await Promise.all(['training', 'day', 'history', 'progress'].map((k) => qc.invalidateQueries({ queryKey: [k] })))
+      return row
+    },
+  })
+}
 
 // An activity done outside the app, logged afterwards as a finished session.
 export const useLogActivity = () =>
   useTrainingMutation(async (json: InferRequestType<(typeof t.sessions)['log']['$post']>['json']) => unwrap(await t.sessions.log.$post({ json })))
 
 export const useAddSet = (sessionId: number) =>
-  useTrainingMutation(async (json: SetInput) => unwrap(await t.sessions[':id'].sets.$post({ ...id(sessionId), json })))
+  useSessionChange((json: SetInput) => perform({ kind: 'addSet', sessionId, setId: tempId(), json: { ...json, clientId: clientId(), at: Date.now() } }))
 
-export const useDeleteSet = () => useTrainingMutation(async (setId: number) => unwrap(await t.sets[':id'].$delete(id(setId))))
+export const useDeleteSet = (sessionId: number) => useSessionChange((setId: number) => perform({ kind: 'deleteSet', sessionId, setId }))
 
 // "Inizia" on a program day opened as a preview: the session clock starts.
-export const useBeginSession = (sessionId: number) => useTrainingMutation(async () => unwrap(await t.sessions[':id'].start.$post(id(sessionId))))
+export const useBeginSession = (sessionId: number) => useSessionChange(() => perform({ kind: 'begin', sessionId, at: Date.now() }))
 
 export const useFinishSession = (sessionId: number) =>
-  useTrainingMutation(async (json: InferRequestType<(typeof t.sessions)[':id']['finish']['$post']>['json']) =>
-    unwrap(await t.sessions[':id'].finish.$post({ ...id(sessionId), json })),
-  )
+  useSessionChange((json: Omit<FinishInput, 'at'>) => perform({ kind: 'finish', sessionId, json: { ...json, at: Date.now() } }))
 
-// Deleting a session drops it from Oggi right away (no "in corso" card lingering while it refetches).
-export function useDeleteSession() {
-  const qc = useQueryClient()
-  return useMutation({
-    mutationFn: async (sessionId: number) => unwrap(await t.sessions[':id'].$delete(id(sessionId))),
-    onMutate: async (sessionId) => {
-      await qc.cancelQueries({ queryKey: ['training', 'today'] })
-      qc.setQueriesData<TrainingToday>({ queryKey: ['training', 'today'] }, (d) => d && { ...d, sessions: d.sessions.filter((s) => s.id !== sessionId) })
-    },
-    onSettled: (_r, _e, sessionId) => {
-      qc.removeQueries({ queryKey: ['training', 'session', sessionId] })
-      return Promise.all(['training', 'day', 'history', 'progress'].map((k) => qc.invalidateQueries({ queryKey: [k] })))
-    },
-  })
-}
+// Gone from Oggi and the cache at once.
+export const useDeleteSession = () => useSessionChange((sessionId: number) => perform({ kind: 'deleteSession', sessionId }))
 
 // "3×6–10 @ 60 kg · rec 90 s" / "30 min · 5 km · 6:00/km · Z2"
 type Prescribed = {
@@ -185,14 +271,10 @@ export function weekdayName(n: number, width: 'long' | 'short' = 'long') {
 export const capitalize = (s: string) => s.charAt(0).toLocaleUpperCase(intl) + s.slice(1)
 
 export const useSwap = (sessionId: number) =>
-  useTrainingMutation(async (json: InferRequestType<(typeof t.sessions)[':id']['swap']['$put']>['json']) =>
-    unwrap(await t.sessions[':id'].swap.$put({ ...id(sessionId), json })),
-  )
+  useSessionChange((json: { plannedExerciseId: number; exerciseId: number | null }) => perform({ kind: 'swap', sessionId, ...json }))
 
 export const useRoutineDone = (sessionId: number) =>
-  useTrainingMutation(async (json: InferRequestType<(typeof t.sessions)[':id']['routine']['$put']>['json']) =>
-    unwrap(await t.sessions[':id'].routine.$put({ ...id(sessionId), json })),
-  )
+  useSessionChange((json: { part: 'warmup' | 'cooldown'; done: boolean }) => perform({ kind: 'routine', sessionId, ...json }))
 
 export type Resolved = { name: string; insteadOf: string | null; missing: boolean }
 

@@ -21,6 +21,10 @@ const config: CapacitorConfig = {
   ios: {
     // The page draws under the status bar and the home indicator, like the PWA (it uses env(safe-area-inset-*)).
     contentInset: 'never',
+    // WKWebView runs service workers only for App-Bound Domains (WKAppBoundDomains in Info.plist:
+    // nunmollapp.com, localhost for offline.html, the tailnet for `app:dev`). With the PWA's service
+    // worker the app opens with no connection and the workout runs offline (lib/offline.ts).
+    limitsNavigationsToAppBoundDomains: true,
   },
   plugins: {
     // The webview shrinks above the keyboard, so the chat's visualViewport sizing keeps working.

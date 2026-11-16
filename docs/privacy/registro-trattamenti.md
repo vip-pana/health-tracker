@@ -21,7 +21,7 @@ Progetto personale, gratuito, per persone invitate. Nessun responsabile della pr
 | Destinatari (responsabili) | Resend, Inc. (USA) — invio delle email dell'app (codici per entrare, iscriversi, eliminare l'account): riceve indirizzo e testo; clausole contrattuali standard. Google (solo per chi sceglie "Continua con Google": verifica dell'identità, riceviamo email e identificativo dell'account, tabella `user_identities`). Cloudflare, Inc. — rete, HTTPS, protezione, tunnel, DNS; backup cifrati su R2 (cifrati prima dell'invio: Cloudflare non li legge). Regolo.ai — modello AI del coach, server UE, nessuna conservazione dopo la risposta. |
 | Trasferimenti extra-UE | Cloudflare (USA): EU-US Data Privacy Framework e clausole contrattuali standard (DPA incluso nei termini Cloudflare). |
 | Conservazione | Finché l'account esiste. Eliminazione: subito dal database; dai backup entro 30 giorni (R2 30 giorni, locali 14). Sessioni: 180 giorni dall'ultimo uso. |
-| Dove | Server domestico del titolare in Italia (`victus`, Docker), raggiungibile tramite Cloudflare Tunnel; amministrazione solo via Tailscale. |
+| Dove | Server domestico del titolare in Italia (`victus`, Docker), raggiungibile tramite Cloudflare Tunnel; amministrazione solo via Tailscale. Sul dispositivo dell'utente (dal 2026-11-16): una copia dei dati di allenamento, profilo e account e le modifiche all'allenamento non ancora inviate, per usare l'app senza connessione; la copia si cancella all'uscita dall'account. |
 
 ## Trattamento: sicurezza
 

@@ -13,9 +13,24 @@ const API_URL = (import.meta.env.VITE_API_URL ?? '').replace(/\/$/, '')
 /** Where the web app lives, for links meant for other people (invites): the server, also from the iOS app. */
 export const webAppUrl = () => API_URL || location.origin
 
+/** No answer from the server: no connection, or one so weak the request gave up (see lib/offline.ts). */
+export class OfflineError extends Error {
+  constructor() {
+    super(t.errors.offline)
+  }
+}
+
 // A 401 outside /auth means the session is gone (logged out elsewhere, expired): back to the login page.
 const fetchWithSession = async (input: RequestInfo | URL, init?: RequestInit) => {
-  const res = await fetch(input, init)
+  let res: Response
+  try {
+    res = await fetch(input, init)
+  } catch (e) {
+    // fetch only throws when no answer came back (offline, DNS, timeout): a server error is a response.
+    // A request the page cancelled stays an AbortError for React Query; a timeout (lib/offline.ts) is offline.
+    if (e instanceof DOMException && e.name === 'AbortError') throw e
+    throw new OfflineError()
+  }
   if (res.status === 401 && !String(input instanceof Request ? input.url : input).includes('/api/auth/')) {
     forgetSession()
     if (!location.pathname.startsWith('/accedi')) location.assign('/accedi')
@@ -34,7 +49,7 @@ export const api = hc<AppType>(`${API_URL}/`, {
 }).api
 
 // Hono RPC types every status a route can return; keep only the 2xx body and throw on the rest.
-type SuccessBody<R> = R extends { ok: false } ? never : R extends { json(): Promise<infer T> } ? T : never
+export type SuccessBody<R> = R extends { ok: false } ? never : R extends { json(): Promise<infer T> } ? T : never
 
 export async function unwrap<R extends { ok: boolean; status: number; json(): Promise<unknown> }>(res: R): Promise<SuccessBody<R>> {
   if (!res.ok) {
