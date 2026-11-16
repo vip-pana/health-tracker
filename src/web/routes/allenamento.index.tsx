@@ -145,6 +145,7 @@ function DoneSummary({
 }) {
   const s = sessions.at(-1)!
   const kcal = sessions.reduce((sum, x) => sum + (x.kcalEst ?? 0), 0)
+  const sets = sessions.reduce((sum, x) => sum + x.setCount, 0)
   return (
     <>
       <div className="space-y-4 rounded-3xl bg-neutral-50 p-5">
@@ -152,9 +153,10 @@ function DoneSummary({
         <p className="font-display text-4xl leading-none font-extrabold uppercase">
           {sessions.length > 1 ? t.training.sessions(sessions.length) : sessionLabel(s)}
         </p>
-        <div className="grid grid-cols-3 gap-3">
+        {/* Runs and walks have no sets: the count shows only when there is one. */}
+        <div className={`grid gap-3 ${sets ? 'grid-cols-3' : 'grid-cols-2'}`}>
           <Metric value={Math.round(sessions.reduce((sum, x) => sum + (x.durationMin ?? 0), 0))} unit="min" label={t.training.durationLabel} />
-          <Metric value={sessions.reduce((sum, x) => sum + x.setCount, 0)} label={t.training.setsLabel} />
+          {sets > 0 && <Metric value={sets} label={t.training.setsLabel} />}
           <Metric value={kcal ? Math.round(kcal) : '—'} label={w.kcalEst} />
         </div>
         <Effort rpe={s.rpe} />

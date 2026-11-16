@@ -127,7 +127,7 @@ export const nutrition: typeof It = {
 
   shopping: {
     title: 'Shopping',
-    noPlan: 'The shopping list comes from your meal plan: once you have an active one, you’ll find it here.',
+    noPlan: 'With an active meal plan, you’ll also find here everything its meals need.',
     wholeWeek: 'Whole week',
     rest: 'Today to Sunday',
     noMeals: 'The plan has no meals assigned to days.',
@@ -135,6 +135,11 @@ export const nutrition: typeof It = {
     summary: (meals, products) =>
       `${meals === 1 ? '1 meal' : `${meals} meals`} of the plan · ${products === 1 ? '1 product' : `${products} products`}. Amounts rounded up: tick what you already have or have picked up.`,
     clear: 'Clear ticks',
+    extras: 'Other things to buy',
+    extrasHint: 'Whatever is not in the plan: detergent, coffee, dinner with friends. Clearing the ticks removes the items you picked up.',
+    addPlaceholder: 'Add to the list…',
+    add: 'Add',
+    remove: (name) => `Remove ${name}`,
     copied: 'Copied ✓',
     share: 'Share list',
     aisles: {

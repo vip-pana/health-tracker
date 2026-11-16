@@ -115,7 +115,8 @@ function RecentSessions() {
           {recent.map((s) => {
             const facts = [
               s.finishedAt && s.durationMin ? `${Math.round(s.durationMin)}′` : null,
-              s.exercises ? t.training.exercises(s.exercises) : null,
+              // A free activity (run, walk) is one effort: no exercise count.
+              s.exercises && !s.activity ? t.training.exercises(s.exercises) : null,
               s.sets ? t.training.sets(s.sets) : null,
               s.tonnage ? `${s.tonnage.toLocaleString(intl)} kg` : null,
               s.km ? `${s.km.toLocaleString(intl)} km` : null,

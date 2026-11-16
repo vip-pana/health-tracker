@@ -482,6 +482,20 @@ export const pushSubscriptions = sqliteTable(
 )
 
 // Daily reminders (server/reminders.ts): one row per user, created the first time they are saved.
+// Things to buy that are not in the plan (detergent, coffee, a friend's dinner): added by hand to the
+// shopping list, so it covers the whole shop. Ticked ones go away when the list is cleared.
+export const shoppingItems = sqliteTable(
+  'shopping_items',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    userId: userId(),
+    name: text('name').notNull(),
+    done: integer('done', { mode: 'boolean' }).notNull().default(false),
+    ...timestamps(),
+  },
+  (t) => [index('shopping_items_user').on(t.userId)],
+)
+
 export const reminderSettings = sqliteTable('reminder_settings', {
   id: integer('id').primaryKey({ autoIncrement: true }),
   userId: integer('user_id').notNull().default(1).unique(),

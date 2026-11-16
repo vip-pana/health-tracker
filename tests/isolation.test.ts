@@ -13,6 +13,7 @@ import {
   products,
   pushSubscriptions,
   sessions,
+  shoppingItems,
   trainingPrograms,
   userProfile,
   users,
@@ -59,6 +60,7 @@ afterEach(() => {
     userProfile,
     bodyWeights,
     pushSubscriptions,
+    shoppingItems,
   ])
     db.delete(t).run()
 })
@@ -173,6 +175,23 @@ describe('per-user isolation', () => {
     expect(db.select().from(coachMessages).where(eq(coachMessages.id, suggestion.id)).get()!.kind).toBe('suggestion')
     expect(await json<unknown[]>(req('GET', '/coach/proposals'))).toHaveLength(2)
     expect(db.select().from(aiProposals).all()).toHaveLength(2)
+  })
+
+  test("shopping: items added by hand are per user; clearing removes only one's own ticked ones", async () => {
+    const milk = await json<{ id: number; done: boolean }>(req('POST', '/shopping', { name: '  Detersivo  ' }))
+    expect(milk).toMatchObject({ name: 'Detersivo', done: false })
+    const coffee = await json<{ id: number }>(as2('POST', '/shopping', { name: 'Caffè' }))
+    expect((await req('POST', '/shopping', { name: '   ' })).status).toBe(400)
+
+    expect(await json(as2('GET', '/shopping'))).toMatchObject([{ name: 'Caffè' }])
+    expect((await as2('PATCH', `/shopping/${milk.id}`, { done: true })).status).toBe(404)
+    expect(await json(req('PATCH', `/shopping/${milk.id}`, { done: true }))).toMatchObject({ done: true })
+    expect((await as2('PATCH', `/shopping/${coffee.id}`, { done: true })).status).toBe(200)
+
+    await as2('DELETE', `/shopping/${milk.id}`)
+    await req('DELETE', '/shopping/done')
+    expect(await json(req('GET', '/shopping'))).toEqual([])
+    expect(await json(as2('GET', '/shopping'))).toMatchObject([{ name: 'Caffè', done: true }])
   })
 
   test('push: timers and devices are per user; a device subscribing again moves to the new account', async () => {

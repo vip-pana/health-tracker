@@ -11,6 +11,7 @@ import { profileRoutes } from './routes/profile'
 import { trainingRoutes } from './routes/training'
 import { coachRoutes } from './routes/coach'
 import { progressRoutes } from './routes/progress'
+import { shoppingRoutes } from './routes/shopping'
 import { seedExercises } from './exercise-seed'
 import { lastBackup } from './backup'
 import { authRoutes, publicAuthRoutes } from './routes/auth'
@@ -81,6 +82,7 @@ const api = new Hono()
   .route('/training', trainingRoutes)
   .route('/coach', coachRoutes)
   .route('/progress', progressRoutes)
+  .route('/shopping', shoppingRoutes)
 
 // Every response, pages included (index.ts serves them on this same app): no framing by other sites,
 // HTTPS only from the first visit on (HSTS), no MIME sniffing, no referrer to other sites. No CSP: the

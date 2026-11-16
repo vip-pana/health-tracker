@@ -39,7 +39,8 @@ function Effort({ view }: { view: SessionView }) {
     session.durationMin ?? Math.min(600, Math.max(1, Math.round((openedAt - new Date(session.startedAt ?? session.createdAt).getTime()) / 60000)))
   const [notes, setNotes] = useState(session.notes ?? '')
   const [details, setDetails] = useState(false)
-  const sets = items.reduce((s, i) => s + i.sets.length, 0)
+  // Cardio is one continuous effort, not sets: only strength sets are counted.
+  const sets = items.reduce((s, i) => s + (i.exercise.kind === 'cardio' ? 0 : i.sets.length), 0)
   const leave = () => navigate({ to: '/allenamento', replace: true })
 
   useEffect(() => {
@@ -84,7 +85,7 @@ function Effort({ view }: { view: SessionView }) {
 
       <div className="flex justify-center gap-2 px-4">
         <button type="button" className="rounded-full bg-neutral-100 px-3.5 py-1.5 text-xs font-semibold" onClick={() => setDetails(true)}>
-          {Math.round(durationMin)}′ · {t.training.sets(sets)}
+          {Math.round(durationMin)}′{sets > 0 && ` · ${t.training.sets(sets)}`}
         </button>
         <button type="button" className="rounded-full bg-neutral-100 px-3.5 py-1.5 text-xs font-semibold" onClick={() => setDetails(true)}>
           {notes.trim() ? w.note : w.addNote}

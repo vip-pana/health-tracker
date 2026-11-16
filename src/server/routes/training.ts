@@ -213,10 +213,12 @@ export const trainingRoutes = new Hono()
         durationMin: workoutSessions.durationMin,
         rpe: workoutSessions.rpe,
         kcalEst: workoutSessions.kcalEst,
-        setCount: sql<number>`count(${workoutSets.id})`,
+        // Strength sets only: cardio is one continuous effort, not sets.
+        setCount: sql<number>`coalesce(sum(case when ${exercises.kind} = 'cardio' then 0 when ${workoutSets.id} is null then 0 else 1 end), 0)`,
       })
       .from(workoutSessions)
       .leftJoin(workoutSets, eq(workoutSets.sessionId, workoutSessions.id))
+      .leftJoin(exercises, eq(exercises.id, workoutSets.exerciseId))
       .where(
         and(
           eq(workoutSessions.userId, uid()),
@@ -235,18 +237,20 @@ export const trainingRoutes = new Hono()
       .orderBy(desc(workoutSessions.date), desc(workoutSessions.id))
       .limit(10)
       .all()
-    // What each recent session held: sets, distinct exercises, kg lifted, km.
+    // What each recent session held: sets, distinct exercises, kg lifted, km. Cardio is one
+    // continuous effort, not sets: only strength sets are counted.
     const totals = new Map(
       (recent.length
         ? db
             .select({
               sessionId: workoutSets.sessionId,
-              sets: sql<number>`count(*)`,
+              sets: sql<number>`sum(case when ${exercises.kind} = 'cardio' then 0 else 1 end)`,
               exercises: sql<number>`count(distinct ${workoutSets.exerciseId})`,
               tonnage: sql<number>`coalesce(sum(coalesce(${workoutSets.reps}, 0) * coalesce(${workoutSets.loadKg}, 0)), 0)`,
               km: sql<number>`coalesce(sum(${workoutSets.distanceKm}), 0)`,
             })
             .from(workoutSets)
+            .innerJoin(exercises, eq(exercises.id, workoutSets.exerciseId))
             .where(
               inArray(
                 workoutSets.sessionId,

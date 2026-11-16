@@ -8,8 +8,9 @@ import type { Drill, Routine } from '@/shared/routines'
 
 /*
   Warm-up / cool-down card of the session. Shows the drills of the day with their time; "Inizia"
-  runs them back to back as a guided timer (beeps in the last 3 seconds, a long one at each change,
-  "cambia lato" halfway through sided drills). The clock follows timestamps, so it stays right when
+  runs them back to back as a guided timer: a "get in position" countdown before each drill (as for
+  held exercises), beeps in the last 3 seconds, a long one at each change, "cambia lato" halfway
+  through sided drills. The clock follows timestamps, so it stays right when
   the phone locks. Finishing the last drill marks it done; "Salta" just moves on.
 */
 
@@ -19,7 +20,12 @@ const w = t.training.routine
 const dur = (x: Drill) => (x.sided ? w.perSide(x.sec / 2) : x.sec >= 120 ? `${Math.round(x.sec / 60)}′` : `${x.sec}″`)
 export const routineMinutes = (r: Routine) => Math.max(1, Math.round(r.sec / 60))
 
-type Run = { i: number; endAt: number; pausedLeft: number | null }
+// `count`: the get-ready countdown before drill `i`; `go`: the drill itself.
+type Run = { i: number; phase: 'count' | 'go'; endAt: number; pausedLeft: number | null }
+
+// Seconds to get in position: before the first drill, and longer between drills (read the next one, move).
+const FIRST_COUNT_MS = 3000
+const NEXT_COUNT_MS = 5000
 
 export function RoutineCard({
   part,
@@ -50,25 +56,37 @@ export function RoutineCard({
 
   const drill = run ? routine.drills[run.i] : undefined
   const left = run ? (run.pausedLeft ?? Math.max(0, Math.ceil((run.endAt - now) / 1000))) : 0
+  const counting = run?.phase === 'count'
   // Sided drills: first half on one side, then switch.
-  const side = drill?.sided ? (left > drill.sec / 2 ? 1 : 2) : null
+  const side = drill?.sided && !counting ? (left > drill.sec / 2 ? 1 : 2) : null
 
-  // Next drill (or the end) when the time is up.
+  // When the time is up: the countdown starts the drill; a drill moves to the next countdown (or the end).
   useEffect(() => {
     if (!run || run.pausedLeft !== null || left > 0) return
+    if (run.phase === 'count') {
+      goSound()
+      buzz(300)
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- the timer moves on to its next phase when the clock gets there
+      setRun({ ...run, phase: 'go', endAt: Date.now() + routine.drills[run.i]!.sec * 1000 })
+      return
+    }
     goSound()
     buzz([200, 100, 200])
     const next = run.i + 1
     if (next >= routine.drills.length) {
-      // eslint-disable-next-line react-hooks/set-state-in-effect -- the timer moves on to its next phase when the clock gets there
       setRun(null)
       onFinish()
-    } else setRun({ i: next, endAt: Date.now() + routine.drills[next]!.sec * 1000, pausedLeft: null })
+    } else setRun({ i: next, phase: 'count', endAt: Date.now() + NEXT_COUNT_MS, pausedLeft: null })
     // Only when the countdown reaches zero.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [left === 0 && !!run && run.pausedLeft === null])
+  }, [left === 0 && !!run && run.pausedLeft === null, run?.phase])
   useEffect(() => {
-    if (run && run.pausedLeft === null && left > 0 && left <= 3) tick()
+    if (!run || run.pausedLeft !== null || left <= 0) return
+    // The countdown ticks every second, like the held exercises; a drill only in its last 3.
+    if (run.phase === 'count') {
+      tick()
+      buzz(60)
+    } else if (left <= 3) tick()
     // The beep follows the seconds.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [left])
@@ -81,7 +99,7 @@ export function RoutineCard({
   const start = (i = 0) => {
     unlockAudio()
     onStart?.()
-    setRun({ i, endAt: Date.now() + routine.drills[i]!.sec * 1000, pausedLeft: null })
+    setRun({ i, phase: 'count', endAt: Date.now() + FIRST_COUNT_MS, pausedLeft: null })
   }
   const pause = () =>
     run && setRun(run.pausedLeft === null ? { ...run, pausedLeft: left } : { ...run, endAt: Date.now() + run.pausedLeft * 1000, pausedLeft: null })
@@ -89,8 +107,8 @@ export function RoutineCard({
 
   if (run && drill) {
     const next = routine.drills[run.i + 1]
-    const ending = run.pausedLeft === null && left > 0 && left <= 3
-    const doneSec = routine.drills.slice(0, run.i).reduce((s, x) => s + x.sec, 0) + (drill.sec - left)
+    const ending = run.pausedLeft === null && left > 0 && left <= 3 && !counting
+    const doneSec = routine.drills.slice(0, run.i).reduce((s, x) => s + x.sec, 0) + (counting ? 0 : drill.sec - left)
     return (
       <div className="flex h-full flex-col gap-3">
         <div>
@@ -104,13 +122,26 @@ export function RoutineCard({
         </div>
         <p className="text-sm text-neutral-600">{drillText(drill).how}</p>
         <div className="flex flex-1 flex-col items-center justify-center text-center">
-          {side && <p className="text-[11px] font-bold tracking-wider text-neutral-500 uppercase">{side === 1 ? w.firstSide : w.switchSide}</p>}
-          <p
-            key={ending ? left : 'run'}
-            className={`font-display text-[7rem] leading-none font-extrabold tabular-nums ${ending ? 'beat text-accent-600' : ''}`}
-          >
-            {left >= 60 ? `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}` : left}
-          </p>
+          {counting ? (
+            <>
+              <p className="text-[11px] font-bold tracking-wider text-neutral-500 uppercase">
+                {drill.sided ? `${t.training.session.inPosition} · ${w.firstSide}` : t.training.session.inPosition}
+              </p>
+              <p key={left} className="beat font-display text-[8rem] leading-none font-extrabold text-accent-600 tabular-nums">
+                {Math.max(1, left)}
+              </p>
+            </>
+          ) : (
+            <>
+              {side && <p className="text-[11px] font-bold tracking-wider text-neutral-500 uppercase">{side === 1 ? w.firstSide : w.switchSide}</p>}
+              <p
+                key={ending ? left : 'run'}
+                className={`font-display text-[7rem] leading-none font-extrabold tabular-nums ${ending ? 'beat text-accent-600' : ''}`}
+              >
+                {left >= 60 ? `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}` : left}
+              </p>
+            </>
+          )}
           {run.pausedLeft !== null && <p className="text-xs font-bold tracking-wider text-neutral-500 uppercase">{w.paused}</p>}
         </div>
         <p className="text-xs text-neutral-500">{next ? w.then(drillText(next).name) : part === 'warmup' ? w.thenFirst : w.thenEnd}</p>

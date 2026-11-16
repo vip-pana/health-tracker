@@ -21,6 +21,7 @@ import { cancelTimerPush, enablePush, pushEnabled, pushSupported, scheduleTimerP
 import {
   progressionNote,
   sessionLabel,
+  muscleLabel,
   targetLabel,
   useAddSet,
   useBenchAngle,
@@ -498,6 +499,7 @@ function ExerciseCard({
   const remove = useDeleteSet()
   const [swapping, setSwapping] = useState(false)
   const [explain, setExplain] = useState(false)
+  const [musclesOpen, setMusclesOpen] = useState(false)
   // After the planned sets the card rests on "basta così"; this reopens the inputs for one more.
   const [more, setMore] = useState(false)
   const isCardio = exercise.kind === 'cardio'
@@ -516,7 +518,10 @@ function ExerciseCard({
   const [hr, setHr] = useState('')
   // Cardio: the run timer is going (or paused); saving waits for its "Fine".
   const runKey = `ht.run.${sessionId}.${itemKey(item)}`
-  const [running, setRunning] = useState(() => isCardio && !!loadRun(runKey))
+  const [running, setRunning] = useState(() => {
+    const run = isCardio ? loadRun(runKey) : null
+    return !!run && !run.ended
+  })
   // Weights can't be logged without the kg: the set waits until the load is picked.
   const needsLoad = exercise.kind === 'pesi'
   const loadMissing = needsLoad && !parseDecimal(load)
@@ -535,6 +540,8 @@ function ExerciseCard({
     // The program slot the set counts for (also when another exercise replaces it).
     add.mutate({ ...json, plannedExerciseId: target?.exerciseId ?? 0 } as Parameters<typeof add.mutate>[0], {
       onSuccess: () => {
+        // The run is in the set now: its finished timer goes away with it.
+        if (isCardio) saveRun(runKey, null)
         setMore(false)
         setEditing(false)
         const nowDone = planned ? sets.length + 1 >= planned : isCardio
@@ -558,15 +565,29 @@ function ExerciseCard({
           <p className="truncate text-[11px] font-bold tracking-wider text-accent-600 uppercase">
             {w.exerciseOf(index + 1, count)} · {t.labels.kinds[exercise.kind]}
           </p>
-          {!readOnly && target && (
-            <button
-              type="button"
-              className="shrink-0 rounded-full bg-neutral-100 px-2.5 py-1 text-xs font-semibold text-neutral-600"
-              onClick={() => setSwapping(true)}
-            >
-              {w.swap}
-            </button>
-          )}
+          <div className="flex shrink-0 gap-1.5">
+            {exercise.muscles.length > 0 && (
+              <button
+                type="button"
+                className="flex items-center gap-1 rounded-full bg-neutral-100 px-2.5 py-1 text-xs font-semibold text-neutral-600"
+                onClick={() => setMusclesOpen(true)}
+              >
+                <span aria-hidden className="flex size-3.5 items-center justify-center rounded-full border border-neutral-400 text-[9px] font-bold">
+                  i
+                </span>
+                {w.muscles}
+              </button>
+            )}
+            {!readOnly && target && (
+              <button
+                type="button"
+                className="rounded-full bg-neutral-100 px-2.5 py-1 text-xs font-semibold text-neutral-600"
+                onClick={() => setSwapping(true)}
+              >
+                {w.swap}
+              </button>
+            )}
+          </div>
         </div>
         <p className="mt-0.5 line-clamp-2 font-display text-4xl leading-[0.95] font-extrabold uppercase">{exercise.name}</p>
         {original && <p className="truncate text-xs text-accent-700">{t.training.instead(original.name)}</p>}
@@ -615,7 +636,7 @@ function ExerciseCard({
         {rest ? (
           <RestTimer until={rest.until} total={rest.total} next={planned ? w.setOf(n, planned) : w.set(n)} onDone={onRestEnd} onExtend={onRestExtend} />
         ) : done && !more ? (
-          <Completed sets={sets.length} planned={planned} readOnly={readOnly} />
+          <Completed sets={sets.length} planned={isCardio ? null : planned} readOnly={readOnly} cardio={isCardio} />
         ) : null}
 
         {showInputs && timed && (
@@ -728,6 +749,7 @@ function ExerciseCard({
         />
       )}
       {explain && target && <PrescriptionSheet item={item} onClose={() => setExplain(false)} />}
+      {musclesOpen && <MusclesSheet name={exercise.name} muscles={exercise.muscles} onClose={() => setMusclesOpen(false)} />}
     </Card>
   )
 }
@@ -796,7 +818,7 @@ function BenchAngle({ exerciseId, deg, readOnly }: { exerciseId: number; deg: nu
 function SetDots({ item }: { item: SessionItem }) {
   const planned = item.target?.sets ?? 0
   const done = item.sets.length
-  if (!planned) return null
+  if (!planned || item.exercise.kind === 'cardio') return null
   return (
     <span className="flex shrink-0 items-center gap-1.5" aria-label={w.setsOf(Math.min(done, planned), planned)}>
       {Array.from({ length: Math.max(planned, done) }, (_, i) => (
@@ -855,13 +877,15 @@ function SetTrack({ item, onDelete }: { item: SessionItem; onDelete?: (setId: nu
   )
 }
 
-function Completed({ sets, planned, readOnly }: { sets: number; planned: number | null; readOnly: boolean }) {
+// Cardio is one continuous effort: no set count to report.
+function Completed({ sets, planned, readOnly, cardio }: { sets: number; planned: number | null; readOnly: boolean; cardio: boolean }) {
+  const hint = readOnly ? (cardio ? null : t.training.sets(sets)) : planned ? w.completedHint(sets, planned) : w.completedFree
   return (
     <div className="flex items-center gap-4 rounded-2xl bg-accent-600/10 p-4">
       <span className="flex size-12 shrink-0 items-center justify-center rounded-full bg-accent-600 text-2xl font-bold text-white">✓</span>
       <div>
         <p className="font-display text-2xl leading-none font-extrabold uppercase">{w.completed}</p>
-        <p className="mt-1 text-xs text-neutral-600">{readOnly ? t.training.sets(sets) : planned ? w.completedHint(sets, planned) : w.completedFree}</p>
+        {hint && <p className="mt-1 text-xs text-neutral-600">{hint}</p>}
       </div>
     </div>
   )
@@ -945,9 +969,11 @@ function RestTimer({ until: end, total, next, onDone, onExtend }: { until: numbe
   Run timer on cardio cards: start, pause, finish. It follows timestamps saved on the device, so it
   keeps time with the phone locked or the page reloaded. With a planned duration it counts towards
   it (bar, "mancano…", beeps in the last 3 seconds, a long one and a notification when the app is
-  in background at the goal) and keeps going after it. "Fine" puts the minutes in the field.
+  in background at the goal) and keeps going after it. "Fine" stops it for good: the card says it is
+  over (time, a check mark), the minutes go in the field, and the set is saved with km and HR.
+  "Riprendi" there undoes a "Fine" tapped by mistake.
 */
-type Run = { acc: number; since: number | null }
+type Run = { acc: number; since: number | null; ended?: boolean }
 const r = w.run
 
 function loadRun(key: string): Run | null {
@@ -987,10 +1013,11 @@ function RunTimer({
   const setRun = (x: Run | null) => {
     setRunState(x)
     saveRun(storageKey, x)
-    onRunning(!!x)
+    onRunning(!!x && !x.ended)
   }
   const now = useNow(run?.since ? 250 : 60_000)
-  const ms = run ? run.acc + (run.since ? now - run.since : 0) : 0
+  // `now` can lag the start by one tick of the slow clock: never below zero.
+  const ms = run ? Math.max(0, run.acc + (run.since ? now - run.since : 0)) : 0
   const sec = Math.floor(ms / 1000)
   const goalSec = goalMin ? Math.round(goalMin * 60) : null
   const left = goalSec ? goalSec - sec : null
@@ -1034,6 +1061,25 @@ function RunTimer({
       </Button>
     )
 
+  if (run.ended)
+    return (
+      <div className="flex items-center gap-4 rounded-2xl bg-accent-600/10 p-4">
+        <span className="flex size-12 shrink-0 items-center justify-center rounded-full bg-accent-600 text-2xl font-bold text-white">✓</span>
+        <div className="min-w-0 flex-1">
+          <p className="text-[11px] font-bold tracking-wider text-accent-600 uppercase">{r.finished}</p>
+          <p className="font-display text-4xl leading-none font-extrabold tabular-nums">{clock(sec)}</p>
+          <p className="mt-1 text-xs text-neutral-600">{r.finishedHint}</p>
+        </div>
+        <button
+          type="button"
+          className="shrink-0 self-start rounded-full bg-neutral-100 px-2.5 py-1 text-xs font-semibold text-neutral-600"
+          onClick={() => setRun({ acc: run.acc, since: Date.now() })}
+        >
+          {r.resume}
+        </button>
+      </div>
+    )
+
   const paused = !run.since
   return (
     <div className="space-y-3 rounded-2xl bg-accent-600 p-4 text-white">
@@ -1065,7 +1111,9 @@ function RunTimer({
           type="button"
           className="flex-1 rounded-full bg-black py-2.5 text-xs font-bold text-accent-500 uppercase"
           onClick={() => {
-            setRun(null)
+            goSound()
+            buzz([200, 100, 200])
+            setRun({ acc: ms, since: null, ended: true })
             onStop(Math.max(1, Math.round(ms / 6000) / 10))
           }}
         >
@@ -1407,7 +1455,8 @@ function FinishCard({ view, cards, onAdd }: { view: SessionView; cards: SessionI
   useNow(15_000)
   const elapsed = elapsedSince(session.startedAt)
   const doneCount = cards.filter(isDone).length
-  const setCount = cards.reduce((s, c) => s + c.sets.length, 0)
+  // Strength sets only: cardio is one continuous effort.
+  const setCount = cards.reduce((s, c) => s + (c.exercise.kind === 'cardio' ? 0 : c.sets.length), 0)
   const toEffort = () => navigate({ to: '/allenamento/fatica/$id', params: { id: String(session.id) }, replace: true })
 
   if (finished) return <SessionSummary view={view} cards={cards} onEditEffort={toEffort} />
@@ -1418,9 +1467,9 @@ function FinishCard({ view, cards, onAdd }: { view: SessionView; cards: SessionI
         <p className="text-[11px] font-bold tracking-wider text-accent-600 uppercase">{w.end}</p>
         <p className="mt-1 font-display text-4xl leading-[0.95] font-extrabold uppercase">{w.finishedQ}</p>
       </div>
-      <div className="grid grid-cols-3 gap-3">
+      <div className={`grid gap-3 ${setCount ? 'grid-cols-3' : 'grid-cols-2'}`}>
         <Metric value={`${doneCount}/${cards.length}`} label={w.exercisesLabel} />
-        <Metric value={setCount} label={t.training.setsLabel} />
+        {setCount > 0 && <Metric value={setCount} label={t.training.setsLabel} />}
         <Metric value={elapsed} unit="min" label={w.soFar} />
       </div>
       {doneCount < cards.length && (
@@ -1472,7 +1521,7 @@ function FinishCard({ view, cards, onAdd }: { view: SessionView; cards: SessionI
 function SessionSummary({ view, cards, onEditEffort }: { view: SessionView; cards: SessionItem[]; onEditEffort: () => void }) {
   const { session } = view
   const worked = cards.filter((c) => c.sets.length > 0)
-  const sets = worked.reduce((n, c) => n + c.sets.length, 0)
+  const sets = worked.reduce((n, c) => n + (c.exercise.kind === 'cardio' ? 0 : c.sets.length), 0)
   const tonnage = Math.round(worked.reduce((t, c) => t + c.sets.reduce((u, x) => u + (c.exercise.timed ? 0 : (x.reps ?? 0) * (x.loadKg ?? 0)), 0), 0))
   const km = Math.round(worked.reduce((t, c) => t + c.sets.reduce((u, x) => u + (x.distanceKm ?? 0), 0), 0) * 10) / 10
   const skipped = cards.length - worked.length
@@ -1490,9 +1539,9 @@ function SessionSummary({ view, cards, onEditEffort }: { view: SessionView; card
             : [t.labels.levels[session.level as Level], session.place && t.labels.places[session.place]].filter(Boolean).join(' · ')}
         </p>
       </div>
-      <div className="grid grid-cols-4 gap-2">
+      <div className={`grid gap-2 ${sets ? 'grid-cols-4' : 'grid-cols-3'}`}>
         <Metric value={Math.round(session.durationMin ?? 0)} unit="′" label={t.training.durationLabel} />
-        <Metric value={sets} label={t.training.setsLabel} />
+        {sets > 0 && <Metric value={sets} label={t.training.setsLabel} />}
         {km ? (
           <Metric value={km.toLocaleString(intl)} unit="km" label={w.distance} />
         ) : (
@@ -1552,6 +1601,37 @@ function setsSummary(c: SessionItem) {
     : loads.length === 1
       ? `${reps} × ${numText(loads[0])} kg`
       : sets.map((x) => `${x.reps ?? '–'}×${numText(x.loadKg ?? 0)}`).join(' · ')
+}
+
+// Which muscles the exercise works and where they are: the first in the catalog is the main one.
+function MusclesSheet({ name, muscles, onClose }: { name: string; muscles: string[]; onClose: () => void }) {
+  const where = t.training.muscleWhere as Record<string, string | undefined>
+  return (
+    <Sheet title={w.musclesTitle} onClose={onClose}>
+      <p className="mb-3 text-sm text-neutral-500">{name}</p>
+      <dl className="space-y-3">
+        {muscles.map((m, i) => (
+          <div key={m}>
+            <dt className="flex items-baseline gap-2">
+              <span className="font-semibold capitalize">{muscleLabel(m)}</span>
+              {muscles.length > 1 && (
+                <span
+                  className={
+                    i === 0
+                      ? 'text-[10px] font-bold tracking-wider text-accent-600 uppercase'
+                      : 'text-[10px] font-bold tracking-wider text-neutral-500 uppercase'
+                  }
+                >
+                  {i === 0 ? w.primary : w.secondary}
+                </span>
+              )}
+            </dt>
+            {where[m] && <dd className="text-sm text-neutral-600">{where[m]}</dd>}
+          </div>
+        ))}
+      </dl>
+    </Sheet>
+  )
 }
 
 // What the prescription means, with this exercise's own numbers.

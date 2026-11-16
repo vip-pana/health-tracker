@@ -232,6 +232,13 @@
       "when": 1794738310498,
       "tag": "0032_neat_risque",
       "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "6",
+      "when": 1794786879408,
+      "tag": "0033_cloudy_guardsmen",
+      "breakpoints": true
     }
   ]
 }

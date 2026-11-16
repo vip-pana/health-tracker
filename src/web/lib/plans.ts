@@ -67,8 +67,9 @@ export type ShoppingList = InferResponseType<(typeof api.plans)[':id']['shopping
 export type ShoppingLine = ShoppingList['aisles'][number]['lines'][number]
 
 // Shopping list of the plan for the given weekdays (1 = Monday).
-export const useShopping = (planId: number, days: number[]) =>
+export const useShopping = (planId: number | null, days: number[]) =>
   useQuery({
     queryKey: ['plans', planId, 'shopping', days.join(',')],
-    queryFn: async () => unwrap(await api.plans[':id'].shopping.$get({ ...id(planId), query: { days: days.join(',') } })),
+    queryFn: async () => unwrap(await api.plans[':id'].shopping.$get({ ...id(planId!), query: { days: days.join(',') } })),
+    enabled: planId !== null,
   })

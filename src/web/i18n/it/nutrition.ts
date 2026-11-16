@@ -133,7 +133,7 @@ export const nutrition = {
   // Spesa: the shopping list of the active plan.
   shopping: {
     title: 'Spesa',
-    noPlan: 'La lista della spesa nasce dal piano alimentare: quando ne hai uno attivo, la trovi qui.',
+    noPlan: 'Con un piano alimentare attivo, qui trovi anche tutto quello che serve per i suoi pasti.',
     wholeWeek: 'Tutta la settimana',
     rest: 'Da oggi a domenica',
     noMeals: 'Il piano non ha pasti assegnati ai giorni.',
@@ -141,6 +141,12 @@ export const nutrition = {
     summary: (meals: number, products: number) =>
       `${meals === 1 ? '1 pasto' : `${meals} pasti`} del piano · ${products === 1 ? '1 prodotto' : `${products} prodotti`}. Quantità arrotondate per eccesso: spunta quello che hai già o che hai preso.`,
     clear: 'Azzera spunte',
+    // Items added by hand, outside the plan.
+    extras: 'Altro da comprare',
+    extrasHint: 'Quello che non è nel piano: detersivo, caffè, la cena con gli amici. Quando azzeri le spunte, le voci prese spariscono.',
+    addPlaceholder: 'Aggiungi alla lista…',
+    add: 'Aggiungi',
+    remove: (name: string) => `Togli ${name}`,
     copied: 'Copiata ✓',
     share: 'Condividi lista',
     // Supermarket aisles, by the name the server sends (server/coach/foods.ts); unknown names are shown as they are.
