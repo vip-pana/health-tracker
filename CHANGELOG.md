@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.23.0](https://github.com/vip-pana/health-tracker/compare/v1.22.0...v1.23.0) (2026-11-16)
+
+
+### Features
+
+* own items in the shopping list, muscles of each exercise, get-ready countdown in the warm-up ([#65](https://github.com/vip-pana/health-tracker/issues/65)) ([11fa573](https://github.com/vip-pana/health-tracker/commit/11fa573c1641e0968283ae66605ea8bf6c38fcd9))
+
 ## [1.22.0](https://github.com/vip-pana/health-tracker/compare/v1.21.1...v1.22.0) (2026-11-15)
 
 
