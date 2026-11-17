@@ -34,11 +34,13 @@ La stessa SPA dentro un'app nativa con [Capacitor](https://capacitorjs.com) (pro
 ```bash
 bun run app:build   # app normale: pagine dal server di produzione (+ cap sync ios)
 bun run app:dev     # app in sviluppo: pagine da Vite su questo Mac, con ricarica automatica
+bun run app:install # app normale compilata e installata sull'iPhone (cavo o wifi), senza Xcode, con un profilo di firma nuovo
+bun run app:autorenew # rinnovo automatico: questo Mac la reinstalla da solo via wifi ogni 3 giorni (off per spegnerlo)
 bun run app:open    # apre Xcode: scegli il telefono o un simulatore e premi Run
 ```
 
 - **Sviluppo sul telefono**: `bun run app:dev` (usa il nome Tailscale del Mac, `…tail134f9a.ts.net`, altrimenti l'IP del wifi; o passalo: `bun run app:dev 192.168.1.14`. Non l'IP Tailscale `100.x`: iOS rifiuta `http` verso un IP fuori dalla rete di casa, e `Info.plist` permette `http` solo verso la tailnet e la rete locale), poi Run in Xcode una volta sola. Da lì ogni modifica salvata compare sul telefono in un secondo. Le API sono quelle del server locale (`bun run dev`, database locale). Per tornare all'app normale: `bun run app:build` e di nuovo Run.
-- Firma: in Xcode, target App → Signing & Capabilities, scegli il tuo team. Con un account Apple gratuito l'app installata scade dopo 7 giorni; con l'Apple Developer Program (99 $/anno) dura un anno e si può usare TestFlight.
+- Firma: in Xcode, target App → Signing & Capabilities, scegli il tuo team. Con un account Apple gratuito (quello in uso: l'app è solo per me) l'app installata scade dopo 7 giorni: `bun run app:install` la rinnova (Xcode riusa il profilo finché non scade, quindi il comando lo cancella e ne fa fare uno nuovo) e `bun run app:autorenew` lo fa da solo: un LaunchAgent prova ogni 3 ore e reinstalla quando l'ultimo rinnovo ha 3 giorni, via wifi (una volta sola, col cavo: Xcode → Window → Devices and Simulators → "Connect via network"); se l'iPhone non si trova arriva una notifica sul Mac e riprova. Log in `~/Library/Logs/nunmollapp-renew.log`; con l'Apple Developer Program (99 $/anno) dura un anno e si può usare TestFlight.
 - Icona e schermata di avvio si rigenerano da `public/icon*.svg` con `scripts/icons.sh`.
 
 ## Produzione (victus)

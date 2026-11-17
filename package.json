@@ -9,6 +9,8 @@
     "build": "vite build",
     "app:build": "vite build --mode native && cap sync ios",
     "app:dev": "bash scripts/app-dev.sh",
+    "app:install": "bash scripts/app-install.sh",
+    "app:autorenew": "bash scripts/app-autorenew.sh",
     "app:open": "cap open ios",
     "dev:seed": "bun scripts/seed-dev.ts",
     "start": "NODE_ENV=production bun src/server/index.ts",

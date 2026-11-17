@@ -31,6 +31,10 @@ const fetchWithSession = async (input: RequestInfo | URL, init?: RequestInit) =>
     if (e instanceof DOMException && e.name === 'AbortError') throw e
     throw new OfflineError()
   }
+  // No server behind the proxy: Cloudflare answers for it (its HTML error pages, 52x/530 when victus is
+  // down, 502 when the app is). As good as no answer, so offline reads fall back to the copy kept on the
+  // phone. The server's own 502/503 (coach unavailable) are JSON and stay errors.
+  if (res.status >= 502 && !res.headers.get('content-type')?.includes('application/json')) throw new OfflineError()
   if (res.status === 401 && !String(input instanceof Request ? input.url : input).includes('/api/auth/')) {
     forgetSession()
     if (!location.pathname.startsWith('/accedi')) location.assign('/accedi')
