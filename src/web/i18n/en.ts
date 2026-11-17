@@ -89,7 +89,7 @@ export const en: Messages = {
     reload: 'Reload',
   },
   errors: {
-    status: (status: number) => `Error ${status}`,
+    status: (status: number) => (status === 400 ? 'Check what you entered: something is not right' : `Error ${status}`),
     offline: 'No connection: try again when you are online',
     codes: {
       barcode_exists: 'A product with this barcode already exists',
@@ -183,7 +183,7 @@ export const en: Messages = {
     },
     time: (label: string) => `Reminder time: ${label}`,
     homeOnly: 'They only reach the app added to the Home screen',
-    nativeOnly: 'Not in the iOS app yet: switch them on from the web app added to the Home screen',
+    nativeNote: 'Your phone schedules them: if you do something on another device, open the app so it notices',
     denied: 'Permission denied: allow notifications in the phone settings',
     failed: 'Did not work: try again',
   },

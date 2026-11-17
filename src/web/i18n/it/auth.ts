@@ -13,6 +13,8 @@ export const auth = {
     resend: 'Invia di nuovo',
     resent: 'Inviato di nuovo',
     sendCode: 'Mandami il codice',
+    noEmail: 'Scrivi la tua email',
+    badEmail: 'Email incompleta o sbagliata: controllala (es. nome@dominio.it)',
   },
   setup: {
     kicker: 'Primo accesso',

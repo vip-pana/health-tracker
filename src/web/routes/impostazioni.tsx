@@ -1,3 +1,4 @@
+import { CodeInput } from '@/web/components/CodeInput'
 import { Link, createFileRoute, useNavigate } from '@tanstack/react-router'
 import { useQueryClient } from '@tanstack/react-query'
 import { ask } from '@/web/components/Confirm'
@@ -8,7 +9,7 @@ import { webAppUrl } from '@/web/lib/api'
 import { saveFile, shareText } from '@/web/lib/share'
 import { useState, type ReactNode } from 'react'
 import { Screen } from '@/web/components/Pager'
-import { Button, Field, Input, Segmented } from '@/web/components/ui'
+import { Button, Segmented } from '@/web/components/ui'
 import { hapticsOn, setHaptics } from '@/web/lib/haptics'
 import { isMuted, setMuted } from '@/web/lib/sound'
 import { holdOverrun, setHoldOverrun } from '@/web/lib/workout-prefs'
@@ -23,6 +24,7 @@ import {
   useSaveReminders,
   type ReminderConfig,
 } from '@/web/lib/push'
+import { allowReminders } from '@/web/lib/reminders'
 import { isNative } from '@/web/lib/native'
 import { isInstalled } from '@/web/lib/install'
 import { InstallSheet } from '@/web/components/InstallApp'
@@ -291,17 +293,7 @@ function DeleteAccountRow({ owner }: { owner: boolean }) {
                   })
                 }}
               >
-                <Field label={d.code}>
-                  <Input
-                    inputMode="numeric"
-                    autoComplete="one-time-code"
-                    maxLength={6}
-                    value={code}
-                    onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
-                    className="text-center font-display text-2xl tracking-[0.4em]"
-                    required
-                  />
-                </Field>
+                <CodeInput value={code} onChange={setCode} label={d.code} invalid={!!del.error} />
                 {del.error && <p className="text-sm text-red-600">{del.error.message}</p>}
                 <Button type="submit" variant="danger" disabled={del.isPending || code.length < 6} className="w-full">
                   {del.isPending ? '…' : d.confirm}
@@ -424,24 +416,34 @@ function Switch({ on }: { on: boolean }) {
 */
 function RemindersGroup() {
   const { data } = useReminders()
+  const qc = useQueryClient()
   const save = useSaveReminders()
   const [note, setNote] = useState('')
   const r = t.reminders
   if (!data) return null
 
   const update = (kind: ReminderKind, patch: Partial<ReminderConfig[ReminderKind]>) => {
+    const prev = data
     const next = { ...data.config, [kind]: { ...data.config[kind], ...patch } }
-    if (!patch.on) return save.mutate(next)
-    setNote('…')
-    subscribeDevice()
+    // The switch moves at once; it goes back only if the permission or the save fails (no waiting, no flicker).
+    qc.setQueryData(['reminders'], { ...data, config: next })
+    const revert = () => qc.setQueryData(['reminders'], prev)
+    setNote('')
+    if (!patch.on) return save.mutate(next, { onError: revert })
+    // The iOS app schedules them itself (lib/reminders.ts): only the permission; the PWA subscribes to Web Push.
+    ;(isNative ? allowReminders() : subscribeDevice())
       .then((res) => {
-        setNote(res === 'ok' ? '' : res === 'denied' ? r.denied : isNative ? r.nativeOnly : r.homeOnly)
-        if (res === 'ok') save.mutate(next)
+        if (res === 'ok') return save.mutate(next, { onError: revert })
+        revert()
+        setNote(res === 'denied' ? r.denied : r.homeOnly)
       })
-      .catch(() => setNote(r.failed))
+      .catch(() => {
+        revert()
+        setNote(r.failed)
+      })
   }
 
-  const hint = note || save.error?.message || (isNative ? r.nativeOnly : pushSupported() ? '' : r.homeOnly)
+  const hint = note || save.error?.message || (isNative ? r.nativeNote : pushSupported() ? '' : r.homeOnly)
   return (
     <Group title={r.title}>
       {hint && <p className="text-xs text-neutral-500">{hint}</p>}
@@ -454,15 +456,7 @@ function RemindersGroup() {
               <span className="block text-sm font-semibold">{text.label}</span>
               <span className="block text-xs text-neutral-500">{text.hint}</span>
             </button>
-            {on && (
-              <input
-                type="time"
-                aria-label={r.time(text.label)}
-                value={time}
-                onChange={(e) => TIME.test(e.target.value) && update(kind, { time: e.target.value })}
-                className="shrink-0 rounded-lg bg-neutral-100 px-2 py-1 text-sm font-semibold tabular-nums"
-              />
-            )}
+            <TimeChip label={r.time(text.label)} value={time} on={on} onChange={(v) => update(kind, { time: v })} />
             <button type="button" tabIndex={-1} aria-hidden onClick={() => update(kind, { on: !on })} className="shrink-0">
               <Switch on={on} />
             </button>
@@ -470,6 +464,34 @@ function RemindersGroup() {
         )
       })}
     </Group>
+  )
+}
+
+/*
+  A reminder's time. The visible chip is ours (fixed width, the app's language: 18:00, not the phone's
+  6:00 PM); the native time input lies over it, transparent, so a tap opens the system picker. iOS
+  draws its own time inputs at the width of their text and repaints them badly after `invisible`.
+  Always in the layout, hidden while off: switching never changes the row's width or height.
+*/
+function TimeChip({ label, value, on, onChange }: { label: string; value: string; on: boolean; onChange: (v: string) => void }) {
+  const [h, m] = value.split(':').map(Number) as [number, number]
+  const text = new Intl.DateTimeFormat(intl, { hour: 'numeric', minute: '2-digit' }).format(new Date(2000, 0, 1, h, m))
+  return (
+    <span className={`relative shrink-0 ${on ? '' : 'invisible'}`}>
+      <span aria-hidden className="block w-20 rounded-lg bg-neutral-100 py-1.5 text-center text-sm font-semibold tabular-nums">
+        {text}
+      </span>
+      <input
+        type="time"
+        aria-label={label}
+        disabled={!on}
+        tabIndex={on ? undefined : -1}
+        value={value}
+        onChange={(e) => TIME.test(e.target.value) && onChange(e.target.value)}
+        // text-base: under 16px iOS zooms the page when the field takes focus.
+        className="absolute inset-0 h-full w-full cursor-pointer text-base opacity-0"
+      />
+    </span>
   )
 }
 

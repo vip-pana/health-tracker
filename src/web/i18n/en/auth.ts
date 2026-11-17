@@ -14,6 +14,8 @@ export const auth: typeof It = {
     resend: 'Send again',
     resent: 'Sent again',
     sendCode: 'Send me the code',
+    noEmail: 'Enter your email',
+    badEmail: 'This email looks incomplete or wrong: check it (e.g. name@domain.com)',
   },
   setup: {
     kicker: 'First sign-in',

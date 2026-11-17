@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
 import { useVisibleViewport } from '@/web/lib/viewport'
 import { t } from '@/web/lib/i18n'
 
@@ -6,6 +7,9 @@ import { t } from '@/web/lib/i18n'
 // keyboard open it stays right above it, and the focused field is kept in view inside the sheet.
 // It slides in; Chiudi and the backdrop slide it out first and call onClose when that ends (a parent that
 // closes it by itself, e.g. after saving, just unmounts it).
+// Rendered into the root layout's element (the first [data-section]: it carries the area's accent and has
+// no transform), not where it is used: inside a transformed ancestor (a list row scales while pressed)
+// `fixed` would be relative to that ancestor, and the backdrop would start at the row, not cover the screen.
 export function Sheet({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
   const vp = useVisibleViewport()
   const panel = useRef<HTMLDivElement>(null)
@@ -15,7 +19,7 @@ export function Sheet({ title, onClose, children }: { title: string; onClose: ()
     if (el instanceof HTMLElement && panel.current?.contains(el)) el.scrollIntoView({ block: 'nearest' })
   }, [vp.height])
   const close = () => setLeaving(true)
-  return (
+  return createPortal(
     <div
       className={`fixed inset-x-0 z-30 flex items-end bg-black/60 ${leaving ? 'backdrop-out' : 'backdrop-in'}`}
       style={{ top: vp.top, height: vp.height }}
@@ -37,6 +41,7 @@ export function Sheet({ title, onClose, children }: { title: string; onClose: ()
         </div>
         {children}
       </div>
-    </div>
+    </div>,
+    document.querySelector('[data-section]') ?? document.body,
   )
 }

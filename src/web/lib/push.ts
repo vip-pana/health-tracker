@@ -77,7 +77,10 @@ export async function subscribeDevice(): Promise<PushResult> {
 
 export type ReminderConfig = InferRequestType<typeof api.push.reminders.$put>['json']
 
-export const useReminders = () => useQuery({ queryKey: ['reminders'], queryFn: async () => unwrap(await api.push.reminders.$get()) })
+// Not refetched on focus: the permission prompt sends the app to the background and back, and a refetch
+// landing before the save would flip the switch back for a moment. Saving sets the cache (below).
+export const useReminders = () =>
+  useQuery({ queryKey: ['reminders'], queryFn: async () => unwrap(await api.push.reminders.$get()), refetchOnWindowFocus: false })
 
 export function useSaveReminders() {
   const qc = useQueryClient()

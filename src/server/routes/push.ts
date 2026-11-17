@@ -7,7 +7,7 @@ import { count, desc, eq, inArray } from 'drizzle-orm'
 import { cancelRest, scheduleRest, sendPush, vapidKeys, type PushMessage } from '../push'
 import { uid } from '../auth/user'
 import { locale } from '../i18n'
-import { passedToday } from '../reminders'
+import { passedToday, upcomingReminders } from '../reminders'
 import { serverToday } from '../profile'
 import { REMINDER_KINDS, TIME, withDefaults, type ReminderKind } from '../../shared/reminders'
 import type { Locale } from '../../shared/i18n'
@@ -113,6 +113,8 @@ export const pushRoutes = new Hono()
     if (row && row.locale !== locale()) db.update(reminderSettings).set({ locale: locale() }).where(eq(reminderSettings.userId, uid())).run()
     return c.json(remindersView())
   })
+  // The iOS app's own schedule (local notifications): the reminders still to do in the next week.
+  .get('/reminders/upcoming', (c) => c.json(upcomingReminders(7)))
   .put('/reminders', zValidator('json', reminderConfig), (c) => {
     const config = c.req.valid('json')
     // Times already past today count as checked, so saving never fires a reminder on the spot.

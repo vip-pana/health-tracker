@@ -1,4 +1,5 @@
 import { useState, type FormEvent, type ReactNode } from 'react'
+import { CodeInput } from '@/web/components/CodeInput'
 import { ConsentBoxes } from '@/web/components/ConsentBoxes'
 import { Button, Field, Input, Kicker } from '@/web/components/ui'
 import { t } from '@/web/lib/i18n'
@@ -9,6 +10,9 @@ import { t } from '@/web/lib/i18n'
   works everywhere: on an iPhone the app on the Home screen cannot receive a link opened from Mail.
   `direct` (the owner's first account, from the tailnet) skips the code.
 */
+// name@domain.tld, the shape the server's check (zod's email) accepts; the rest is up to the server.
+const looksLikeEmail = (v: string) => /^[^\s@]+@[^\s@.]+(\.[^\s@.]+)*\.[a-z]{2,}$/i.test(v)
+
 export function AuthForm({
   kicker,
   title,
@@ -39,10 +43,15 @@ export function AuthForm({
   const [agreed, setAgreed] = useState(!consent)
   const [step, setStep] = useState<'email' | 'code'>('email')
   const [resent, setResent] = useState(false)
+  // Shown once the user tried to send it; cleared as they type.
+  const [badEmail, setBadEmail] = useState(false)
 
   const send = (e?: FormEvent) => {
     e?.preventDefault()
-    if (email.trim() && agreed) sendCode.run(email.trim(), () => !direct && setStep('code'))
+    if (!agreed) return
+    // The server checks the address too, but its refusal is only a 400: say what is wrong, under the field.
+    if (!looksLikeEmail(email.trim())) return setBadEmail(true)
+    sendCode.run(email.trim(), () => !direct && setStep('code'))
   }
   const verify = (e: FormEvent) => {
     e.preventDefault()
@@ -51,9 +60,9 @@ export function AuthForm({
 
   return (
     <div className="mx-auto flex min-h-dvh max-w-md flex-col bg-white px-5 pt-[max(2.5rem,env(safe-area-inset-top))] pb-[max(1.5rem,env(safe-area-inset-bottom))] text-neutral-900">
-      <p className="font-display text-2xl font-extrabold text-accent-600 uppercase">NunMollapp</p>
       {step === 'email' ? (
-        <form onSubmit={send} className="flex flex-1 flex-col justify-center space-y-5">
+        <form onSubmit={send} noValidate className="flex flex-1 flex-col justify-center space-y-5">
+          <p className="pb-4 text-center font-display text-6xl leading-none font-extrabold text-accent-600 uppercase">NunMollapp</p>
           <div className="space-y-2">
             <Kicker>{kicker}</Kicker>
             <h1>{title}</h1>
@@ -66,10 +75,20 @@ export function AuthForm({
               autoComplete="email"
               autoCapitalize="none"
               value={email}
-              onChange={(e) => setEmail(e.target.value)}
+              onChange={(e) => {
+                setEmail(e.target.value)
+                setBadEmail(false)
+              }}
+              aria-invalid={badEmail}
+              aria-describedby={badEmail ? 'email-error' : undefined}
               required
             />
           </Field>
+          {badEmail && (
+            <p id="email-error" role="alert" className="-mt-3 text-sm text-red-600">
+              {email.trim() ? t.auth.form.badEmail : t.auth.form.noEmail}
+            </p>
+          )}
           {consent && <ConsentBoxes onChange={setAgreed} />}
           {sendCode.error && <p className="text-sm text-red-600">{sendCode.error}</p>}
           <Button type="submit" disabled={sendCode.pending || !agreed} className="w-full">
@@ -85,6 +104,7 @@ export function AuthForm({
         </form>
       ) : (
         <form onSubmit={verify} className="flex flex-1 flex-col justify-center space-y-5">
+          <p className="pb-4 text-center font-display text-6xl leading-none font-extrabold text-accent-600 uppercase">NunMollapp</p>
           <div className="space-y-2">
             <Kicker>{t.auth.form.checkEmail}</Kicker>
             <h1>{t.auth.form.enterCode}</h1>
@@ -94,19 +114,7 @@ export function AuthForm({
               {t.auth.form.codeSent[1]}
             </p>
           </div>
-          <Field label={t.auth.form.code}>
-            <Input
-              inputMode="numeric"
-              autoComplete="one-time-code"
-              pattern="\d{6}"
-              maxLength={6}
-              value={code}
-              onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
-              className="text-center font-display text-3xl tracking-[0.4em]"
-              autoFocus
-              required
-            />
-          </Field>
+          <CodeInput value={code} onChange={setCode} label={t.auth.form.code} invalid={!!verifyCode?.error} />
           {verifyCode?.error && <p className="text-sm text-red-600">{verifyCode.error}</p>}
           <Button type="submit" disabled={verifyCode?.pending || code.length < 6} className="w-full">
             {verifyCode?.pending ? '…' : t.auth.form.enter}

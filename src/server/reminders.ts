@@ -8,7 +8,7 @@ import { serverToday, profileSnapshot } from './profile'
 import { activePlan } from './plans'
 import { activeProgramId } from './training'
 import { isCoachEnabled } from './coach/llm'
-import { MEAL_SLOTS, SLOT_LABELS, weekdayOf, type MealSlot } from '../shared/nutrition'
+import { MEAL_SLOTS, SLOT_LABELS, addDays, weekdayOf, type MealSlot } from '../shared/nutrition'
 import { REMINDER_KINDS, minutesOf, withDefaults, type ReminderConfig, type ReminderKind } from '../shared/reminders'
 import type { Locale } from '../shared/i18n'
 
@@ -45,8 +45,9 @@ const TEXT: Record<Locale, Record<ReminderKind, { title: string; body: (detail: 
 
 const URL: Record<ReminderKind, string> = { weigh: '/progressi', meals: '/alimentazione', workout: '/allenamento', review: '/coach/chat' }
 
-// What is still to do today for each reminder, as the detail for its text; null = nothing to remind.
-const CHECKS: Record<ReminderKind, (today: string) => string | null> = {
+// What is still to do on a day for each reminder, as the detail for its text; null = nothing to remind.
+// `now`: when it is checked (a day ahead, for the iOS app's schedule, is checked as of its start).
+const CHECKS: Record<ReminderKind, (today: string, now: Date) => string | null> = {
   weigh: (today) =>
     db
       .select({ id: bodyWeights.id })
@@ -101,7 +102,7 @@ const CHECKS: Record<ReminderKind, (today: string) => string | null> = {
     return done ? null : day.name
   },
   // Sundays, like the card in Oggi: not if a review was started in the last 6 days.
-  review: (today) => {
+  review: (today, now) => {
     if (weekdayOf(today) !== 7 || !isCoachEnabled() || !profileSnapshot(today).targets) return null
     const last = db
       .select({ at: aiProposals.createdAt })
@@ -109,8 +110,38 @@ const CHECKS: Record<ReminderKind, (today: string) => string | null> = {
       .where(and(eq(aiProposals.userId, uid()), eq(aiProposals.origin, 'revisione')))
       .orderBy(desc(aiProposals.id))
       .get()
-    return last && Date.now() - last.at.getTime() < 6 * 86_400_000 ? null : ''
+    return last && now.getTime() - last.at.getTime() < 6 * 86_400_000 ? null : ''
   },
+}
+
+const reminderText = (kind: ReminderKind, detail: string) => {
+  const text = TEXT[locale()][kind]
+  return { title: text.title, body: text.body(detail), url: URL[kind] }
+}
+
+/*
+  The iOS app has no Web Push: it schedules the reminders itself as local notifications (web
+  lib/reminders.ts), from this list of the next `days` days. Each one is checked like the server's
+  (today as of now, a later day as of its start: nothing logged there yet), so whatever is already done
+  is left out; the app asks again whenever something may have changed.
+*/
+export function upcomingReminders(days: number, now = new Date()) {
+  const config = withDefaults(db.select().from(reminderSettings).where(eq(reminderSettings.userId, uid())).get()?.config)
+  const today = serverToday(now)
+  const out: { kind: ReminderKind; at: number; title: string; body: string; url: string }[] = []
+  for (let i = 0; i < days; i++) {
+    const date = addDays(today, i)
+    const [y, m, d] = date.split('-').map(Number) as [number, number, number]
+    for (const kind of REMINDER_KINDS) {
+      if (!config[kind].on) continue
+      const minutes = minutesOf(config[kind].time)
+      const at = new Date(y, m - 1, d, Math.floor(minutes / 60), minutes % 60)
+      if (at <= now) continue
+      const detail = CHECKS[kind](date, i === 0 ? now : new Date(y, m - 1, d))
+      if (detail !== null) out.push({ kind, at: at.getTime(), ...reminderText(kind, detail) })
+    }
+  }
+  return out
 }
 
 // The reminders of the signed-in user whose time has come today and have not been checked yet.
@@ -144,10 +175,9 @@ async function remindUser(row: typeof reminderSettings.$inferSelect, now: Date, 
     .run()
   const sent: ReminderKind[] = []
   for (const kind of due) {
-    const detail = CHECKS[kind](today)
+    const detail = CHECKS[kind](today, now)
     if (detail === null) continue
-    const text = TEXT[locale()][kind]
-    const message: PushMessage = { title: text.title, body: text.body(detail), url: URL[kind], tag: `reminder-${kind}` }
+    const message: PushMessage = { ...reminderText(kind, detail), tag: `reminder-${kind}` }
     if ((await sendPush(message, send, TTL)) > 0) sent.push(kind)
   }
   return sent

@@ -2,7 +2,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, test } from 'bun:test
 import { app } from '@/server/app'
 import { db } from '@/server/db/client'
 import { bodyWeights, diaryEntries, programDays, pushSubscriptions, reminderSettings, trainingPrograms, users, workoutSessions } from '@/server/db/schema'
-import { runReminders } from '@/server/reminders'
+import { runReminders, upcomingReminders } from '@/server/reminders'
 import { DEFAULT_REMINDERS, type ReminderConfig } from '@/shared/reminders'
 
 // Monday 2026-11-09, local time (the server's day).
@@ -88,6 +88,49 @@ describe('daily reminders', () => {
   })
 })
 
+describe('upcoming reminders (iOS app, local notifications)', () => {
+  const kinds = (list: { kind: string; at: number }[]) => list.map((r) => `${r.kind} ${new Date(r.at).getDate()}`)
+
+  test('the next 7 days at their times, from now on, without what is already done', () => {
+    save(1, { weigh: { on: true, time: '08:00' }, meals: { on: true, time: '21:30' } })
+    // Monday 9 at 10:00: today's weigh-in time has passed; today's meals still to come.
+    const list = upcomingReminders(7, at(10))
+    expect(kinds(list)).toEqual([
+      'meals 9',
+      'weigh 10',
+      'meals 10',
+      'weigh 11',
+      'meals 11',
+      'weigh 12',
+      'meals 12',
+      'weigh 13',
+      'meals 13',
+      'weigh 14',
+      'meals 14',
+      'weigh 15',
+      'meals 15',
+    ])
+    expect(list[0]).toMatchObject({ title: 'Diario', url: '/alimentazione', at: at(21, 30).getTime() })
+
+    // A meal logged today drops today's meals reminder; tomorrow's stays.
+    db.insert(diaryEntries).values({ userId: 1, date: '2026-11-09', mealSlot: 'pranzo', kind: 'quick', label: 'Pasta', kcal: 600 }).run()
+    expect(kinds(upcomingReminders(2, at(10)))).toEqual(['weigh 10', 'meals 10'])
+    // Tomorrow's weigh-in already there (logged ahead): left out too.
+    db.insert(bodyWeights).values({ userId: 1, date: '2026-11-10', weightKg: 80 }).run()
+    expect(kinds(upcomingReminders(2, at(10)))).toEqual(['meals 10'])
+  })
+
+  test('workout only on program days; nothing when all are off', () => {
+    expect(upcomingReminders(7, at(10))).toEqual([])
+    const program = db.insert(trainingPrograms).values({ userId: 1, name: 'Forza', isActive: true }).returning().get()
+    db.insert(programDays).values({ userId: 1, programId: program.id, name: 'Giorno B', weekday: 3 }).run()
+    save(1, { workout: { on: true, time: '18:00' } })
+    const list = upcomingReminders(7, at(10))
+    expect(kinds(list)).toEqual(['workout 11'])
+    expect(list[0]!.body).toBe('Oggi tocca a Giorno B.')
+  })
+})
+
 describe('reminder settings API', () => {
   test('saved and read back; a time already past today does not fire right away', async () => {
     const empty = (await (await app.request('/api/push/reminders')).json()) as { config: ReminderConfig; devices: number }
@@ -106,6 +149,10 @@ describe('reminder settings API', () => {
       body: JSON.stringify(config({ weigh: { on: true, time: '25:00' } })),
     })
     expect(bad.status).toBe(400)
+
+    const upcoming = await app.request('/api/push/reminders/upcoming')
+    expect(upcoming.status).toBe(200)
+    expect(Array.isArray(await upcoming.json())).toBe(true)
   })
 })
 

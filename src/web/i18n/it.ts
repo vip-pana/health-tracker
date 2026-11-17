@@ -95,7 +95,8 @@ export const it = {
   },
   // Server error codes ({ error: 'code' }) shown to the user, see unwrap() in lib/api.ts.
   errors: {
-    status: (status: number) => `Errore ${status}`,
+    // 400 = the server refused what was typed (a field it checks): say so instead of a bare number.
+    status: (status: number) => (status === 400 ? 'Controlla i dati inseriti: qualcosa non va' : `Errore ${status}`),
     offline: 'Nessuna connessione: riprova quando sei online',
     codes: {
       barcode_exists: 'Esiste già un prodotto con questo barcode',
@@ -190,7 +191,8 @@ export const it = {
     },
     time: (label: string) => `Ora del promemoria: ${label}`,
     homeOnly: 'Arrivano solo sull’app aggiunta alla schermata Home',
-    nativeOnly: 'Nell’app iOS non arrivano ancora: attivali dalla web app aggiunta alla Home',
+    // iOS app: scheduled on the phone (lib/reminders.ts), so what is done elsewhere counts once the app is opened.
+    nativeNote: 'Li programma il telefono: se fai qualcosa da un altro dispositivo, apri l’app perché se ne accorga',
     denied: 'Permesso negato: abilita le notifiche nelle impostazioni del telefono',
     failed: 'Non riuscito: riprova',
   },

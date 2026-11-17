@@ -16,6 +16,7 @@ import '@fontsource-variable/inter'
 import './styles.css'
 import { applyTheme, watchSystemTheme } from './lib/theme'
 import { t } from './lib/i18n'
+import { startReminders } from './lib/reminders'
 
 applyTheme()
 watchSystemTheme()
@@ -50,6 +51,9 @@ const router = createRouter({
     )
   },
 })
+
+// iOS app: daily reminders as local notifications; tapping one opens its page.
+startReminders((url) => void router.navigate({ to: url }))
 
 declare module '@tanstack/react-router' {
   interface Register {
