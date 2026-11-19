@@ -138,7 +138,6 @@ const SEED: Seed[] = [
   },
   {
     name: 'Rematore con manubrio',
-    sided: true,
     media: 'One-Arm_Dumbbell_Row',
     pattern: 'tirata_orizzontale',
     kind: 'pesi',
