@@ -1,5 +1,18 @@
 # Changelog
 
+## [1.24.0](https://github.com/vip-pana/health-tracker/compare/v1.23.0...v1.24.0) (2026-11-20)
+
+
+### Features
+
+* reminders in the iOS app, sign-in code in six boxes, and the app shows Server non raggiungibile when the server is down ([#69](https://github.com/vip-pana/health-tracker/issues/69)) ([27546cf](https://github.com/vip-pana/health-tracker/commit/27546cfb3a959cdbbc1722ec7a50dc30cbf2437e))
+* workouts work offline and sync when the connection is back ([#67](https://github.com/vip-pana/health-tracker/issues/67)) ([4eec945](https://github.com/vip-pana/health-tracker/commit/4eec9453abf23881512fe0f9e838f75eb1e3134f))
+
+
+### Bug Fixes
+
+* one-arm dumbbell row counts reps per arm, and every coach knows what sided and timed mean ([#70](https://github.com/vip-pana/health-tracker/issues/70)) ([2bc4271](https://github.com/vip-pana/health-tracker/commit/2bc427175b6a47ed0851552b9d3c5f6e028e48d1))
+
 ## [1.23.0](https://github.com/vip-pana/health-tracker/compare/v1.22.0...v1.23.0) (2026-11-16)
 
 
