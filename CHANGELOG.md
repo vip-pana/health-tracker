@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.25.0](https://github.com/vip-pana/health-tracker/compare/v1.24.0...v1.25.0) (2026-11-22)
+
+
+### Features
+
+* macro colors, shopping list in meal plan drafts, settings by group, clearer training stats ([#72](https://github.com/vip-pana/health-tracker/issues/72)) ([83e2a91](https://github.com/vip-pana/health-tracker/commit/83e2a915bfd59a4ca41c98de3577543c024c3639))
+* readable plan warnings, dishes and preparation that open on tap, and meal rows that fit under the review reminder ([#71](https://github.com/vip-pana/health-tracker/issues/71)) ([d07392b](https://github.com/vip-pana/health-tracker/commit/d07392bc08d52c6935f650120a93ff3f4ef5505c))
+
 ## [1.24.0](https://github.com/vip-pana/health-tracker/compare/v1.23.0...v1.24.0) (2026-11-20)
 
 
