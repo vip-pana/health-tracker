@@ -126,9 +126,9 @@ function Day({ day }: { day: DayView }) {
           </div>
           {/* Full names: P, C and G alone were not clear. */}
           <div className="grid grid-cols-3 gap-3">
-            <MacroBar label={t.nutrition.macros.protein} value={eaten.protein} target={target.protein} />
-            <MacroBar label={t.nutrition.macros.carbs} value={eaten.carbs} target={target.carbs} />
-            <MacroBar label={t.nutrition.macros.fat} value={eaten.fat} target={target.fat} />
+            <MacroBar label={t.nutrition.macros.protein} color="bg-protein" value={eaten.protein} target={target.protein} />
+            <MacroBar label={t.nutrition.macros.carbs} color="bg-carbs" value={eaten.carbs} target={target.carbs} />
+            <MacroBar label={t.nutrition.macros.fat} color="bg-fat" value={eaten.fat} target={target.fat} />
           </div>
         </div>
       ) : (
@@ -180,21 +180,22 @@ function ReviewReminder() {
   )
 }
 
-// One macro of the day: full name, eaten of target in grams, a thin bar (amber past 100%).
-function MacroBar({ label, value, target }: { label: string; value: number; target: number }) {
+// One macro of the day: full name, eaten of target in grams (amber past 100%), a thin bar in the
+// macro's color (the same colors split the bars of Storico).
+function MacroBar({ label, color, value, target }: { label: string; color: string; value: number; target: number }) {
   const over = value > target
   return (
     <div className="min-w-0 space-y-1">
-      <p className="truncate text-[11px] font-semibold text-neutral-500">{label}</p>
+      <p className="flex items-center gap-1.5 truncate text-[11px] font-semibold text-neutral-500">
+        <span className={`size-1.5 shrink-0 rounded-full ${color}`} />
+        {label}
+      </p>
       <p className="text-xs leading-none">
         <b className={over ? 'font-semibold text-amber-600' : 'font-semibold text-neutral-900'}>{Math.round(value)}</b>
         <span className="text-neutral-400">{t.nutrition.today.ofGrams(Math.round(target))}</span>
       </p>
       <div className="h-1.5 overflow-hidden rounded-full bg-neutral-200">
-        <div
-          className={over ? 'h-full rounded-full bg-amber-500' : 'h-full rounded-full bg-accent-600'}
-          style={{ width: `${Math.min(100, (value / target) * 100)}%` }}
-        />
+        <div className={`h-full rounded-full ${color}`} style={{ width: `${Math.min(100, (value / target) * 100)}%` }} />
       </div>
     </div>
   )
