@@ -172,7 +172,7 @@ function ReviewReminder() {
   if (!data?.enabled || !data.hasTargets) return null
   if (data.lastReviewAt && now - new Date(data.lastReviewAt).getTime() < 6 * 86_400_000) return null
   return (
-    <Link to="/coach/chat" className="block shrink-0 rounded-2xl bg-accent-50 px-4 py-2.5 text-sm text-accent-800 ring-1 ring-accent-200">
+    <Link to="/coach/chat" className="block shrink-0 truncate rounded-full bg-accent-50 px-4 py-1.5 text-center text-xs text-accent-800 ring-1 ring-accent-200">
       {t.nutrition.today.reviewBefore}
       <b>{t.nutrition.today.reviewBold}</b>
       {t.nutrition.today.reviewAfter}

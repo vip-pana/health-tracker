@@ -40,9 +40,9 @@ export const nutrition = {
     kcalEaten: 'Kcal mangiate',
     noTargetLink: 'Completa il profilo e pesati',
     noTargetRest: ' per avere il tuo target.',
-    reviewBefore: 'È domenica: fai la ',
+    reviewBefore: 'Domenica: fai la ',
     reviewBold: 'revisione settimanale',
-    reviewAfter: ' con il coach →',
+    reviewAfter: ' →',
     ofGrams: (g: number) => ` di ${g} g`,
   },
 

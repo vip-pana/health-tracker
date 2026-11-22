@@ -176,9 +176,21 @@ describe('coach', () => {
     })
     const targets = { bmr: 1800, tdee: 2500, kcalTarget: 2200, protein: 150, carbs: 250, fat: 70 }
     // Tomatoes in November: back to the model. Pumpkin in November: fine; tomatoes in July: fine.
-    expect(validateNutrition(nutritionOutput.parse(plan('pomodori')), targets, null, 11).problems.join()).toContain('Out of season in novembre: Pomodori')
-    expect(validateNutrition(nutritionOutput.parse(plan('zucca')), targets, null, 11).problems.join()).not.toContain('Out of season')
-    expect(validateNutrition(nutritionOutput.parse(plan('pomodori')), targets, null, 7).problems.join()).not.toContain('Out of season')
+    expect(
+      validateNutrition(nutritionOutput.parse(plan('pomodori')), targets, null, 11)
+        .problems.map((p) => p.fix)
+        .join(),
+    ).toContain('Out of season in novembre: Pomodori')
+    expect(
+      validateNutrition(nutritionOutput.parse(plan('zucca')), targets, null, 11)
+        .problems.map((p) => p.fix)
+        .join(),
+    ).not.toContain('Out of season')
+    expect(
+      validateNutrition(nutritionOutput.parse(plan('pomodori')), targets, null, 7)
+        .problems.map((p) => p.fix)
+        .join(),
+    ).not.toContain('Out of season')
     expect(validateNutrition(nutritionOutput.parse(plan('zucca')), targets, null, 11).draft.season).toBe('autunno · novembre')
   })
 
@@ -203,8 +215,16 @@ describe('coach', () => {
           schedule: [],
         },
       })
-    expect(validateNutrition(plan('riso', 'riso-basmati'), targets, null, 11).problems.join()).toContain('"Riso" and "Riso basmati": pick one')
-    expect(validateNutrition(plan('riso', 'riso'), targets, null, 11).problems.join()).not.toContain('pick one')
+    expect(
+      validateNutrition(plan('riso', 'riso-basmati'), targets, null, 11)
+        .problems.map((p) => p.fix)
+        .join(),
+    ).toContain('"Riso" and "Riso basmati": pick one')
+    expect(
+      validateNutrition(plan('riso', 'riso'), targets, null, 11)
+        .problems.map((p) => p.fix)
+        .join(),
+    ).not.toContain('pick one')
 
     const many = nutritionOutput.parse({
       explanation: 'x',
@@ -242,7 +262,11 @@ describe('coach', () => {
         schedule: [],
       },
     })
-    expect(validateNutrition(many, targets, null, 11).problems.join()).toContain('Aisle "Pane, pasta e cereali" has 12 different foods, at most 5')
+    expect(
+      validateNutrition(many, targets, null, 11)
+        .problems.map((p) => p.fix)
+        .join(),
+    ).toContain('Aisle "Pane, pasta e cereali" has 12 different foods, at most 5')
   })
 
   test('nutrition: excluded foods are a problem for the model to fix', async () => {
@@ -266,7 +290,7 @@ describe('coach', () => {
     fetchSpy.mockRestore()
     // Still unresolved after the retries: the draft is shown with the problem as a warning.
     expect(r.attempts).toBe(3)
-    expect(r.warnings.join()).toContain('tonno')
+    expect(r.warnings.join()).toContain('**Tonno al naturale**, che hai escluso')
   })
 
   test('training: equipment and time limits are enforced', async () => {
@@ -439,6 +463,6 @@ describe('coach training versions', () => {
     const r = await generate('scheda', buildMessages('scheda', null, 'generazione'))
     fetchSpy.mockRestore()
     expect(r.attempts).toBe(3)
-    expect(r.warnings.join()).toContain('appears twice in version 3')
+    expect(r.warnings.join()).toContain('compare due volte')
   })
 })

@@ -71,8 +71,8 @@ export function Row({
     <div
       className={
         mark
-          ? 'flex min-w-0 rounded-2xl bg-neutral-50 ring-1 ring-accent-600/60 transition-transform duration-100 has-[>button:active]:scale-[0.98]'
-          : 'flex min-w-0 rounded-2xl bg-neutral-50 transition-transform duration-100 has-[>button:active]:scale-[0.98]'
+          ? 'flex min-w-0 rounded-2xl bg-neutral-50 ring-1 ring-accent-600/60 transition-transform duration-100 [container:row/size] has-[>button:active]:scale-[0.98]'
+          : 'flex min-w-0 rounded-2xl bg-neutral-50 transition-transform duration-100 [container:row/size] has-[>button:active]:scale-[0.98]'
       }
     >
       <button
@@ -81,18 +81,26 @@ export function Row({
         className="flex w-full min-w-0 items-center gap-3 px-3.5 py-2 text-left"
         onClick={onClick}
       >
-        <span className="min-w-0 flex-1 short:flex short:items-baseline short:gap-2">
+        <span className="min-w-0 flex-1 short:flex short:items-baseline short:gap-2 cramped:flex cramped:items-baseline cramped:gap-2">
           <span
             className={
               dim
-                ? 'block shrink-0 font-display text-xl leading-none font-extrabold text-neutral-400 uppercase short:text-lg'
-                : 'block shrink-0 font-display text-xl leading-none font-extrabold uppercase short:text-lg'
+                ? 'block shrink-0 font-display text-xl leading-none font-extrabold text-neutral-400 uppercase short:text-lg cramped:text-lg'
+                : 'block shrink-0 font-display text-xl leading-none font-extrabold uppercase short:text-lg cramped:text-lg'
             }
           >
             {title}
-            {mark && <span className="ml-2 align-middle font-sans text-[10px] font-bold tracking-wider text-accent-700 uppercase short:hidden">{mark}</span>}
+            {mark && (
+              <span className="ml-2 align-middle font-sans text-[10px] font-bold tracking-wider text-accent-700 uppercase short:hidden cramped:hidden">
+                {mark}
+              </span>
+            )}
           </span>
-          {detail && <span className="mt-1 block truncate text-xs text-neutral-500 short:mt-0 short:min-w-0 short:flex-1">{detail}</span>}
+          {detail && (
+            <span className="mt-1 block truncate text-xs text-neutral-500 short:mt-0 short:min-w-0 short:flex-1 cramped:mt-0 cramped:min-w-0 cramped:flex-1">
+              {detail}
+            </span>
+          )}
         </span>
         {value}
         <svg

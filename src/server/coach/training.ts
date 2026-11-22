@@ -6,7 +6,7 @@ import { createProgram, estimateMinutes, programExerciseInput, type ProgramInput
 import { LEVELS, LEVEL_LABELS, alternativesFor, doableWith, levelMinutes, type Level, type Place } from '../../shared/training'
 import { placesOf } from './context'
 import { uid } from '../auth/user'
-import { coachText } from './texts'
+import { coachText, type Problem } from './texts'
 
 export const trainingOutput = z.object({
   explanation: z.string().min(1),
@@ -54,14 +54,17 @@ Reply with ONE JSON object only, no prose, matching:
 {"explanation": string, "program": {"name": string, "goal": string, "weeks": number, "notes": string, "days": [{"name": string, "weekday": 1-7, "exercises": [{"exerciseId": number, "sets": number|null, "repsMin": number|null, "repsMax": number|null, "targetLoadKg": number|null, "restSec": number|null, "durationMin": number|null, "distanceKm": number|null, "targetPace": string|null, "hrZone": number|null, "cardioType": string|null, "notes": string|null, "minLevel": 1-3, "maxLevel": 1-3}]}]}}`
 
 export function validateTraining(out: TrainingOutput, profile: UserProfile) {
-  const problems: string[] = []
+  const problems: Problem[] = []
   const warnings: string[] = []
+  const say = coachText().problems
+  const levelName = (l: Level) => coachText().levels[l]
   const noAlternative: NonNullable<TrainingDraft['noAlternative']> = []
   const all = db.select().from(exercises).where(eq(exercises.userId, uid())).all()
   const catalog = new Map(all.map((e) => [e.id, e]))
   const ids = [...new Set(out.program.days.flatMap((d) => d.exercises.map((e) => e.exerciseId)))]
   const unknown = ids.filter((id) => !catalog.has(id))
-  if (unknown.length) problems.push(`Unknown exerciseId(s): ${unknown.join(', ')}. Use only ids from EXERCISES.`)
+  if (unknown.length)
+    problems.push({ fix: `Unknown exerciseId(s): ${unknown.join(', ')}. Use only ids from EXERCISES.`, note: say.unknownExercises(unknown.length) })
 
   // Every exercise must be doable somewhere; where it is not, the app needs an alternative.
   const places = placesOf(profile)
@@ -69,23 +72,29 @@ export function validateTraining(out: TrainingOutput, profile: UserProfile) {
     const e = catalog.get(id)
     if (!e) continue
     const missingAt = places.filter((p) => !doableWith(e, p.available))
-    if (missingAt.length === places.length) problems.push(`"${e.name}" cannot be done in any of the person's places (needs ${e.equipment.join(', ')}).`)
+    if (missingAt.length === places.length)
+      problems.push({ fix: `"${e.name}" cannot be done in any of the person's places (needs ${e.equipment.join(', ')}).`, note: say.notDoable(e.name) })
     else for (const p of missingAt) if (!alternativesFor(e, all, p.available).length) noAlternative.push({ place: p.place, exercise: e.name })
   }
   if (out.program.days.length > profile.trainingDaysPerWeek)
-    problems.push(`${out.program.days.length} days but the person trains at most ${profile.trainingDaysPerWeek} days a week.`)
+    problems.push({
+      fix: `${out.program.days.length} days but the person trains at most ${profile.trainingDaysPerWeek} days a week.`,
+      note: say.tooManyDays(out.program.days.length, profile.trainingDaysPerWeek),
+    })
 
   const days = out.program.days.map((d) => ({ ...d, exercises: d.exercises.filter((e) => catalog.has(e.exerciseId)) })).filter((d) => d.exercises.length)
   for (const d of days) {
-    for (const e of d.exercises) if (e.minLevel > e.maxLevel) problems.push(`Day "${d.name}": a row has minLevel > maxLevel.`)
+    for (const e of d.exercises)
+      if (e.minLevel > e.maxLevel) problems.push({ fix: `Day "${d.name}": a row has minLevel > maxLevel.`, note: say.levelsSwapped(d.name) })
     // The same exercise twice in one version means doing it twice (e.g. two runs in "lungo").
     for (const { value: level } of LEVELS) {
       const seen = new Set<number>()
       for (const e of d.exercises.filter((x) => x.minLevel <= level && level <= x.maxLevel)) {
         if (seen.has(e.exerciseId))
-          problems.push(
-            `Day "${d.name}": exercise ${e.exerciseId} appears twice in version ${level}. Rows of the same exercise must have non-overlapping minLevel/maxLevel.`,
-          )
+          problems.push({
+            fix: `Day "${d.name}": exercise ${e.exerciseId} appears twice in version ${level}. Rows of the same exercise must have non-overlapping minLevel/maxLevel.`,
+            note: say.twice(d.name, coachText().levels[level], catalog.get(e.exerciseId)!.name),
+          })
         seen.add(e.exerciseId)
       }
     }
@@ -98,19 +107,28 @@ export function validateTraining(out: TrainingOutput, profile: UserProfile) {
     for (const { value: level } of LEVELS) {
       est[level] = estimateMinutes(d, kinds, level)
       const rows = d.exercises.filter((e) => e.minLevel <= level && level <= e.maxLevel)
-      if (!rows.length) problems.push(`Day "${d.name}" has no exercises in the ${LEVEL_LABELS[level]} version (level ${level}).`)
+      if (!rows.length)
+        problems.push({
+          fix: `Day "${d.name}" has no exercises in the ${LEVEL_LABELS[level]} version (level ${level}).`,
+          note: say.emptyLevel(d.name, levelName(level)),
+        })
       else if (est[level] < budget[level] * 0.6)
-        problems.push(
-          `Day "${d.name}", ${LEVEL_LABELS[level]} version (level ${level}): only ~${est[level]} min for a budget of ${budget[level]}. Versions are nested: keep core rows at 1-3 and add rows at 2-3 and 3-3.`,
-        )
+        problems.push({
+          fix: `Day "${d.name}", ${LEVEL_LABELS[level]} version (level ${level}): only ~${est[level]} min for a budget of ${budget[level]}. Versions are nested: keep core rows at 1-3 and add rows at 2-3 and 3-3.`,
+          note: say.tooShort(d.name, levelName(level), est[level], budget[level]),
+        })
       else if (est[level] > budget[level] * 1.25)
-        problems.push(
-          `Day "${d.name}", ${LEVEL_LABELS[level]} version (level ${level}): ~${est[level]} min, budget ${budget[level]}. Move rows to higher levels or cut sets.`,
-        )
+        problems.push({
+          fix: `Day "${d.name}", ${LEVEL_LABELS[level]} version (level ${level}): ~${est[level]} min, budget ${budget[level]}. Move rows to higher levels or cut sets.`,
+          note: say.tooLong(d.name, levelName(level), est[level], budget[level]),
+        })
       else if (est[level] > budget[level]) warnings.push(coachText().overBudget(d.name, coachText().levels[level], est[level], budget[level]))
     }
     if (est[2] < est[1] || est[3] < est[2])
-      problems.push(`Day "${d.name}": a longer version is shorter than a shorter one (${est[1]}/${est[2]}/${est[3]} min). Versions must be nested.`)
+      problems.push({
+        fix: `Day "${d.name}": a longer version is shorter than a shorter one (${est[1]}/${est[2]}/${est[3]} min). Versions must be nested.`,
+        note: say.notNested(d.name, est[1], est[2], est[3]),
+      })
     return est
   })
 

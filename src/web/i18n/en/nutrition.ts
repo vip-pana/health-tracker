@@ -38,9 +38,9 @@ export const nutrition: typeof It = {
     kcalEaten: 'Kcal eaten',
     noTargetLink: 'Complete your profile and weigh in',
     noTargetRest: ' to get your target.',
-    reviewBefore: 'It’s Sunday: do your ',
+    reviewBefore: 'Sunday: do your ',
     reviewBold: 'weekly review',
-    reviewAfter: ' with the coach →',
+    reviewAfter: ' →',
     ofGrams: (g) => ` of ${g} g`,
   },
 

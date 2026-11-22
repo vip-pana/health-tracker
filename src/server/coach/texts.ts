@@ -9,8 +9,13 @@ import { locale } from '../i18n'
   made it. The prompts stay in English; replyLanguage() tells the model which language to answer in.
 */
 
+// What the validators find wrong in a draft: `fix` goes back to the model (English, precise ids),
+// `note` is what the user reads if the retries don't fix it.
+export type Problem = { fix: string; note: string }
+
 export const replyLanguage = () => (locale() === 'en' ? 'English' : 'Italian')
 
+const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
 const sign = (n: number) => `${n > 0 ? '+' : ''}${n}`
 
 const it = {
@@ -21,11 +26,39 @@ const it = {
   // A change for one workout only, offered by the coach during the session ("Panca piana → Piegamenti").
   swaps: (list: string) => `Cambi proposti per oggi: ${list}.`,
   reviewMessage: (notes: string) => `I numeri della settimana: ${notes}`,
-  unresolved: (problem: string) => `Non risolto: ${problem}`,
-  avgDayOff: (kcal: number, target: number) => `In media una giornata vale ${kcal} kcal contro ${target} di target.`,
+  // A problem the coach could not fix in its retries, as the user reads it in the draft's Avvisi.
+  // **…** marks the words the page highlights (dish, food, the number that is off).
+  problems: {
+    unknownFoods: (n: number) => `${n === 1 ? 'Un alimento sconosciuto è stato tolto' : `${n} alimenti sconosciuti sono stati tolti`} dal piano.`,
+    offSeason: (list: string) => `Fuori stagione: **${list}**.`,
+    slotEmpty: (slot: string) => `**${capital(slot)}** non ha piatti.`,
+    slotUnused: (dish: string) => `**${dish}** è in un pasto non previsto ed è stato tolto.`,
+    excluded: (dish: string, food: string) => `**${dish}** contiene **${food}**, che hai escluso.`,
+    offBudget: (dish: string, slot: string, kcal: number, budget: number) => `**${dish}** (${slot}): **${kcal} kcal** invece di ${budget}.`,
+    aisle: (aisle: string, n: number, max: number) => `Troppi alimenti diversi in **${aisle}**: ${n}, al massimo ${max}.`,
+    sameKind: (names: string) => `Due versioni dello stesso alimento: **${names}**.`,
+    fewOptions: (slot: string, n: number, min: number) =>
+      `**${capital(slot)}**: ${n === 1 ? 'un solo piatto' : `solo ${n} piatti`}, ne servono almeno ${min} per variare.`,
+    lowProtein: (avg: number, target: number) => `Proteine medie **${avg} g** contro ${target} g di target.`,
+    repeats: (list: string) => `Stesso alimento in due pasti dello stesso giorno. ${list}.`,
+    repeat: (day: string, foods: string) => `**${day}**: ${foods}`,
+    weekdays: ['Lunedì', 'Martedì', 'Mercoledì', 'Giovedì', 'Venerdì', 'Sabato', 'Domenica'],
+    unusable: "L'ultima correzione del coach non era leggibile: resta la bozza precedente.",
+    unknownExercises: (n: number) => `${n === 1 ? 'Un esercizio sconosciuto è stato tolto' : `${n} esercizi sconosciuti sono stati tolti`} dalla scheda.`,
+    notDoable: (name: string) => `**${name}** non si può fare in nessuno dei tuoi luoghi.`,
+    tooManyDays: (n: number, max: number) => `**${n} giorni**, ma ti alleni al massimo ${max} giorni a settimana.`,
+    levelsSwapped: (day: string) => `**${day}**: una riga ha le versioni invertite.`,
+    twice: (day: string, level: string, name: string) => `**${day}** ${level}: **${name}** compare due volte.`,
+    emptyLevel: (day: string, level: string) => `**${day}**: la versione ${level} non ha esercizi.`,
+    tooShort: (day: string, level: string, min: number, budget: number) => `**${day}** ${level}: solo circa **${min} min** sui ${budget} previsti.`,
+    tooLong: (day: string, level: string, min: number, budget: number) => `**${day}** ${level}: circa **${min} min**, oltre i ${budget} previsti.`,
+    notNested: (day: string, a: number, b: number, c: number) => `**${day}**: una versione più lunga dura meno di una più corta (${a}/${b}/${c} min).`,
+  },
+  avgDayOff: (kcal: number, target: number) => `In media una giornata vale **${kcal} kcal** contro ${target} di target.`,
   // Version names inside a sentence ("medio").
   levels: { 1: 'corto', 2: 'medio', 3: 'lungo' } as Record<Level, string>,
-  overBudget: (day: string, level: string, minutes: number, budget: number) => `"${day}" ${level}: circa ${minutes} minuti, poco sopra i ${budget} previsti.`,
+  overBudget: (day: string, level: string, minutes: number, budget: number) =>
+    `**${day}** ${level}: circa **${minutes} minuti**, poco sopra i ${budget} previsti.`,
   adjustmentNote: (date: string, kcal: number) => `Revisione del coach del ${date}: ${sign(kcal)} kcal`,
   // Skipped meals in the review notes: the codes are already Italian words.
   slots: { colazione: 'colazione', spuntino: 'spuntino', pranzo: 'pranzo', merenda: 'merenda', cena: 'cena' } as Record<MealSlot, string>,
@@ -65,10 +98,34 @@ const en: typeof it = {
   suggestion: (kind, request) => `Suggestion: ${kind} (${request}).`,
   swaps: (list) => `Changes offered for today: ${list}.`,
   reviewMessage: (notes) => `This week's numbers: ${notes}`,
-  unresolved: (problem) => `Unresolved: ${problem}`,
-  avgDayOff: (kcal, target) => `On average a day comes to ${kcal} kcal against a target of ${target}.`,
+  problems: {
+    unknownFoods: (n) => `${n === 1 ? 'An unknown food was' : `${n} unknown foods were`} removed from the plan.`,
+    offSeason: (list) => `Out of season: **${list}**.`,
+    slotEmpty: (slot) => `**${capital(slot)}** has no dishes.`,
+    slotUnused: (dish) => `**${dish}** is in a meal you don't have and was removed.`,
+    excluded: (dish, food) => `**${dish}** contains **${food}**, which you excluded.`,
+    offBudget: (dish, slot, kcal, budget) => `**${dish}** (${slot}): **${kcal} kcal** instead of ${budget}.`,
+    aisle: (aisle, n, max) => `Too many different foods in **${aisle}**: ${n}, at most ${max}.`,
+    sameKind: (names) => `Two versions of the same food: **${names}**.`,
+    fewOptions: (slot, n, min) => `**${capital(slot)}**: ${n === 1 ? 'only one dish' : `only ${n} dishes`}, at least ${min} are needed for variety.`,
+    lowProtein: (avg, target) => `Average protein **${avg} g** against a target of ${target} g.`,
+    repeats: (list) => `Same food in two meals of the same day. ${list}.`,
+    repeat: (day, foods) => `**${day}**: ${foods}`,
+    weekdays: ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'],
+    unusable: "The coach's last correction could not be read: the previous draft stays.",
+    unknownExercises: (n) => `${n === 1 ? 'An unknown exercise was' : `${n} unknown exercises were`} removed from the program.`,
+    notDoable: (name) => `**${name}** can't be done in any of your places.`,
+    tooManyDays: (n, max) => `**${n} days**, but you train at most ${max} days a week.`,
+    levelsSwapped: (day) => `**${day}**: a row has its versions swapped.`,
+    twice: (day, level, name) => `**${day}** ${level}: **${name}** appears twice.`,
+    emptyLevel: (day, level) => `**${day}**: the ${level} version has no exercises.`,
+    tooShort: (day, level, min, budget) => `**${day}** ${level}: only about **${min} min** of the ${budget} planned.`,
+    tooLong: (day, level, min, budget) => `**${day}** ${level}: about **${min} min**, over the ${budget} planned.`,
+    notNested: (day, a, b, c) => `**${day}**: a longer version is shorter than a shorter one (${a}/${b}/${c} min).`,
+  },
+  avgDayOff: (kcal, target) => `On average a day comes to **${kcal} kcal** against a target of ${target}.`,
   levels: { 1: 'short', 2: 'medium', 3: 'long' },
-  overBudget: (day, level, minutes, budget) => `"${day}" ${level}: about ${minutes} minutes, a little over the ${budget} planned.`,
+  overBudget: (day, level, minutes, budget) => `**${day}** ${level}: about **${minutes} minutes**, a little over the ${budget} planned.`,
   adjustmentNote: (date, kcal) => `Coach review of ${date}: ${sign(kcal)} kcal`,
   slots: { colazione: 'breakfast', spuntino: 'morning snack', pranzo: 'lunch', merenda: 'afternoon snack', cena: 'dinner' },
   review: {

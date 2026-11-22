@@ -11,7 +11,7 @@ import { COACH_LIMITS } from './limits'
 import { reviewFacts, type ReviewFacts } from './review'
 import { applyTraining, trainingSystem, trainingOutput, validateTraining, type TrainingDraft } from './training'
 import { uid } from '../auth/user'
-import { coachText, replyLanguage } from './texts'
+import { coachText, replyLanguage, type Problem } from './texts'
 
 const MAX_RETRIES = 2
 
@@ -97,10 +97,10 @@ export async function generate(
   const convo = [...messages]
   let last: Outcome | null = null
   let reply = ''
-  let pending: string[] = []
+  let pending: Problem[] = []
   const keepLast = (attempts: number) => {
     if (!last) throw new CoachError(coachText().errors.noDraft)
-    return { ...last, warnings: [...last.warnings, ...pending.map((p) => coachText().unresolved(p))], reply, attempts }
+    return { ...last, warnings: [...last.warnings, ...pending.map((p) => p.note)], reply, attempts }
   }
   for (let attempt = 0; attempt <= MAX_RETRIES; attempt++) {
     const left = deadline - Date.now()
@@ -125,7 +125,7 @@ export async function generate(
       if (last) return keepLast(attempt)
       throw e
     }
-    let problems: string[]
+    let problems: Problem[]
     try {
       const raw = extractJson(reply)
       if (kind === 'piano_alimentare') {
@@ -140,14 +140,16 @@ export async function generate(
         problems = v.problems
       }
     } catch (e) {
-      problems = [`Your reply could not be used: ${(e as Error).message.slice(0, 500)}. Reply with the JSON object only.`]
+      problems = [
+        { fix: `Your reply could not be used: ${(e as Error).message.slice(0, 500)}. Reply with the JSON object only.`, note: coachText().problems.unusable },
+      ]
     }
     if (!problems.length) return { ...last!, reply, attempts: attempt + 1 }
     pending = problems
     if (attempt === MAX_RETRIES) return keepLast(attempt + 1)
     convo.push(
       { role: 'assistant', content: reply },
-      { role: 'user', content: `Fix these problems and reply with the full corrected JSON:\n- ${problems.join('\n- ')}` },
+      { role: 'user', content: `Fix these problems and reply with the full corrected JSON:\n- ${problems.map((p) => p.fix).join('\n- ')}` },
     )
   }
   throw new CoachError('unreachable')

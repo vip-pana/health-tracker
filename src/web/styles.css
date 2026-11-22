@@ -2,6 +2,8 @@
 
 /* Short screens (iPhone SE, 667 pt tall): one-screen pages squeeze rows onto one line. */
 @custom-variant short (@media (max-height: 720px));
+/* A OneScreen row too low for two lines (a banner above took some height): one line, like short. */
+@custom-variant cramped (@container row (max-height: 3.6rem));
 
 /*
   Dark, high-contrast theme. The stock palettes are redefined so existing utilities keep working:

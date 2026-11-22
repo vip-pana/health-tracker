@@ -7,7 +7,7 @@ import { productFor } from '../food-products'
 import { MEAL_SLOTS, macrosFor, slotBudgets, sumMacros, type MealSlot } from '../../shared/nutrition'
 import type { EnergyResult } from '../../shared/energy'
 import { uid } from '../auth/user'
-import { coachText } from './texts'
+import { coachText, type Problem } from './texts'
 
 // What the model must return. Foods are ids from FOODS (everyday supermarket foods, see foods.ts).
 export const nutritionOutput = z.object({
@@ -117,19 +117,26 @@ function roundQty(q: number, p: Food) {
  * warnings worth showing.
  */
 export function validateNutrition(out: NutritionOutput, targets: EnergyResult, excluded: string | null, month = currentMonth()) {
-  const problems: string[] = []
+  const problems: Problem[] = []
   const warnings: string[] = []
+  const say = coachText().problems
+  const slotName = (s: MealSlot) => coachText().slots[s]
   const ids = [...new Set(out.plan.options.flatMap((o) => o.items.map((i) => i.food)))]
   const catalog = FOOD_BY_ID
   const unknown = ids.filter((id) => !catalog.has(id))
-  if (unknown.length) problems.push(`Unknown food id(s): ${unknown.join(', ')}. Use only ids from FOODS.`)
+  if (unknown.length) problems.push({ fix: `Unknown food id(s): ${unknown.join(', ')}. Use only ids from FOODS.`, note: say.unknownFoods(unknown.length) })
   const offSeason = ids.filter((id) => catalog.has(id) && !inSeason(catalog.get(id)!, month)).map((id) => catalog.get(id)!.name)
   if (offSeason.length)
-    problems.push(`Out of season in ${monthName(month)}: ${offSeason.join(', ')}. Use fruit and vegetables in season (those listed in FOODS).`)
+    problems.push({
+      fix: `Out of season in ${monthName(month)}: ${offSeason.join(', ')}. Use fruit and vegetables in season (those listed in FOODS).`,
+      note: say.offSeason(offSeason.join(', ')),
+    })
 
   const slots = MEAL_SLOTS.filter((s) => out.plan.slots.includes(s))
   const budgets = slotBudgets(targets.kcalTarget, slots)
-  for (const s of slots) if (!out.plan.options.some((o) => o.mealSlot === s)) problems.push(`Meal "${s}" is listed in slots but has no options.`)
+  for (const s of slots)
+    if (!out.plan.options.some((o) => o.mealSlot === s))
+      problems.push({ fix: `Meal "${s}" is listed in slots but has no options.`, note: say.slotEmpty(slotName(s)) })
 
   // Excluded foods: a plain word match on product names is enough to catch the obvious misses.
   const banned = (excluded ?? '')
@@ -141,7 +148,7 @@ export function validateNutrition(out: NutritionOutput, targets: EnergyResult, e
   const options: NutritionDraft['options'] = []
   out.plan.options.forEach((o, index) => {
     if (!slots.includes(o.mealSlot)) {
-      problems.push(`Option ${index} uses meal "${o.mealSlot}" which is not in slots.`)
+      problems.push({ fix: `Option ${index} uses meal "${o.mealSlot}" which is not in slots.`, note: say.slotUnused(o.name) })
       return
     }
     const items = o.items.filter((i) => catalog.has(i.food))
@@ -149,7 +156,11 @@ export function validateNutrition(out: NutritionOutput, targets: EnergyResult, e
     for (const i of items) {
       const name = catalog.get(i.food)!.name.toLowerCase()
       const hit = banned.find((b) => name.includes(b))
-      if (hit) problems.push(`Option "${o.name}" uses "${catalog.get(i.food)!.name}", but the person excludes "${hit}".`)
+      if (hit)
+        problems.push({
+          fix: `Option "${o.name}" uses "${catalog.get(i.food)!.name}", but the person excludes "${hit}".`,
+          note: say.excluded(o.name, catalog.get(i.food)!.name),
+        })
     }
     const raw = sumMacros(items.map((i) => macrosFor(catalog.get(i.food)!, i.quantity))).kcal
     const budget = budgets[o.mealSlot]!
@@ -161,7 +172,10 @@ export function validateNutrition(out: NutritionOutput, targets: EnergyResult, e
     })
     const totals = sumMacros(scaled.map((i) => macrosFor(catalog.get(i.food)!, i.quantity)))
     if (Math.abs(totals.kcal - budget) > budget * 0.15)
-      problems.push(`Option "${o.name}" has ${Math.round(raw)} kcal but the ${o.mealSlot} budget is ${budget}: redesign it closer to the budget.`)
+      problems.push({
+        fix: `Option "${o.name}" has ${Math.round(raw)} kcal but the ${o.mealSlot} budget is ${budget}: redesign it closer to the budget.`,
+        note: say.offBudget(o.name, slotName(o.mealSlot), Math.round(totals.kcal), budget),
+      })
     options.push({ mealSlot: o.mealSlot, name: o.name, prep: o.prep || null, items: scaled, totals })
   })
 
@@ -172,23 +186,29 @@ export function validateNutrition(out: NutritionOutput, targets: EnergyResult, e
     if (inAisle.length > max) {
       // Name each food with how many options use it, so the model knows which ones to drop.
       const uses = inAisle.map((id) => `${catalog.get(id)!.name} (${options.filter((o) => o.items.some((i) => i.food === id)).length})`)
-      problems.push(
-        `Aisle "${aisle}" has ${inAisle.length} different foods, at most ${max}: ${uses.join(', ')}. Keep the ones used most and replace the others with foods already in the plan; rename the dishes you change (the name mentions only foods the option contains) and fix their prep.`,
-      )
+      problems.push({
+        fix: `Aisle "${aisle}" has ${inAisle.length} different foods, at most ${max}: ${uses.join(', ')}. Keep the ones used most and replace the others with foods already in the plan; rename the dishes you change (the name mentions only foods the option contains) and fix their prep.`,
+        note: say.aisle(aisle, inAisle.length, max),
+      })
     }
   }
   for (const kind of SAME_KIND) {
     const both = kind.filter((id) => used.has(id))
     if (both.length > 1)
-      problems.push(
-        `The plan uses ${both.map((id) => `"${catalog.get(id)!.name}"`).join(' and ')}: pick one of them for the whole plan, so the shopping list has a single version; rename the dishes you change.`,
-      )
+      problems.push({
+        fix: `The plan uses ${both.map((id) => `"${catalog.get(id)!.name}"`).join(' and ')}: pick one of them for the whole plan, so the shopping list has a single version; rename the dishes you change.`,
+        note: say.sameKind(both.map((id) => catalog.get(id)!.name).join(', ')),
+      })
   }
 
   // A week, not a day: main meals need several options to rotate.
   for (const s of slots.filter((x) => MAIN_MEALS.includes(x))) {
     const n = options.filter((o) => o.mealSlot === s).length
-    if (n && n < MIN_MAIN_OPTIONS) problems.push(`Meal "${s}" has only ${n} option(s): give at least ${MIN_MAIN_OPTIONS} different ones so the week varies.`)
+    if (n && n < MIN_MAIN_OPTIONS)
+      problems.push({
+        fix: `Meal "${s}" has only ${n} option(s): give at least ${MIN_MAIN_OPTIONS} different ones so the week varies.`,
+        note: say.fewOptions(slotName(s), n, MIN_MAIN_OPTIONS),
+      })
   }
 
   // Average day across the options: does protein land near the target?
@@ -201,7 +221,10 @@ export function validateNutrition(out: NutritionOutput, targets: EnergyResult, e
     }),
   )
   if (avgDay.protein < targets.protein * 0.85)
-    problems.push(`Average protein is ${Math.round(avgDay.protein)} g, target ${targets.protein} g: add protein sources.`)
+    problems.push({
+      fix: `Average protein is ${Math.round(avgDay.protein)} g, target ${targets.protein} g: add protein sources.`,
+      note: say.lowProtein(Math.round(avgDay.protein), targets.protein),
+    })
   if (Math.abs(avgDay.kcal - targets.kcalTarget) > targets.kcalTarget * 0.1) warnings.push(coachText().avgDayOff(Math.round(avgDay.kcal), targets.kcalTarget))
 
   // Schedule: keep valid cells; fill the rest by rotating options of the slot.
@@ -233,17 +256,23 @@ export function validateNutrition(out: NutritionOutput, targets: EnergyResult, e
 
   // Variety within each day: the same food in two meals of a day (eggs at breakfast and lunch…).
   const repeats: string[] = []
+  const repeatNotes: string[] = []
   for (let weekday = 1; weekday <= 7; weekday++) {
     const seen = new Map<string, MealSlot[]>()
     for (const c of schedule.filter((x) => x.weekday === weekday && MAIN_MEALS.includes(x.mealSlot))) {
       for (const it of options[c.option]!.items) if (it.quantity > CONDIMENT_G) seen.set(it.name, [...(seen.get(it.name) ?? []), c.mealSlot])
     }
-    for (const [name, meals] of seen) if (meals.length > 1) repeats.push(`weekday ${weekday}: "${name}" in ${meals.join(' and ')}`)
+    const dayRepeats = [...seen].filter(([, meals]) => meals.length > 1)
+    for (const [name, meals] of dayRepeats) repeats.push(`weekday ${weekday}: "${name}" in ${meals.join(' and ')}`)
+    // For the user, one line per day: "Martedì: Uova (colazione, cena), Parmigiano (pranzo, cena)".
+    if (dayRepeats.length)
+      repeatNotes.push(say.repeat(say.weekdays[weekday - 1]!, dayRepeats.map(([name, meals]) => `${name} (${meals.map(slotName).join(', ')})`).join(', ')))
   }
   if (repeats.length)
-    problems.push(
-      `The same food appears in more than one meal of the same day (${repeats.slice(0, 6).join('; ')}${repeats.length > 6 ? `; +${repeats.length - 6} more` : ''}). Change the options or the schedule so each day uses different foods.`,
-    )
+    problems.push({
+      fix: `The same food appears in more than one meal of the same day (${repeats.slice(0, 6).join('; ')}${repeats.length > 6 ? `; +${repeats.length - 6} more` : ''}). Change the options or the schedule so each day uses different foods.`,
+      note: say.repeats(repeatNotes.join('; ')),
+    })
 
   const draft: NutritionDraft = {
     name: out.plan.name,

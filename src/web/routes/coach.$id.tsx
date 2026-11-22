@@ -1,7 +1,7 @@
 import { Link, createFileRoute, useNavigate } from '@tanstack/react-router'
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { Pager, Screen, type Page } from '@/web/components/Pager'
-import { Prep } from '@/web/components/Prep'
+import { Chevron, Prep } from '@/web/components/Prep'
 import { Sheet } from '@/web/components/Sheet'
 import { Button, Loading, Segmented } from '@/web/components/ui'
 import { WAITS, Waiting } from '@/web/components/Waiting'
@@ -162,6 +162,25 @@ function groupWarnings(p: Proposal) {
   ]
 }
 
+// Warnings mark what matters with **…** (dish, food, the number that is off); older drafts quote it.
+const MARK = /\*\*(.+?)\*\*|"(.+?)"/g
+const plain = (text: string) => text.replace(MARK, (_, a?: string, b?: string) => a ?? b ?? '')
+function Marked({ text }: { text: string }) {
+  const parts: ReactNode[] = []
+  let last = 0
+  for (const m of text.matchAll(MARK)) {
+    parts.push(text.slice(last, m.index))
+    parts.push(
+      <b key={m.index} className="font-semibold text-neutral-900">
+        {m[1] ?? m[2]}
+      </b>,
+    )
+    last = m.index + m[0].length
+  }
+  parts.push(text.slice(last))
+  return <p>{parts}</p>
+}
+
 // The season a plan was made for: from its month when the draft has it, else the stored Italian text.
 function seasonLabel(d: NutritionDraft) {
   if (!d.month) return d.season
@@ -206,15 +225,20 @@ function Summary({ p, open }: { p: Proposal; open: (s: { title: string; body: Re
             open({
               title: t.coach.proposal.warnings,
               body: (
-                <ul className="space-y-3">
-                  {warnings.map((w) => (
-                    <li key={w.title}>
-                      <p className="font-semibold text-amber-700">{w.title}</p>
-                      {w.items.length > 0 && <p>{w.items.join(', ')}</p>}
-                    </li>
-                  ))}
-                  {warnings.some((w) => w.items.length) && <li className="text-xs">{t.coach.proposal.noAlternativeHint}</li>}
-                </ul>
+                <div className="space-y-4">
+                  <ul className="space-y-3">
+                    {warnings.map((w) => (
+                      <li key={w.title} className="flex gap-3 text-[15px] leading-snug text-neutral-600">
+                        <span className="mt-[7px] size-2 shrink-0 rounded-full bg-amber-500" />
+                        <div className="min-w-0">
+                          <Marked text={w.title} />
+                          {w.items.length > 0 && <p className="mt-0.5 font-semibold text-neutral-900">{w.items.join(', ')}</p>}
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                  {warnings.some((w) => w.items.length) && <p className="text-xs text-neutral-500">{t.coach.proposal.noAlternativeHint}</p>}
+                </div>
               ),
             })
           }
@@ -222,7 +246,7 @@ function Summary({ p, open }: { p: Proposal; open: (s: { title: string; body: Re
           <OpenHead title={`⚠ ${t.coach.proposal.warningCount(warnings.length)}`} />
           {warnings.slice(0, 2).map((w) => (
             <p key={w.title} className="line-clamp-1">
-              {w.title}
+              {plain(w.title)}
             </p>
           ))}
           {warnings.length > 2 && <p className="text-xs">{t.coach.proposal.moreWarnings(warnings.length - 2)}</p>}
@@ -483,16 +507,51 @@ function DayMenu({ d, weekday }: { d: NutritionDraft; weekday: number }) {
             </div>
           )}
           {open.others.length > 0 && (
-            <div className="space-y-3 border-t border-neutral-200 pt-3">
+            <div className="space-y-2 border-t border-neutral-200 pt-3">
               <p className="text-[11px] font-bold tracking-wider text-neutral-500 uppercase">{t.coach.proposal.otherDishes}</p>
               {open.others.map((o) => (
-                <DishBody key={o.name} dish={o} withPrep />
+                <OtherDish key={o.name} dish={o} />
               ))}
             </div>
           )}
         </Sheet>
       )}
     </div>
+  )
+}
+
+// An alternative dish in the meal's sheet: one line (name, kcal) that opens its ingredients and prep.
+function OtherDish({ dish }: { dish: Dish }) {
+  const [open, setOpen] = useState(false)
+  return (
+    <div className="rounded-2xl ring-1 ring-neutral-200">
+      <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className="flex w-full items-center gap-3 px-3 py-3 text-left">
+        <span className="min-w-0 flex-1 leading-snug font-semibold text-neutral-900">{dish.name}</span>
+        <span className="shrink-0 font-display text-lg leading-none font-bold text-neutral-900">{Math.round(dish.totals.kcal)} kcal</span>
+        <Chevron open={open} />
+      </button>
+      {open && (
+        <div className="space-y-1.5 px-3 pb-3">
+          <Ingredients dish={dish} />
+          <Prep text={dish.prep} />
+        </div>
+      )}
+    </div>
+  )
+}
+
+function Ingredients({ dish }: { dish: Dish }) {
+  return (
+    <span className="block space-y-0.5 border-l-2 border-neutral-200 pl-2.5 text-sm text-neutral-600">
+      {dish.items.map((it) => (
+        <span key={it.name} className="flex justify-between gap-3">
+          <span className="min-w-0">{it.name}</span>
+          <span className="shrink-0 text-neutral-500 tabular-nums">
+            {it.quantity} {it.unit}
+          </span>
+        </span>
+      ))}
+    </span>
   )
 }
 
@@ -504,16 +563,7 @@ function DishBody({ dish, withPrep }: { dish: Dish; withPrep?: boolean }) {
         <span className="min-w-0 leading-snug font-semibold text-neutral-900">{dish.name}</span>
         <span className="shrink-0 font-display text-lg leading-none font-bold text-neutral-900">{Math.round(dish.totals.kcal)} kcal</span>
       </span>
-      <span className="block space-y-0.5 border-l-2 border-neutral-200 pl-2.5 text-sm text-neutral-600">
-        {dish.items.map((it) => (
-          <span key={it.name} className="flex justify-between gap-3">
-            <span className="min-w-0">{it.name}</span>
-            <span className="shrink-0 text-neutral-500 tabular-nums">
-              {it.quantity} {it.unit}
-            </span>
-          </span>
-        ))}
-      </span>
+      <Ingredients dish={dish} />
       {withPrep && <Prep text={dish.prep} />}
     </span>
   )
