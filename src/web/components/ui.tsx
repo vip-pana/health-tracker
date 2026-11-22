@@ -1,4 +1,4 @@
-import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode, TextareaHTMLAttributes } from 'react'
+import { Fragment, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type TextareaHTMLAttributes } from 'react'
 import { t } from '@/web/lib/i18n'
 
 const cx = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(' ')
@@ -48,9 +48,33 @@ export function Field({ label, hint, children }: { label: string; hint?: string;
 export function Macros({ kcal, protein, carbs, fat }: { kcal: number; protein: number; carbs: number; fat: number }) {
   return (
     <span className="text-xs text-neutral-500">
-      <b className="font-semibold text-neutral-800">{Math.round(kcal)} kcal</b> · {t.shell.macros.protein} {protein} · {t.shell.macros.carbs} {carbs} ·{' '}
-      {t.shell.macros.fat} {fat}
+      <b className="font-semibold text-neutral-800">{Math.round(kcal)} kcal</b> · <MacroLine protein={protein} carbs={carbs} fat={fat} />
     </span>
+  )
+}
+
+// One fixed color per macro, wherever protein, carbs and fat appear (bars, dots, the P/C/G letters).
+export const MACROS = ['protein', 'carbs', 'fat'] as const
+export type Macro = (typeof MACROS)[number]
+export const MACRO_BG: Record<Macro, string> = { protein: 'bg-protein', carbs: 'bg-carbs', fat: 'bg-fat' }
+export const MACRO_TEXT: Record<Macro, string> = { protein: 'text-protein', carbs: 'text-carbs', fat: 'text-fat' }
+
+// "P 20 · C 40 · G 10": each letter (or `labels`, e.g. full names) in its macro's color.
+export function MacroLine({
+  labels = t.shell.macros,
+  unit = '',
+  strong,
+  ...values
+}: Record<Macro, number> & { labels?: Record<Macro, string>; unit?: string; strong?: boolean }) {
+  return (
+    <>
+      {MACROS.map((m, i) => (
+        <Fragment key={m}>
+          {i > 0 && ' · '}
+          <span className={`font-semibold ${MACRO_TEXT[m]}`}>{labels[m]}</span> {strong ? <b>{`${values[m]}${unit}`}</b> : `${values[m]}${unit}`}
+        </Fragment>
+      ))}
+    </>
   )
 }
 

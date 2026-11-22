@@ -2,9 +2,10 @@ import { z } from 'zod'
 import { eq } from 'drizzle-orm'
 import { db } from '../db/client'
 import { mealOptionItems, mealOptions, planSchedule, plans } from '../db/schema'
-import { FOOD_BY_ID, SAME_KIND, currentMonth, inSeason, monthName, seasonOf, type Aisle, type Food } from './foods'
+import { FOOD_BY_ID, FOOD_BY_NAME, SAME_KIND, byAisle, currentMonth, inSeason, monthName, seasonOf, type Aisle, type Food } from './foods'
 import { productFor } from '../food-products'
 import { MEAL_SLOTS, macrosFor, slotBudgets, sumMacros, type MealSlot } from '../../shared/nutrition'
+import { shoppingList } from '../../shared/shopping'
 import type { EnergyResult } from '../../shared/energy'
 import { uid } from '../auth/user'
 import { coachText, type Problem } from './texts'
@@ -58,6 +59,30 @@ export type NutritionDraft = {
   // The month behind `season` (1-12), so the app can name it in the user's language (drafts since 2026-11-09).
   month?: number
   missingProducts: { name: string; why: string }[]
+}
+
+// The week's shopping list of a draft, before it becomes a plan: the same lines as the plan's
+// (shared/shopping.ts), with the foods' pieces and aisles from the reference list.
+export function draftShopping(d: NutritionDraft) {
+  const ids = new Map<string, number>()
+  const idOf = (name: string) => ids.get(name) ?? ids.set(name, ids.size + 1).get(name)!
+  const options = d.options.map((o, i) => ({
+    id: i,
+    items: o.items.map((it) => {
+      const food = (it.food ? FOOD_BY_ID.get(it.food) : undefined) ?? FOOD_BY_NAME.get(it.name)
+      return {
+        productId: idOf(it.name),
+        name: it.name,
+        baseUnit: it.unit === 'ml' ? ('ml' as const) : ('g' as const),
+        pieceLabel: food?.piece?.label ?? null,
+        pieceSize: food?.piece?.size ?? null,
+        quantity: it.quantity,
+      }
+    }),
+  }))
+  const schedule = d.schedule.map((c) => ({ weekday: c.weekday, mealOptionId: c.option }))
+  const lines = shoppingList(options, schedule, [1, 2, 3, 4, 5, 6, 7], (name) => FOOD_BY_NAME.get(name)?.aisle ?? 'Altro')
+  return { meals: schedule.length, aisles: byAisle(lines) }
 }
 
 // Variety over the week: main meals need enough options to change most days.

@@ -61,7 +61,7 @@ export function Pager({ pages, maxTabs = 4 }: { pages: Page[]; maxTabs?: number 
           </button>
         </div>
       ) : (
-        // Labels are never cut: tabs share the width when they fit, otherwise the strip scrolls
+        // Labels are never cut: tabs share the width equally (the middle one sits in the middle) when they fit, otherwise the strip scrolls
         // sideways and keeps the active one in view.
         <div className="no-scrollbar flex overflow-x-auto rounded-full bg-neutral-100 p-1">
           {pages.map((p, i) => (
@@ -72,8 +72,8 @@ export function Pager({ pages, maxTabs = 4 }: { pages: Page[]; maxTabs?: number 
               onClick={() => go(i)}
               className={
                 i === active
-                  ? 'shrink-0 grow basis-auto rounded-full bg-accent-600 px-3 py-2 text-[11px] font-bold tracking-wide whitespace-nowrap text-white uppercase'
-                  : 'shrink-0 grow basis-auto rounded-full px-3 py-2 text-[11px] font-semibold tracking-wide whitespace-nowrap text-neutral-500 uppercase'
+                  ? 'min-w-fit flex-1 shrink-0 basis-0 rounded-full bg-accent-600 px-3 py-2 text-[11px] font-bold tracking-wide whitespace-nowrap text-white uppercase'
+                  : 'min-w-fit flex-1 shrink-0 basis-0 rounded-full px-3 py-2 text-[11px] font-semibold tracking-wide whitespace-nowrap text-neutral-500 uppercase'
               }
             >
               {p.label}

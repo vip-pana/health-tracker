@@ -1,5 +1,5 @@
 import { Sheet } from './Sheet'
-import { ACTIVITIES, type ActivityId } from '@/shared/training'
+import { PICKABLE_ACTIVITIES, type ActivityId } from '@/shared/training'
 import { t } from '@/web/lib/i18n'
 
 // "Sessione libera": what are you doing? Each tile starts a session of that kind. Also the first
@@ -20,7 +20,7 @@ export function ActivityPicker({
   return (
     <Sheet title={title} onClose={onClose}>
       <div className="grid grid-cols-3 gap-2">
-        {ACTIVITIES.map((a) => (
+        {PICKABLE_ACTIVITIES.map((a) => (
           <button
             key={a.id}
             type="button"

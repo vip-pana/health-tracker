@@ -87,7 +87,6 @@ export const progress: typeof It = {
     bmr: 'BMR',
     tdee: 'Needs',
     target: 'Target',
-    macros: { p: 'P', c: 'C', f: 'F' },
     computed: (kcal: number, adj: string) => `Computed ${kcal} kcal, ${adj} from the coach`,
     how: 'How it’s calculated',
     who: 'About you',

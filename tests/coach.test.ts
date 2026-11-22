@@ -93,6 +93,17 @@ describe('coach', () => {
     for (const o of d.options) expect(Math.abs(o.totals.kcal - d.budgets[o.mealSlot]!)).toBeLessThan(d.budgets[o.mealSlot]! * 0.1)
     expect(d.options[0]!.items[0]!.quantity % 170).toBe(0)
     expect(d.schedule).toHaveLength(21)
+
+    // The draft comes with its week's shopping list, by aisle, summing every scheduled meal.
+    const row = db.insert(aiProposals).values({ userId: 1, kind: 'piano_alimentare', status: 'bozza', model: 'test', draft: r.draft }).returning().get()
+    const shown = (await (await app.request(`/api/coach/proposals/${row.id}`)).json()) as {
+      shopping: { meals: number; aisles: { name: string; lines: { name: string; need: number }[] }[] }
+    }
+    expect(shown.shopping.meals).toBe(21)
+    const lines = shown.shopping.aisles.flatMap((a) => a.lines)
+    const yogurt = lines.find((l) => l.name.startsWith('Yogurt'))!
+    const perPortion = d.options.find((o) => o.mealSlot === 'colazione')!.items[0]!.quantity
+    expect(yogurt.need).toBe(perPortion * 7)
   })
 
   test('nutrition: a week needs several options per main meal, and no same lunch/dinner two days in a row', async () => {

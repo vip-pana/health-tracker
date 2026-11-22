@@ -3,7 +3,8 @@ import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { Pager, Screen, type Page } from '@/web/components/Pager'
 import { Chevron, Prep } from '@/web/components/Prep'
 import { Sheet } from '@/web/components/Sheet'
-import { Button, Loading, Segmented } from '@/web/components/ui'
+import { Button, Kicker, Loading, MacroLine, Segmented } from '@/web/components/ui'
+import { shopAmount } from '@/shared/shopping'
 import { WAITS, Waiting } from '@/web/components/Waiting'
 import type { MealSlot } from '@/shared/nutrition'
 import { LEVELS, inLevel, type Level, type Place } from '@/shared/training'
@@ -96,11 +97,12 @@ function ProposalPage() {
             label: dayName(w, 'short'),
             content: <DayMenu d={data.draft as NutritionDraft} weekday={w} />,
           })),
+          ...(data.shopping ? [{ key: 'shopping', label: t.nutrition.shopping.title, content: <DraftShopping list={data.shopping} /> }] : []),
         ]
 
   return (
     <Screen title={title} action={back}>
-      <Pager pages={pages} maxTabs={8} />
+      <Pager pages={pages} maxTabs={9} />
       {data.status === 'bozza' && (
         <div className="space-y-1">
           {(approve.error || discard.error) && <p className="text-sm text-red-600">{(approve.error ?? discard.error)!.message}</p>}
@@ -207,10 +209,12 @@ function Summary({ p, open }: { p: Proposal; open: (s: { title: string; body: Re
         <p className="text-sm text-neutral-500">
           {tr
             ? [tr.goal, tr.weeks && t.coach.proposal.weeks(tr.weeks), t.coach.proposal.days(tr.days.length)].filter(Boolean).join(' · ')
-            : n &&
-              [t.coach.proposal.macros(n.kcalTarget, n.protein, n.carbs, n.fat), seasonLabel(n) && t.coach.proposal.inSeason(seasonLabel(n)!)]
-                .filter(Boolean)
-                .join(' · ')}
+            : n && (
+                <>
+                  {n.kcalTarget} kcal · <MacroLine protein={n.protein} carbs={n.carbs} fat={n.fat} unit=" g" />
+                  {seasonLabel(n) && ` · ${t.coach.proposal.inSeason(seasonLabel(n)!)}`}
+                </>
+              )}
         </p>
         {p.request && <p className="text-sm">“{p.request}”</p>}
       </div>
@@ -478,7 +482,7 @@ function DayMenu({ d, weekday }: { d: NutritionDraft; weekday: number }) {
       <div>
         <p className="font-display text-3xl leading-none font-extrabold uppercase">{dayName(weekday)}</p>
         <p className="mt-1 text-xs font-semibold tracking-wider text-neutral-500 uppercase">
-          {t.coach.proposal.dayMacros(Math.round(day.kcal), Math.round(day.protein), Math.round(day.carbs), Math.round(day.fat))}
+          ~{Math.round(day.kcal)} kcal · <MacroLine protein={Math.round(day.protein)} carbs={Math.round(day.carbs)} fat={Math.round(day.fat)} />
         </p>
       </div>
       <ul className="space-y-2">
@@ -536,6 +540,33 @@ function OtherDish({ dish }: { dish: Dish }) {
           <Prep text={dish.prep} />
         </div>
       )}
+    </div>
+  )
+}
+
+// What the week of this draft would make you buy, by aisle (read-only: the ticks live in Spesa once approved).
+function DraftShopping({ list }: { list: NonNullable<Proposal['shopping']> }) {
+  const count = list.aisles.reduce((n, a) => n + a.lines.length, 0)
+  const aisleName = (name: string) => (t.nutrition.shopping.aisles as Record<string, string | undefined>)[name] ?? name
+  return (
+    <div className="space-y-3">
+      <div>
+        <p className="font-display text-3xl leading-none font-extrabold uppercase">{t.nutrition.shopping.title}</p>
+        <p className="mt-1 text-xs font-semibold tracking-wider text-neutral-500 uppercase">{t.coach.proposal.shoppingSummary(list.meals, count)}</p>
+      </div>
+      {list.aisles.map((aisle) => (
+        <div key={aisle.name} className="space-y-1">
+          <Kicker>{aisleName(aisle.name)}</Kicker>
+          <ul className="divide-y divide-neutral-200 rounded-2xl bg-neutral-50 px-4">
+            {aisle.lines.map((l) => (
+              <li key={l.productId} className="flex items-baseline justify-between gap-3 py-2 text-sm">
+                <span className="min-w-0">{l.name}</span>
+                <span className="shrink-0 text-neutral-500 tabular-nums">{shopAmount(l.need, l, intl)}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ))}
     </div>
   )
 }

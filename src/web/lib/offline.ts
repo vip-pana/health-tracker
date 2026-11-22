@@ -135,6 +135,7 @@ function editToday(fn: (d: TrainingToday, date: string) => TrainingToday) {
 
 // Oggi's row for a session (setCount = every set, as GET /training/today counts them).
 const todayRow = (v: SessionView): TodaySession => ({ ...v.session, setCount: v.items.reduce((n, i) => n + i.sets.length, 0) })
+const sessionKm = (v: SessionView) => Math.round(v.items.reduce((n, i) => n + i.sets.reduce((m, x) => m + (x.distanceKm ?? 0), 0), 0) * 10) / 10
 const strengthSets = (v: SessionView) => v.items.reduce((n, i) => n + (i.exercise.kind === 'cardio' ? 0 : i.sets.length), 0)
 
 // Oggi after a change to a started session: its row in "In corso", and the week strip once it is finished.
@@ -153,6 +154,7 @@ function syncToday(v: SessionView) {
       durationMin: s.durationMin,
       rpe: s.rpe,
       kcalEst: s.kcalEst,
+      km: sessionKm(v),
       setCount: strengthSets(v),
     }
     const week = s.finishedAt ? [...d.week.filter((w) => !sameSession(w.id, s.id)), weekRow] : d.week

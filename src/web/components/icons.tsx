@@ -167,3 +167,16 @@ export const IconMenuDots = (p: P) => (
     <path d="M12 5.5h.01M12 12h.01M12 18.5h.01" strokeWidth={3} />
   </Svg>
 )
+
+export const IconPencil = (p: P) => (
+  <Svg {...p}>
+    <path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16v4Z" />
+    <path d="m13.5 6.5 4 4" />
+  </Svg>
+)
+
+export const IconTrash = (p: P) => (
+  <Svg {...p}>
+    <path d="M4.5 7h15M10 11v6M14 11v6M6 7l1 12.5a1.5 1.5 0 0 0 1.5 1.5h7a1.5 1.5 0 0 0 1.5-1.5L18 7M9 7V4.5A1 1 0 0 1 10 3.5h4a1 1 0 0 1 1 1V7" />
+  </Svg>
+)

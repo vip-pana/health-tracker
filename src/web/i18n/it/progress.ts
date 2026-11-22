@@ -91,7 +91,6 @@ export const progress = {
     tdee: 'Fabbisogno',
     target: 'Target',
     // Protein, carbs, fat initials.
-    macros: { p: 'P', c: 'C', f: 'G' },
     computed: (kcal: number, adj: string) => `Calcolato ${kcal} kcal, ${adj} dal coach`,
     how: 'Come è calcolato',
     who: 'Chi sei',

@@ -3,7 +3,7 @@ import { useState } from 'react'
 import type { MealSlot } from '@/shared/nutrition'
 import { estimateMeal, useAddEntries, type MealEstimate } from '@/web/lib/diary'
 import { parseDecimal } from '@/web/lib/num'
-import { Button, Input, TextArea } from './ui'
+import { Button, Input, MacroLine, TextArea } from './ui'
 import { WAITS, Waiting } from './Waiting'
 import { t } from '@/web/lib/i18n'
 
@@ -63,7 +63,7 @@ export function DescribeMeal({ date, slot, onClose }: { date: string; slot: Meal
                 <p className="text-sm leading-snug font-medium">{l.label}</p>
                 <p className="text-xs text-neutral-500">
                   {l.portion && `${l.portion} · `}
-                  {t.nutrition.macroLine(l.protein, l.carbs, l.fat)}
+                  <MacroLine protein={l.protein} carbs={l.carbs} fat={l.fat} />
                 </p>
               </div>
               <Input

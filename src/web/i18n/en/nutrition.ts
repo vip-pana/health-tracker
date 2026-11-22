@@ -16,7 +16,6 @@ export const nutrition: typeof It = {
   error: 'Error',
   target: 'Target',
   macros: { protein: 'Protein', carbs: 'Carbs', fat: 'Fat' },
-  macroLine: (protein, carbs, fat) => `P ${protein} · C ${carbs} · F ${fat}`,
   name: 'Name',
   remove: 'Remove',
   removeItem: (name) => `Remove ${name}`,

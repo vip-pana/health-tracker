@@ -64,7 +64,6 @@ export const coach = {
     discarded: 'Proposta scartata.',
     weeks: (n: number) => `${n} settimane`,
     days: (n: number) => (n === 1 ? '1 giorno' : `${n} giorni`),
-    macros: (kcal: number, p: number, c: number, f: number) => `${kcal} kcal · P ${p} · C ${c} · G ${f} g`,
     inSeason: (season: string) => `di stagione: ${season}`,
     seasons: { inverno: 'inverno', primavera: 'primavera', estate: 'estate', autunno: 'autunno' },
     why: 'Perché',
@@ -86,9 +85,10 @@ export const coach = {
     insteadOf: (name: string) => `al posto di ${name}`,
     skipNoEquipment: 'da saltare: manca l’attrezzatura',
     noExercises: 'Nessun esercizio in questa versione.',
-    dayMacros: (kcal: number, p: number, c: number, f: number) => `~${kcal} kcal · P ${p} · C ${c} · G ${f}`,
     moreDishes: (n: number) => (n === 1 ? '+1 piatto ›' : `+${n} piatti ›`),
     plannedOn: (day: string) => `Previsto ${day}`,
+    shoppingSummary: (meals: number, products: number) =>
+      `${meals} pasti in una settimana · ${products === 1 ? '1 prodotto' : `${products} prodotti`}, quantità arrotondate per eccesso`,
     otherDishes: 'Altri piatti · stesse calorie, scambiabili qualsiasi giorno',
     changes: {
       target: (from: number, to: number) => `Target ${from} → ${to} kcal`,

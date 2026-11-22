@@ -95,7 +95,8 @@ export const training: typeof It = {
     doneToday: 'Done today ✓',
     trainAgain: 'Train again',
     kcalEst: 'Est. kcal',
-    seeSession: 'See the session',
+    open: 'Open ›',
+    distance: 'Distance',
     logActivity: 'Log activity',
     noProgram: 'No active program.',
     noProgramAsk: 'Ask the coach for one (bubble below) or',
@@ -173,12 +174,15 @@ export const training: typeof It = {
 
   stats: {
     title: 'Stats',
-    sessions: 'sessions',
-    tonnes: 'tonnes lifted',
-    perMuscle: 'Sets per muscle group',
-    records: 'Records (estimated 1RM)',
-    recent: 'Recent sessions',
-    noSessions: 'No sessions yet.',
+    workouts: 'done',
+    time: 'time',
+    distance: 'distance',
+    sessionsTitle: 'Sessions',
+    noSessions: 'No workouts this week.',
+    muscles: 'Sets per muscle',
+    musclesHint: (from, to) => `Usually ${from}–${to} sets a week per muscle build it: the tick marks ${from}.`,
+    records: 'New records',
+    before: (set) => `before ${set}`,
   },
 
   programs: {

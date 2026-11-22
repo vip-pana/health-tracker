@@ -1,3 +1,4 @@
+import { IconPencil, IconTrash } from './icons'
 import { Row } from './OneScreen'
 import { Sheet } from './Sheet'
 import { useState } from 'react'
@@ -57,7 +58,17 @@ export function MealCard({ date, slot, entries, options, suggestedId, fits, now,
   const others = ordered.filter((o) => o.id !== featured?.id)
   // Plan options already logged in this meal (entries keep the option they came from).
   const eatenIds = new Set(entries.map((e) => e.mealOptionId).filter((id) => id !== null))
-  const eatenNames = options.filter((o) => eatenIds.has(o.id)).map((o) => o.name)
+  // The option's name only while its foods are the ones eaten: once a food is swapped, added or
+  // removed (before logging or later), the name would lie ("…e arancia" with an apple), so the foods are listed.
+  const eatenNames = options
+    .filter((o) => eatenIds.has(o.id))
+    .map((o) => {
+      const mine = entries.filter((e) => e.mealOptionId === o.id)
+      const planned = new Set(o.items.map((i) => i.productId))
+      const ate = new Set(mine.map((e) => e.productId))
+      const same = planned.size === ate.size && [...planned].every((id) => ate.has(id))
+      return same ? o.name : mine.map((e) => e.label).join(', ')
+    })
   // The row says what was eaten: the option's name rather than its ingredients, plus any off-plan food.
   const summary = [...eatenNames, ...entries.filter((e) => e.mealOptionId === null || !options.some((o) => o.id === e.mealOptionId)).map((e) => e.label)]
   const eat = (o: PlanOption) =>
@@ -331,21 +342,23 @@ function EntryRow({ entry, onEdit }: { entry: DiaryEntry; onEdit: () => void }) 
         </p>
         <Macros {...entry} />
       </div>
+      {/* Icons, not labels: two small round buttons that leave the food its width. */}
       <button
         type="button"
-        className="h-11 shrink-0 rounded-full bg-neutral-100 px-4 text-xs font-bold text-neutral-800 uppercase active:bg-neutral-200"
+        aria-label={`${t.common.edit} ${entry.label}`}
+        className="grid size-9 shrink-0 place-items-center rounded-full bg-neutral-100 text-neutral-700 active:bg-neutral-200"
         onClick={onEdit}
       >
-        {t.common.edit}
+        <IconPencil className="size-4" />
       </button>
       <button
         type="button"
         aria-label={t.nutrition.removeItem(entry.label)}
-        className="-mr-1 grid size-11 shrink-0 place-items-center rounded-full bg-neutral-100 text-base text-red-600 active:bg-neutral-200 disabled:opacity-40"
+        className="-mr-1 grid size-9 shrink-0 place-items-center rounded-full bg-neutral-100 text-red-600 active:bg-neutral-200 disabled:opacity-40"
         disabled={remove.isPending}
         onClick={() => ask(t.nutrition.removeAsk(entry.label), { confirmLabel: t.nutrition.remove }).then((ok) => void (ok && remove.mutate(entry.id)))}
       >
-        ✕
+        <IconTrash className="size-4" />
       </button>
     </li>
   )

@@ -1,6 +1,6 @@
 import { createFileRoute, useNavigate } from '@tanstack/react-router'
 import { useState, type ReactNode } from 'react'
-import { Button, Chips, Field, Input, Segmented, TextArea } from '@/web/components/ui'
+import { Button, Chips, Field, Input, MacroLine, Segmented, TextArea } from '@/web/components/ui'
 import { IconDumbbell, IconMeal, IconSparkle } from '@/web/components/icons'
 import { ACTIVITY_LEVELS, DEFAULT_RATE, GOALS, plausibleBirthDate, type ActivityLevel, type Goal } from '@/shared/energy'
 import { todayISO, useSaveWeight } from '@/web/lib/diary'
@@ -358,7 +358,7 @@ function Done({ snap }: { snap: ProfileSnapshot }) {
         <Num label={d.target} value={tg.kcalTarget} strong />
       </div>
       <p className="text-center text-sm">
-        {d.protein} <b>{tg.protein} g</b> · {d.carbs} <b>{tg.carbs} g</b> · {d.fat} <b>{tg.fat} g</b>
+        <MacroLine protein={tg.protein} carbs={tg.carbs} fat={tg.fat} labels={{ protein: d.protein, carbs: d.carbs, fat: d.fat }} unit=" g" strong />
       </p>
       {tg.warnings.map((w) => (
         <p key={w.code} className="text-sm text-amber-700">

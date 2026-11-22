@@ -260,11 +260,19 @@ describe('training API', () => {
     const view = await json<View>(req('GET', `/training/sessions/${s2.id}`))
     expect(view.items[0]).toMatchObject({ exercise: { name: 'Squat con bilanciere' }, last: { date: '2026-10-26' }, suggestion: { loadKg: 105 } })
 
-    const stats = await json<{ sessions: number; setsPerMuscle: Record<string, number>; tonnage: number; records: { e1rm: number }[] }>(
-      req('GET', '/training/stats?from=2026-10-26&to=2026-11-01'),
-    )
-    expect(stats).toMatchObject({ sessions: 1, tonnage: 1600, setsPerMuscle: { quadricipiti: 2, glutei: 2, core: 2 } })
-    expect(stats.records[0]!.e1rm).toBe(126.7)
+    type Stats = {
+      sessions: { id: number; sets: number }[]
+      minutes: number
+      setsPerMuscle: Record<string, number>
+      records: { name: string; loadKg: number; reps: number; previous: unknown }[]
+    }
+    const stats = await json<Stats>(req('GET', '/training/stats?from=2026-10-26&to=2026-11-01'))
+    expect(stats).toMatchObject({ minutes: 45, setsPerMuscle: { quadricipiti: 2, glutei: 2, core: 2 } })
+    expect(stats.sessions).toEqual([expect.objectContaining({ id: s1.id, sets: 2 })])
+    // The week's best set is a record: nothing heavier before it.
+    expect(stats.records).toEqual([expect.objectContaining({ name: 'Squat con bilanciere', loadKg: 100, reps: 8, previous: null })])
+    // The week after, the same lift is no longer a record (nothing beat it).
+    expect((await json<Stats>(req('GET', '/training/stats?from=2026-11-02&to=2026-11-08'))).records).toEqual([])
 
     // Deleting the only session of a day turns it back into a normal day.
     await req('DELETE', `/training/sessions/${s2.id}`)

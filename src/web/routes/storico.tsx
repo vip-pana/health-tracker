@@ -1,7 +1,7 @@
 import { createFileRoute, useNavigate } from '@tanstack/react-router'
 import { useState } from 'react'
 import { Arrow, CenterHeader, OneScreen, Row, Rows } from '@/web/components/OneScreen'
-import { Ring } from '@/web/components/ui'
+import { MACROS as MACRO_KEYS, MACRO_BG, Ring } from '@/web/components/ui'
 import { shortDate } from '@/web/components/WeekPicker'
 import { addDays, mondayOf } from '@/shared/nutrition'
 import { onTarget } from '@/shared/stats'
@@ -18,6 +18,16 @@ export const Route = createFileRoute('/storico')({
   },
   component: History,
 })
+
+// kcal per gram: where the day's energy came from, in the macros' colors (as on Oggi).
+const KCAL_PER_G = { protein: 4, carbs: 4, fat: 9 }
+const MACROS = MACRO_KEYS.map((key) => ({ key, color: MACRO_BG[key], kcal: KCAL_PER_G[key] }))
+
+function macroShares(d: { protein: number; carbs: number; fat: number }) {
+  const parts = MACROS.map((m) => ({ color: m.color, kcal: d[m.key] * m.kcal }))
+  const total = parts.reduce((s, p) => s + p.kcal, 0) || 1
+  return parts.map((p) => ({ color: p.color, share: p.kcal / total }))
+}
 
 // One week of kcal vs target, laid out like Oggi: summary card, then a row per day (tap = that day's diary).
 function History() {
@@ -67,6 +77,14 @@ function History() {
             </p>
           )}
           <p className="text-[11px] text-neutral-400">{t.nutrition.history.note}</p>
+          <p className="flex flex-wrap gap-x-3 text-[11px] text-neutral-500">
+            {MACROS.map((m) => (
+              <span key={m.key} className="flex items-center gap-1">
+                <span className={`size-1.5 rounded-full ${m.color}`} />
+                {t.nutrition.macros[m.key]}
+              </span>
+            ))}
+          </p>
         </div>
       </div>
 
@@ -84,12 +102,16 @@ function History() {
               dim={date > today}
               detail={
                 d ? (
-                  // The day's kcal as a bar, the target as a dark tick.
+                  // The day's kcal as a bar split by where they came from (protein, carbs, fat), the target as a tick.
                   <span className="relative mt-1.5 block h-1.5 rounded-full bg-neutral-200 short:mt-0 short:w-full">
                     <span
-                      className={`absolute inset-y-0 left-0 rounded-full ${ok === false ? 'bg-amber-500' : 'bg-accent-600'}`}
+                      className="absolute inset-y-0 left-0 flex overflow-hidden rounded-full"
                       style={{ width: `${Math.min(100, (d.kcal / scale) * 100)}%` }}
-                    />
+                    >
+                      {macroShares(d).map((m) => (
+                        <span key={m.color} className={`h-full ${m.color}`} style={{ width: `${m.share * 100}%` }} />
+                      ))}
+                    </span>
                     {d.kcalTarget && <span className="absolute -inset-y-1 w-0.5 bg-neutral-800" style={{ left: `${(d.kcalTarget / scale) * 100}%` }} />}
                   </span>
                 ) : date > today ? (

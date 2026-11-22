@@ -1,7 +1,7 @@
 import { Link, Navigate, Outlet, createRootRoute, useNavigate, useRouterState } from '@tanstack/react-router'
 import { useEffect, useState, type ComponentType } from 'react'
 import { ONBOARDING_SKIPPED, useProfile } from '@/web/lib/profile'
-import { SECTION_HOME, isAreaNeutral, lastSection, rememberSection, sectionOf, type Section } from '@/web/lib/section'
+import { SECTION_HOME, isAreaNeutral, isFullScreen, lastSection, rememberSection, sectionOf, type Section } from '@/web/lib/section'
 import { IconChat, IconChart, IconList, IconPlan, IconRuler, IconSettings, IconTarget, IconToday, IconTrend, IconUser } from '@/web/components/icons'
 import { ConfirmHost } from '@/web/components/Confirm'
 import { sessionToken } from '@/web/lib/session'
@@ -97,7 +97,7 @@ function AppLayout() {
   }, [profile.data, path, navigate])
 
   // Full-screen pages (the coach chat, a live workout) draw their own bars: no area tabs, no bottom nav.
-  if (path === '/coach/chat' || path.startsWith('/allenamento/sessione/') || path.startsWith('/allenamento/fatica/'))
+  if (isFullScreen(path))
     return (
       <div data-section={section} className="bg-white text-neutral-900">
         <Outlet />

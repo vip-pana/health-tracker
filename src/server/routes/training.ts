@@ -230,6 +230,7 @@ export const trainingRoutes = new Hono()
         durationMin: workoutSessions.durationMin,
         rpe: workoutSessions.rpe,
         kcalEst: workoutSessions.kcalEst,
+        km: sql<number>`round(coalesce(sum(${workoutSets.distanceKm}), 0), 1)`,
         // Strength sets only: cardio is one continuous effort, not sets.
         setCount: sql<number>`coalesce(sum(case when ${exercises.kind} = 'cardio' then 0 when ${workoutSets.id} is null then 0 else 1 end), 0)`,
       })
@@ -625,85 +626,89 @@ export const trainingRoutes = new Hono()
   })
 
   // --- progress: weekly volume per muscle, km, records
+  // A week of training in plain terms: sessions done (of those planned), time, kcal and km, sets per
+  // muscle, and the lifts where this week beat every earlier best.
   .get('/stats', zValidator('query', z.object({ from: isoDate, to: isoDate })), (c) => {
     const { from, to } = c.req.valid('query')
-    const rows = db
+    const done = db
       .select({
+        id: workoutSessions.id,
         date: workoutSessions.date,
-        sessionId: workoutSessions.id,
-        kind: exercises.kind,
-        muscles: exercises.muscles,
-        reps: workoutSets.reps,
-        loadKg: workoutSets.loadKg,
-        durationMin: workoutSets.durationMin,
-        distanceKm: workoutSets.distanceKm,
+        label: workoutSessions.label,
+        activity: workoutSessions.activity,
+        durationMin: workoutSessions.durationMin,
+        kcalEst: workoutSessions.kcalEst,
+        km: sql<number>`coalesce(sum(${workoutSets.distanceKm}), 0)`,
+        sets: sql<number>`coalesce(sum(case when ${exercises.kind} = 'cardio' or ${workoutSets.id} is null then 0 else 1 end), 0)`,
       })
-      .from(workoutSets)
-      .innerJoin(workoutSessions, eq(workoutSessions.id, workoutSets.sessionId))
-      .innerJoin(exercises, eq(exercises.id, workoutSets.exerciseId))
-      .where(and(eq(workoutSets.userId, uid()), gte(workoutSessions.date, from), lte(workoutSessions.date, to)))
+      .from(workoutSessions)
+      .leftJoin(workoutSets, eq(workoutSets.sessionId, workoutSessions.id))
+      .leftJoin(exercises, eq(exercises.id, workoutSets.exerciseId))
+      .where(and(eq(workoutSessions.userId, uid()), gte(workoutSessions.date, from), lte(workoutSessions.date, to), isNotNull(workoutSessions.finishedAt)))
+      .groupBy(workoutSessions.id)
+      .orderBy(asc(workoutSessions.date), asc(workoutSessions.id))
       .all()
+      .map((r) => ({ ...r, km: Math.round(r.km * 10) / 10 }))
 
-    const sessions = new Set(rows.map((r) => r.sessionId)).size
     const setsPerMuscle: Record<string, number> = {}
-    let tonnage = 0
-    let km = 0
-    let cardioMin = 0
-    for (const r of rows) {
-      if (r.kind === 'cardio') {
-        km += r.distanceKm ?? 0
-        cardioMin += r.durationMin ?? 0
-        continue
-      }
-      for (const m of r.muscles) setsPerMuscle[m] = (setsPerMuscle[m] ?? 0) + 1
-      tonnage += (r.reps ?? 0) * (r.loadKg ?? 0)
-    }
-
-    // All-time records for loaded lifts: heaviest set and best estimated 1RM.
-    const lifts = db
-      .select({
-        exerciseId: workoutSets.exerciseId,
-        name: exercises.name,
-        reps: workoutSets.reps,
-        loadKg: workoutSets.loadKg,
-        date: workoutSessions.date,
-      })
+    const sets = db
+      .select({ muscles: exercises.muscles })
       .from(workoutSets)
       .innerJoin(workoutSessions, eq(workoutSessions.id, workoutSets.sessionId))
       .innerJoin(exercises, eq(exercises.id, workoutSets.exerciseId))
-      .where(and(eq(workoutSets.userId, uid()), eq(exercises.kind, 'pesi'), sql`${workoutSets.loadKg} > 0`, sql`${workoutSets.reps} > 0`))
+      .where(and(eq(workoutSets.userId, uid()), gte(workoutSessions.date, from), lte(workoutSessions.date, to), sql`${exercises.kind} != 'cardio'`))
       .all()
-    const best = new Map<
-      number,
-      {
-        exerciseId: number
-        name: string
-        loadKg: number
-        reps: number
-        e1rm: number
-        date: string
-      }
-    >()
-    for (const l of lifts) {
-      const e1rm = oneRepMax(l.loadKg!, l.reps!)
-      const cur = best.get(l.exerciseId)
-      if (!cur || e1rm > cur.e1rm)
-        best.set(l.exerciseId, {
-          exerciseId: l.exerciseId,
-          name: l.name,
-          loadKg: l.loadKg!,
-          reps: l.reps!,
-          e1rm,
-          date: l.date,
-        })
-    }
+    for (const r of sets) for (const m of r.muscles) setsPerMuscle[m] = (setsPerMuscle[m] ?? 0) + 1
 
+    // Records: per loaded lift, the best set of the week (estimated 1RM) when it beats every set before the week.
+    const lifts = db
+      .select({ exerciseId: workoutSets.exerciseId, name: exercises.name, reps: workoutSets.reps, loadKg: workoutSets.loadKg, date: workoutSessions.date })
+      .from(workoutSets)
+      .innerJoin(workoutSessions, eq(workoutSessions.id, workoutSets.sessionId))
+      .innerJoin(exercises, eq(exercises.id, workoutSets.exerciseId))
+      .where(
+        and(
+          eq(workoutSets.userId, uid()),
+          eq(exercises.kind, 'pesi'),
+          lte(workoutSessions.date, to),
+          sql`${workoutSets.loadKg} > 0`,
+          sql`${workoutSets.reps} > 0`,
+        ),
+      )
+      .all()
+    type Lift = { exerciseId: number; name: string; loadKg: number; reps: number; e1rm: number; date: string }
+    const before = new Map<number, Lift>()
+    const week = new Map<number, Lift>()
+    for (const l of lifts) {
+      const lift = { exerciseId: l.exerciseId, name: l.name, loadKg: l.loadKg!, reps: l.reps!, e1rm: oneRepMax(l.loadKg!, l.reps!), date: l.date }
+      const into = l.date < from ? before : week
+      const cur = into.get(l.exerciseId)
+      if (!cur || lift.e1rm > cur.e1rm) into.set(l.exerciseId, lift)
+    }
+    const records = [...week.values()]
+      .filter((w) => (before.get(w.exerciseId)?.e1rm ?? 0) < w.e1rm)
+      .map((w) => {
+        const prev = before.get(w.exerciseId)
+        return {
+          exerciseId: w.exerciseId,
+          name: w.name,
+          loadKg: w.loadKg,
+          reps: w.reps,
+          date: w.date,
+          previous: prev ? { loadKg: prev.loadKg, reps: prev.reps } : null,
+        }
+      })
+
+    const programId = activeProgramId()
+    const planned = (programId ? loadProgram(programId)?.days.length : undefined) ?? getProfile()?.trainingDaysPerWeek ?? null
+    const sum = (f: (s: (typeof done)[number]) => number | null) => Math.round(done.reduce((n, s) => n + (f(s) ?? 0), 0))
     return c.json({
-      sessions,
+      sessions: done,
+      planned,
+      minutes: sum((s) => s.durationMin),
+      kcal: sum((s) => s.kcalEst),
+      km: Math.round(done.reduce((n, s) => n + s.km, 0) * 10) / 10,
       setsPerMuscle,
-      tonnage: Math.round(tonnage),
-      km: Math.round(km * 10) / 10,
-      cardioMin: Math.round(cardioMin),
-      records: [...best.values()].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 12),
+      records,
     })
   })

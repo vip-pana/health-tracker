@@ -37,7 +37,11 @@ const router = createRouter({
   defaultPreload: 'intent',
   defaultPreloadStaleTime: 0,
   // Page changes animate (View Transitions; browsers without them just switch). See styles.css.
-  defaultViewTransition: { types: ({ fromLocation, toLocation, pathChanged }) => transitionTypes(fromLocation?.pathname, toLocation.pathname, pathChanged) },
+  defaultViewTransition: {
+    types: ({ fromLocation, toLocation, pathChanged }) =>
+      // Back/forward through history: the entry index goes down.
+      transitionTypes(fromLocation?.pathname, toLocation.pathname, pathChanged, (toLocation.state.__TSR_index ?? 0) < (fromLocation?.state.__TSR_index ?? 0)),
+  },
   defaultErrorComponent: ({ error }) => {
     if (reloadOnStaleBuild(error)) return null
     return (

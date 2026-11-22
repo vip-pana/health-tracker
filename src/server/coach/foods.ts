@@ -200,6 +200,12 @@ export const SAME_KIND: string[][] = [
 ]
 export const FOOD_BY_NAME = new Map(FOODS.map((x) => [x.name, x]))
 
+// Shopping lines grouped by aisle, in walking order (unknown aisles last).
+export function byAisle<L extends { aisle: string }>(lines: L[]) {
+  const names = [...new Set<string>([...AISLES, ...lines.map((l) => l.aisle)])]
+  return names.map((name) => ({ name, lines: lines.filter((l) => l.aisle === name) })).filter((a) => a.lines.length)
+}
+
 const MONTHS = ['gennaio', 'febbraio', 'marzo', 'aprile', 'maggio', 'giugno', 'luglio', 'agosto', 'settembre', 'ottobre', 'novembre', 'dicembre']
 export const monthName = (month: number) => MONTHS[month - 1]!
 export const seasonOf = (month: number) => (month === 12 || month <= 2 ? 'inverno' : month <= 5 ? 'primavera' : month <= 8 ? 'estate' : 'autunno')

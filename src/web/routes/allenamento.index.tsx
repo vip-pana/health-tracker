@@ -54,7 +54,8 @@ function TrainingHome() {
     )
   const { program, sessions } = data
   const open = sessions.find((s) => !s.finishedAt)
-  const done = sessions.filter((s) => s.finishedAt)
+  // Finished today, from the week list: its set count leaves cardio out (a run is not "1 set").
+  const done = data.week.filter((s) => s.date === date)
 
   const programLink = program ? (
     <Link to="/allenamento/schede" className="min-w-0 shrink truncate rounded-full bg-neutral-100 px-4 py-2 text-xs font-bold tracking-wide uppercase">
@@ -123,7 +124,7 @@ function InProgress({ session }: { session: Session }) {
   )
 }
 
-function Done({ sessions, onAgain }: { sessions: Session[]; onAgain: () => void }) {
+function Done({ sessions, onAgain }: { sessions: WeekSession[]; onAgain: () => void }) {
   return (
     <div className="flex flex-1 flex-col gap-3">
       <DoneSummary title={w.doneToday} sessions={sessions} />
@@ -137,39 +138,81 @@ function Done({ sessions, onAgain }: { sessions: Session[]; onAgain: () => void 
   )
 }
 
-// What was done on a day: name, duration, sets, kcal, effort of the last session, and a link to it.
-function DoneSummary({
-  title,
-  sessions,
-}: {
-  title: string
-  sessions: Pick<WeekSession, 'id' | 'label' | 'activity' | 'durationMin' | 'setCount' | 'kcalEst' | 'rpe'>[]
-}) {
-  const s = sessions.at(-1)!
+type DoneSession = Pick<WeekSession, 'id' | 'label' | 'activity' | 'durationMin' | 'setCount' | 'kcalEst' | 'rpe' | 'km'>
+
+/*
+  What was done on a day. One session: the whole card opens it. More than one: the day's totals, then
+  one row per session (icon, name, how long, how far) that opens it, so each one is reachable.
+*/
+function DoneSummary({ title, sessions }: { title: string; sessions: DoneSession[] }) {
   const kcal = sessions.reduce((sum, x) => sum + (x.kcalEst ?? 0), 0)
   const sets = sessions.reduce((sum, x) => sum + x.setCount, 0)
+  const km = Math.round(sessions.reduce((sum, x) => sum + (x.km ?? 0), 0) * 10) / 10
+  const one = sessions.length === 1 ? sessions[0]! : null
+  const metrics = (
+    // Runs and walks have no sets: the count shows only when there is one, km only when there are some.
+    <div className={`grid gap-3 ${sets && km ? 'grid-cols-4' : sets || km ? 'grid-cols-3' : 'grid-cols-2'}`}>
+      <Metric value={Math.round(sessions.reduce((sum, x) => sum + (x.durationMin ?? 0), 0))} unit="min" label={t.training.durationLabel} />
+      {km > 0 && <Metric value={km.toLocaleString(intl)} unit="km" label={w.distance} />}
+      {sets > 0 && <Metric value={sets} label={t.training.setsLabel} />}
+      <Metric value={kcal ? Math.round(kcal) : '—'} label={w.kcalEst} />
+    </div>
+  )
+
+  if (one)
+    return (
+      <Link
+        to="/allenamento/sessione/$id"
+        params={{ id: String(one.id) }}
+        className="block space-y-4 rounded-3xl bg-neutral-50 p-5 transition active:scale-[0.98]"
+      >
+        <p className="flex items-baseline justify-between gap-3 text-[11px] font-bold tracking-wider uppercase">
+          <span className="text-accent-600">{title}</span>
+          <span className="text-accent-700">{w.open}</span>
+        </p>
+        <p className="font-display text-4xl leading-none font-extrabold uppercase">
+          {activityOf(one.activity) && <span className="mr-2">{activityOf(one.activity)!.icon}</span>}
+          {sessionLabel(one)}
+        </p>
+        {metrics}
+        <Effort rpe={one.rpe} />
+      </Link>
+    )
+
   return (
     <>
       <div className="space-y-4 rounded-3xl bg-neutral-50 p-5">
         <p className="text-[11px] font-bold tracking-wider text-accent-600 uppercase">{title}</p>
-        <p className="font-display text-4xl leading-none font-extrabold uppercase">
-          {sessions.length > 1 ? t.training.sessions(sessions.length) : sessionLabel(s)}
-        </p>
-        {/* Runs and walks have no sets: the count shows only when there is one. */}
-        <div className={`grid gap-3 ${sets ? 'grid-cols-3' : 'grid-cols-2'}`}>
-          <Metric value={Math.round(sessions.reduce((sum, x) => sum + (x.durationMin ?? 0), 0))} unit="min" label={t.training.durationLabel} />
-          {sets > 0 && <Metric value={sets} label={t.training.setsLabel} />}
-          <Metric value={kcal ? Math.round(kcal) : '—'} label={w.kcalEst} />
-        </div>
-        <Effort rpe={s.rpe} />
+        <p className="font-display text-4xl leading-none font-extrabold uppercase">{t.training.sessions(sessions.length)}</p>
+        {metrics}
       </div>
-      <Link
-        to="/allenamento/sessione/$id"
-        params={{ id: String(s.id) }}
-        className="block rounded-full bg-neutral-100 py-3.5 text-center text-sm font-bold tracking-wide uppercase"
-      >
-        {w.seeSession}
-      </Link>
+      <ul className="no-scrollbar min-h-0 shrink divide-y divide-neutral-200 overflow-y-auto rounded-3xl bg-neutral-50 px-4">
+        {sessions.map((x) => (
+          <li key={x.id}>
+            <Link to="/allenamento/sessione/$id" params={{ id: String(x.id) }} className="flex items-center gap-3 py-3 transition active:opacity-60">
+              <span className="w-7 shrink-0 text-center text-xl" aria-hidden>
+                {activityOf(x.activity)?.icon ?? '💪'}
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-sm font-semibold">{sessionLabel(x)}</span>
+                <span className="block truncate text-xs text-neutral-500">
+                  {[
+                    x.durationMin ? `${Math.round(x.durationMin)}′` : null,
+                    x.km ? `${x.km.toLocaleString(intl)} km` : null,
+                    x.setCount ? t.training.sets(x.setCount) : null,
+                  ]
+                    .filter(Boolean)
+                    .join(' · ')}
+                </span>
+              </span>
+              {x.kcalEst ? <span className="shrink-0 text-xs text-neutral-500 tabular-nums">{Math.round(x.kcalEst)} kcal</span> : null}
+              <span className="text-neutral-400" aria-hidden>
+                ›
+              </span>
+            </Link>
+          </li>
+        ))}
+      </ul>
     </>
   )
 }

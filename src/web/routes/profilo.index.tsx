@@ -3,6 +3,7 @@ import { Link, createFileRoute } from '@tanstack/react-router'
 import { useState, type ReactNode } from 'react'
 import { Pager, PagerSkeleton, Screen } from '@/web/components/Pager'
 import { Sheet } from '@/web/components/Sheet'
+import { MacroLine } from '@/web/components/ui'
 import { shortDate } from '@/web/components/WeekPicker'
 import { ACTIVITY, ageOn } from '@/shared/energy'
 import { levelMinutes, type Place } from '@/shared/training'
@@ -56,7 +57,7 @@ function ProfileView() {
                     <Num label={P.target} value={targets.kcalTarget} strong />
                   </div>
                   <p className="text-center text-sm">
-                    {P.macros.p} <b>{targets.protein} g</b> · {P.macros.c} <b>{targets.carbs} g</b> · {P.macros.f} <b>{targets.fat} g</b>
+                    <MacroLine protein={targets.protein} carbs={targets.carbs} fat={targets.fat} unit=" g" strong />
                   </p>
                   {adjustment.kcal !== 0 && (
                     <p className="text-center text-xs text-neutral-500">{P.computed(base.kcalTarget, `${adjustment.kcal > 0 ? '+' : ''}${adjustment.kcal}`)}</p>

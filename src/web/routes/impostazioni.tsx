@@ -32,135 +32,210 @@ import { REMINDER_KINDS, TIME, type ReminderKind } from '@/shared/reminders'
 import { setThemeMode, themeMode, type ThemeMode } from '@/web/lib/theme'
 import { intl, languageMode, setLanguageMode, t, type LanguageMode } from '@/web/lib/i18n'
 
-export const Route = createFileRoute('/impostazioni')({ component: Settings })
+const SECTIONS = ['aspetto', 'allenamento', 'promemoria', 'account', 'app'] as const
+type Section = (typeof SECTIONS)[number]
+
+export const Route = createFileRoute('/impostazioni')({
+  // ?s=aspetto: one group of settings on its own page (the phone's back gesture returns to the list).
+  validateSearch: (q: Record<string, unknown>): { s?: Section } => (SECTIONS.includes(q.s as Section) ? { s: q.s as Section } : {}),
+  component: Settings,
+})
 
 const s = t.shell.settings
 
 /*
-  Device preferences (theme, sounds, vibration) plus shortcuts to the profile and app upkeep.
-  Reached from "Opzioni", the last item of the bottom bar; one screen, no scrolling.
+  Like a phone's settings: a short list of groups (Aspetto, Allenamento, Promemoria, Account, App),
+  each with a line saying what is set; a tap opens that group on its own page. Reached from "Opzioni".
 */
 function Settings() {
+  const { s: section } = Route.useSearch()
+  if (!section) return <SettingsList />
+  const titles: Record<Section, string> = { aspetto: s.appearance, allenamento: s.training, promemoria: t.reminders.title, account: s.account, app: s.other }
+  return (
+    <Screen
+      title={titles[section]}
+      action={
+        <Link to="/impostazioni" className="shrink-0 rounded-full bg-neutral-100 px-4 py-2 text-xs font-bold tracking-wide uppercase">
+          {s.back}
+        </Link>
+      }
+    >
+      {/* The group runs down under the bottom bar (main's pb-28), so it scrolls behind it instead of stopping at a black strip. */}
+      <div className="-mb-28 no-scrollbar min-h-0 flex-1 overflow-y-auto pb-[calc(7rem+env(safe-area-inset-bottom))]">
+        {section === 'aspetto' && <AppearanceGroup />}
+        {section === 'allenamento' && <TrainingGroup />}
+        {section === 'promemoria' && <RemindersGroup />}
+        {section === 'account' && <AccountGroup />}
+        {section === 'app' && <AppGroup />}
+      </div>
+    </Screen>
+  )
+}
+
+// The list of groups, each with what is set now (theme and language, reminders on, the account's email).
+function SettingsList() {
+  const me = useMe()
+  const reminders = useReminders()
+  const on = reminders.data ? REMINDER_KINDS.filter((k) => reminders.data.config[k].on).length : null
+  const rows: { section: Section; title: string; detail: string }[] = [
+    { section: 'aspetto', title: s.appearance, detail: `${s.themes[themeMode()]} · ${t.settings.languages[languageMode()]}` },
+    { section: 'allenamento', title: s.training, detail: s.trainingDetail },
+    { section: 'promemoria', title: t.reminders.title, detail: on === null ? '…' : s.remindersOn(on) },
+    { section: 'account', title: s.account, detail: me.data?.email ?? '…' },
+    { section: 'app', title: s.other, detail: s.otherDetail },
+  ]
+  return (
+    <Screen title={s.title}>
+      <ul className="divide-y divide-neutral-200 rounded-3xl bg-neutral-50 px-4">
+        {rows.map((r) => (
+          <li key={r.section}>
+            <Link to="/impostazioni" search={{ s: r.section }} className="flex items-center gap-3 py-3.5 transition active:opacity-60">
+              <span className="min-w-0 flex-1">
+                <span className="block font-semibold">{r.title}</span>
+                <span className="block truncate text-xs text-neutral-500">{r.detail}</span>
+              </span>
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2.5"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden
+                className="size-5 shrink-0 text-neutral-400"
+              >
+                <path d="m9 6 6 6-6 6" />
+              </svg>
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </Screen>
+  )
+}
+
+function AppearanceGroup() {
   const [theme, setTheme] = useState<ThemeMode>(themeMode)
   const [language, setLanguage] = useState<LanguageMode>(languageMode)
+  return (
+    <Group>
+      <p className="text-xs font-semibold text-neutral-500">{s.theme}</p>
+      <Segmented
+        value={theme}
+        options={(['dark', 'light', 'auto'] as const).map((value) => ({ value, label: s.themes[value] }))}
+        onChange={(v) => {
+          setTheme(v)
+          setThemeMode(v)
+        }}
+      />
+      <p className="pt-2 text-xs font-semibold text-neutral-500">{t.settings.language}</p>
+      <Segmented
+        value={language}
+        options={(['it', 'en', 'auto'] as const).map((value) => ({ value, label: t.settings.languages[value] }))}
+        onChange={(v) => {
+          setLanguage(v)
+          setLanguageMode(v)
+        }}
+      />
+    </Group>
+  )
+}
+
+function TrainingGroup() {
   const [sound, setSound] = useState(() => !isMuted())
   const [haptics, setHapticsState] = useState(hapticsOn)
   const [overrun, setOverrunState] = useState(holdOverrun)
   const [push, setPushState] = useState(pushEnabled)
   const [pushNote, setPushNote] = useState('')
-  const [updating, setUpdating] = useState(false)
-
   return (
-    <Screen title={s.title}>
-      {/* Fits a phone screen; on very short ones the groups scroll above the bottom bar. */}
-      {/* The list runs down under the bottom bar (main's pb-28), so it scrolls behind it instead of stopping at a black strip. */}
-      <div className="-mb-28 no-scrollbar min-h-0 flex-1 space-y-2 overflow-y-auto pb-[calc(7rem+env(safe-area-inset-bottom))]">
-        <Group title={s.appearance}>
-          <Segmented
-            value={theme}
-            options={(['dark', 'light', 'auto'] as const).map((value) => ({ value, label: s.themes[value] }))}
-            onChange={(v) => {
-              setTheme(v)
-              setThemeMode(v)
-            }}
-          />
-          <p className="pt-1 text-xs font-semibold text-neutral-500">{t.settings.language}</p>
-          <Segmented
-            value={language}
-            options={(['it', 'en', 'auto'] as const).map((value) => ({ value, label: t.settings.languages[value] }))}
-            onChange={(v) => {
-              setLanguage(v)
-              setLanguageMode(v)
-            }}
-          />
-        </Group>
+    <Group>
+      <Toggle
+        label={s.sound.label}
+        hint={s.sound.hint}
+        on={sound}
+        onChange={(v) => {
+          setSound(v)
+          setMuted(!v)
+        }}
+      />
+      <Toggle
+        label={s.haptics.label}
+        hint={s.haptics.hint}
+        on={haptics}
+        onChange={(v) => {
+          setHapticsState(v)
+          setHaptics(v)
+        }}
+      />
+      <Toggle
+        label={s.restPush.label}
+        hint={pushNote || (pushSupported() ? s.restPush.hint : s.restPush.homeOnly)}
+        on={push}
+        onChange={(v) => {
+          if (!v) {
+            disablePush()
+            setPushState(false)
+            return
+          }
+          setPushNote('…')
+          enablePush()
+            .then(async (r) => {
+              setPushState(r === 'ok')
+              if (r === 'ok') await testPush()
+              setPushNote(r === 'ok' ? s.restPush.on : r === 'denied' ? s.restPush.denied : s.restPush.addToHome)
+            })
+            .catch(() => setPushNote(s.restPush.failed))
+        }}
+      />
+      <Toggle
+        label={s.overrun.label}
+        hint={overrun ? s.overrun.on : s.overrun.off}
+        on={overrun}
+        onChange={(v) => {
+          setOverrunState(v)
+          setHoldOverrun(v)
+        }}
+      />
+    </Group>
+  )
+}
 
-        <Group title={s.training}>
-          <Toggle
-            label={s.sound.label}
-            hint={s.sound.hint}
-            on={sound}
-            onChange={(v) => {
-              setSound(v)
-              setMuted(!v)
-            }}
-          />
-          <Toggle
-            label={s.haptics.label}
-            hint={s.haptics.hint}
-            on={haptics}
-            onChange={(v) => {
-              setHapticsState(v)
-              setHaptics(v)
-            }}
-          />
-          <Toggle
-            label={s.restPush.label}
-            hint={pushNote || (pushSupported() ? s.restPush.hint : s.restPush.homeOnly)}
-            on={push}
-            onChange={(v) => {
-              if (!v) {
-                disablePush()
-                setPushState(false)
-                return
-              }
-              setPushNote('…')
-              enablePush()
-                .then(async (r) => {
-                  setPushState(r === 'ok')
-                  if (r === 'ok') await testPush()
-                  setPushNote(r === 'ok' ? s.restPush.on : r === 'denied' ? s.restPush.denied : s.restPush.addToHome)
-                })
-                .catch(() => setPushNote(s.restPush.failed))
-            }}
-          />
-          <Toggle
-            label={s.overrun.label}
-            hint={overrun ? s.overrun.on : s.overrun.off}
-            on={overrun}
-            onChange={(v) => {
-              setOverrunState(v)
-              setHoldOverrun(v)
-            }}
-          />
-        </Group>
-
-        <RemindersGroup />
-        <AccountGroup />
-        <Group title={s.other}>
-          <Row to="/profilo/modifica" label={s.editProfile} />
-          <Row to="/benvenuto" label={s.redoSetup} />
-          {!isInstalled() && <InstallRow />}
-          {/* Also in the iOS app: it loads its pages from the server, so reloading picks up a new release. */}
-          <button
-            type="button"
-            disabled={updating}
-            onClick={() => {
-              setUpdating(true)
-              void forceUpdate()
-            }}
-            className="-mx-2 flex w-[calc(100%+1rem)] items-center justify-between rounded-xl px-2 py-1.5 text-left text-sm transition active:scale-[0.98] active:bg-neutral-100 disabled:opacity-100"
-          >
-            <span className={updating ? 'block font-semibold text-accent-700' : 'block font-semibold'}>{updating ? s.updating : s.update}</span>
-            {/* Spins while the cache is dropped and the new version loads. */}
-            <svg
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth={2}
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              aria-hidden
-              className={updating ? 'size-5 animate-spin text-accent-600' : 'size-5 text-neutral-400'}
-            >
-              <path d="M21 12a9 9 0 1 1-2.64-6.36" />
-              <path d="M21 3v6h-6" />
-            </svg>
-          </button>
-          <p className="text-[11px] text-neutral-500">{s.version(new Date(__BUILD_TIME__).toLocaleString(intl, { dateStyle: 'short', timeStyle: 'short' }))}</p>
-        </Group>
-      </div>
-    </Screen>
+// Profile shortcuts and app upkeep (install, force update, version).
+function AppGroup() {
+  const [updating, setUpdating] = useState(false)
+  return (
+    <Group>
+      <Row to="/profilo/modifica" label={s.editProfile} />
+      <Row to="/benvenuto" label={s.redoSetup} />
+      {!isInstalled() && <InstallRow />}
+      {/* Also in the iOS app: it loads its pages from the server, so reloading picks up a new release. */}
+      <button
+        type="button"
+        disabled={updating}
+        onClick={() => {
+          setUpdating(true)
+          void forceUpdate()
+        }}
+        className="-mx-2 flex w-[calc(100%+1rem)] items-center justify-between rounded-xl px-2 py-1.5 text-left text-sm transition active:scale-[0.98] active:bg-neutral-100 disabled:opacity-100"
+      >
+        <span className={updating ? 'block font-semibold text-accent-700' : 'block font-semibold'}>{updating ? s.updating : s.update}</span>
+        {/* Spins while the cache is dropped and the new version loads. */}
+        <svg
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth={2}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          aria-hidden
+          className={updating ? 'size-5 animate-spin text-accent-600' : 'size-5 text-neutral-400'}
+        >
+          <path d="M21 12a9 9 0 1 1-2.64-6.36" />
+          <path d="M21 3v6h-6" />
+        </svg>
+      </button>
+      <p className="text-[11px] text-neutral-500">{s.version(new Date(__BUILD_TIME__).toLocaleString(intl, { dateStyle: 'short', timeStyle: 'short' }))}</p>
+    </Group>
   )
 }
 
@@ -329,7 +404,7 @@ function AccountGroup() {
     })
 
   return (
-    <Group title={s.account}>
+    <Group>
       <p className="truncate py-1 text-sm text-neutral-600">{me.data?.email ?? '…'}</p>
       {me.data && <GoogleRow google={me.data.google} />}
       {me.data?.isAdmin && (
@@ -371,13 +446,9 @@ function AccountGroup() {
   )
 }
 
-function Group({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <div className="space-y-1.5 rounded-3xl bg-neutral-50 px-4 py-3">
-      <p className="text-[11px] font-bold tracking-wider text-accent-600 uppercase">{title}</p>
-      {children}
-    </div>
-  )
+// One settings page's card (its title is the page's).
+function Group({ children }: { children: ReactNode }) {
+  return <div className="space-y-2 rounded-3xl bg-neutral-50 px-4 py-3">{children}</div>
 }
 
 function Toggle({ label, hint, on, onChange }: { label: string; hint: string; on: boolean; onChange: (v: boolean) => void }) {
@@ -445,7 +516,7 @@ function RemindersGroup() {
 
   const hint = note || save.error?.message || (isNative ? r.nativeNote : pushSupported() ? '' : r.homeOnly)
   return (
-    <Group title={r.title}>
+    <Group>
       {hint && <p className="text-xs text-neutral-500">{hint}</p>}
       {REMINDER_KINDS.map((kind) => {
         const { on, time } = data.config[kind]

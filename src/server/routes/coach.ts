@@ -10,6 +10,7 @@ import { CoachError, coachConfig, isCoachEnabled } from '../coach/llm'
 import { estimateMeal } from '../coach/estimate'
 import { approve, getProposal, retryProposal, startProposal } from '../coach/proposals'
 import { reviewFacts } from '../coach/review'
+import { draftShopping, type NutritionDraft } from '../coach/nutrition'
 import { COACH_LIMITS, coachBusy, expireStale, proposalBlock, proposalsToday, takeQuickCall } from '../coach/limits'
 import { acceptSuggestion, listMessages, mainThread, runAction, sendMessage } from '../coach/chat'
 import { uid } from '../auth/user'
@@ -103,7 +104,10 @@ export const coachRoutes = new Hono()
   .get('/proposals/:id', zValidator('param', idParam), (c) => {
     expireStale()
     const p = getProposal(c.req.valid('param').id)
-    return p ? c.json(p, 200) : c.json({ error: 'not_found' }, 404)
+    if (!p) return c.json({ error: 'not_found' }, 404)
+    // A meal plan comes with its shopping list, so the draft shows the whole picture before approval.
+    const shopping = p.kind === 'piano_alimentare' && p.draft ? draftShopping(p.draft as NutritionDraft) : null
+    return c.json({ ...p, shopping }, 200)
   })
   .post('/proposals', zValidator('json', z.object({ kind: z.enum(KINDS), request: z.string().trim().max(1000).nullish() })), (c) => {
     if (!isCoachEnabled()) return c.json({ error: 'coach_disabled' }, 503)
