@@ -20,13 +20,19 @@ export function sectionOf(path: string): Section {
 
 const ORDER: Section[] = ['alimentazione', 'progressi', 'allenamento']
 
+// Pages that draw their own bars (the coach chat, a live workout): no area tabs, no bottom nav.
+export const isFullScreen = (path: string) => path === '/coach/chat' || path.startsWith('/allenamento/sessione/') || path.startsWith('/allenamento/fatica/')
+
 /*
   View-transition types for a page change (router defaultViewTransition, CSS in styles.css): moving to
   another area slides the page towards it ('area-next' / 'area-prev', the order of the area tabs);
   anything else is a plain cross-fade. Changing only the search (e.g. the day on Oggi) animates nothing.
+  Nothing either going back (the phone's back swipe already animates: a second animation on top made
+  the bottom bar jump back and forth) or into/out of a full-screen page (the bars appear or vanish).
 */
-export function transitionTypes(from: string | undefined, to: string, pathChanged: boolean): string[] | false {
-  if (!pathChanged) return false
+export function transitionTypes(from: string | undefined, to: string, pathChanged: boolean, back = false): string[] | false {
+  if (!pathChanged || back) return false
+  if (from && (isFullScreen(from) || isFullScreen(to))) return false
   if (!from || isAreaNeutral(from) || isAreaNeutral(to)) return ['page']
   const step = ORDER.indexOf(sectionOf(to)) - ORDER.indexOf(sectionOf(from))
   return [step > 0 ? 'area-next' : step < 0 ? 'area-prev' : 'page']

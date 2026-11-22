@@ -101,7 +101,8 @@ export const training = {
     doneToday: 'Fatto oggi ✓',
     trainAgain: 'Allenati di nuovo',
     kcalEst: 'Kcal stimate',
-    seeSession: 'Vedi la sessione',
+    open: 'Apri ›',
+    distance: 'Distanza',
     logActivity: 'Registra attività',
     noProgram: 'Nessuna scheda attiva.',
     noProgramAsk: 'Chiedila al coach (bolla in basso) oppure',
@@ -179,12 +180,15 @@ export const training = {
 
   stats: {
     title: 'Statistiche',
-    sessions: 'sessioni',
-    tonnes: 'tonnellate sollevate',
-    perMuscle: 'Serie per gruppo muscolare',
-    records: 'Record (1RM stimato)',
-    recent: 'Ultime sessioni',
-    noSessions: 'Ancora nessuna sessione.',
+    workouts: 'fatti',
+    time: 'tempo',
+    distance: 'distanza',
+    sessionsTitle: 'Sessioni',
+    noSessions: 'Nessun allenamento in questa settimana.',
+    muscles: 'Serie per muscolo',
+    musclesHint: (from: number, to: number) => `Di solito ${from}–${to} serie a settimana per muscolo fanno crescere: la tacca segna ${from}.`,
+    records: 'Nuovi record',
+    before: (set: string) => `prima ${set}`,
   },
 
   programs: {
