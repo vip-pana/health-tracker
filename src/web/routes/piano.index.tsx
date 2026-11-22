@@ -2,7 +2,7 @@ import { OptionItems } from '@/web/components/OptionItems'
 import { Link, createFileRoute, useNavigate } from '@tanstack/react-router'
 import { useState } from 'react'
 import { PlanForm } from '@/web/components/PlanForm'
-import { Button, Macros } from '@/web/components/ui'
+import { Button, MACRO_BG, Macros } from '@/web/components/ui'
 import { MEAL_SLOTS, dailyRange, type MealSlot } from '@/shared/nutrition'
 import { CenterHeader, OneScreen, OneScreenSkeleton, Row, Rows } from '@/web/components/OneScreen'
 import { Sheet } from '@/web/components/Sheet'
@@ -109,13 +109,16 @@ function ActivePlan({ full, onNew }: { full: FullPlan; onNew: () => void }) {
           <div className="grid grid-cols-3 gap-3 text-xs">
             {(
               [
-                [t.nutrition.macros.protein, targets.protein],
-                [t.nutrition.macros.carbs, targets.carbs],
-                [t.nutrition.macros.fat, targets.fat],
+                [t.nutrition.macros.protein, targets.protein, MACRO_BG.protein],
+                [t.nutrition.macros.carbs, targets.carbs, MACRO_BG.carbs],
+                [t.nutrition.macros.fat, targets.fat, MACRO_BG.fat],
               ] as const
-            ).map(([label, g]) => (
+            ).map(([label, g, color]) => (
               <p key={label} className="min-w-0">
-                <span className="block truncate text-[11px] font-semibold text-neutral-500">{label}</span>
+                <span className="flex items-center gap-1.5 truncate text-[11px] font-semibold text-neutral-500">
+                  <span className={`size-1.5 shrink-0 rounded-full ${color}`} />
+                  {label}
+                </span>
                 <b className="font-semibold text-neutral-900">{Math.round(g)}</b> <span className="text-neutral-400">g</span>
               </p>
             ))}

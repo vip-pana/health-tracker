@@ -3,7 +3,7 @@ import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { Pager, Screen, type Page } from '@/web/components/Pager'
 import { Prep } from '@/web/components/Prep'
 import { Sheet } from '@/web/components/Sheet'
-import { Button, Loading, Segmented } from '@/web/components/ui'
+import { Button, Loading, MacroLine, Segmented } from '@/web/components/ui'
 import { WAITS, Waiting } from '@/web/components/Waiting'
 import type { MealSlot } from '@/shared/nutrition'
 import { LEVELS, inLevel, type Level, type Place } from '@/shared/training'
@@ -188,10 +188,12 @@ function Summary({ p, open }: { p: Proposal; open: (s: { title: string; body: Re
         <p className="text-sm text-neutral-500">
           {tr
             ? [tr.goal, tr.weeks && t.coach.proposal.weeks(tr.weeks), t.coach.proposal.days(tr.days.length)].filter(Boolean).join(' · ')
-            : n &&
-              [t.coach.proposal.macros(n.kcalTarget, n.protein, n.carbs, n.fat), seasonLabel(n) && t.coach.proposal.inSeason(seasonLabel(n)!)]
-                .filter(Boolean)
-                .join(' · ')}
+            : n && (
+                <>
+                  {n.kcalTarget} kcal · <MacroLine protein={n.protein} carbs={n.carbs} fat={n.fat} unit=" g" />
+                  {seasonLabel(n) && ` · ${t.coach.proposal.inSeason(seasonLabel(n)!)}`}
+                </>
+              )}
         </p>
         {p.request && <p className="text-sm">“{p.request}”</p>}
       </div>
@@ -454,7 +456,7 @@ function DayMenu({ d, weekday }: { d: NutritionDraft; weekday: number }) {
       <div>
         <p className="font-display text-3xl leading-none font-extrabold uppercase">{dayName(weekday)}</p>
         <p className="mt-1 text-xs font-semibold tracking-wider text-neutral-500 uppercase">
-          {t.coach.proposal.dayMacros(Math.round(day.kcal), Math.round(day.protein), Math.round(day.carbs), Math.round(day.fat))}
+          ~{Math.round(day.kcal)} kcal · <MacroLine protein={Math.round(day.protein)} carbs={Math.round(day.carbs)} fat={Math.round(day.fat)} />
         </p>
       </div>
       <ul className="space-y-2">

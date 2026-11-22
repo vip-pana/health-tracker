@@ -15,8 +15,6 @@ export const nutrition = {
   error: 'Errore',
   target: 'Obiettivo',
   macros: { protein: 'Proteine', carbs: 'Carboidrati', fat: 'Grassi' },
-  // Short macro names on one line: P 20 · C 40 · G 10.
-  macroLine: (protein: number, carbs: number, fat: number) => `P ${protein} · C ${carbs} · G ${fat}`,
   name: 'Nome',
   remove: 'Togli',
   removeItem: (name: string) => `Togli ${name}`,

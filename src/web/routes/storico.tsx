@@ -1,7 +1,7 @@
 import { createFileRoute, useNavigate } from '@tanstack/react-router'
 import { useState } from 'react'
 import { Arrow, CenterHeader, OneScreen, Row, Rows } from '@/web/components/OneScreen'
-import { Ring } from '@/web/components/ui'
+import { MACROS as MACRO_KEYS, MACRO_BG, Ring } from '@/web/components/ui'
 import { shortDate } from '@/web/components/WeekPicker'
 import { addDays, mondayOf } from '@/shared/nutrition'
 import { onTarget } from '@/shared/stats'
@@ -20,11 +20,8 @@ export const Route = createFileRoute('/storico')({
 })
 
 // kcal per gram: where the day's energy came from, in the macros' colors (as on Oggi).
-const MACROS = [
-  { key: 'protein', color: 'bg-protein', kcal: 4 },
-  { key: 'carbs', color: 'bg-carbs', kcal: 4 },
-  { key: 'fat', color: 'bg-fat', kcal: 9 },
-] as const
+const KCAL_PER_G = { protein: 4, carbs: 4, fat: 9 }
+const MACROS = MACRO_KEYS.map((key) => ({ key, color: MACRO_BG[key], kcal: KCAL_PER_G[key] }))
 
 function macroShares(d: { protein: number; carbs: number; fat: number }) {
   const parts = MACROS.map((m) => ({ color: m.color, kcal: d[m.key] * m.kcal }))

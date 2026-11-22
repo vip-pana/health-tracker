@@ -2,7 +2,7 @@ import { Link, createFileRoute, useNavigate } from '@tanstack/react-router'
 import { useState } from 'react'
 import { MealCard } from '@/web/components/MealCard'
 import { Arrow, CenterHeader, OneScreen, OneScreenSkeleton, Rows } from '@/web/components/OneScreen'
-import { Metric, Ring } from '@/web/components/ui'
+import { MACRO_BG, Metric, Ring } from '@/web/components/ui'
 import { MEAL_SLOTS, addDays, catchUpFactor, rankOptions, sumMacros, weekdayOf, type MealSlot } from '@/shared/nutrition'
 import { useCoachStatus } from '@/web/lib/coach'
 import { dayQuery, formatDay, todayISO, useDay, useSetDayType, type DayView } from '@/web/lib/diary'
@@ -126,9 +126,9 @@ function Day({ day }: { day: DayView }) {
           </div>
           {/* Full names: P, C and G alone were not clear. */}
           <div className="grid grid-cols-3 gap-3">
-            <MacroBar label={t.nutrition.macros.protein} color="bg-protein" value={eaten.protein} target={target.protein} />
-            <MacroBar label={t.nutrition.macros.carbs} color="bg-carbs" value={eaten.carbs} target={target.carbs} />
-            <MacroBar label={t.nutrition.macros.fat} color="bg-fat" value={eaten.fat} target={target.fat} />
+            <MacroBar label={t.nutrition.macros.protein} color={MACRO_BG.protein} value={eaten.protein} target={target.protein} />
+            <MacroBar label={t.nutrition.macros.carbs} color={MACRO_BG.carbs} value={eaten.carbs} target={target.carbs} />
+            <MacroBar label={t.nutrition.macros.fat} color={MACRO_BG.fat} value={eaten.fat} target={target.fat} />
           </div>
         </div>
       ) : (
