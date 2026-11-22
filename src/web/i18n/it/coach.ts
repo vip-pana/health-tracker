@@ -87,6 +87,8 @@ export const coach = {
     noExercises: 'Nessun esercizio in questa versione.',
     moreDishes: (n: number) => (n === 1 ? '+1 piatto ›' : `+${n} piatti ›`),
     plannedOn: (day: string) => `Previsto ${day}`,
+    shoppingSummary: (meals: number, products: number) =>
+      `${meals} pasti in una settimana · ${products === 1 ? '1 prodotto' : `${products} prodotti`}, quantità arrotondate per eccesso`,
     otherDishes: 'Altri piatti · stesse calorie, scambiabili qualsiasi giorno',
     changes: {
       target: (from: number, to: number) => `Target ${from} → ${to} kcal`,

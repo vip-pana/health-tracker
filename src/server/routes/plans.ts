@@ -4,7 +4,7 @@ import { z } from 'zod'
 import { and, asc, desc, eq, inArray, sql } from 'drizzle-orm'
 import { db } from '../db/client'
 import { mealOptionItems, mealOptions, planSchedule, plans, products } from '../db/schema'
-import { AISLES, FOOD_BY_NAME } from '../coach/foods'
+import { FOOD_BY_NAME, byAisle } from '../coach/foods'
 import { shoppingList } from '../../shared/shopping'
 import { loadPlan } from '../plans'
 import { MEAL_SLOTS } from '../../shared/nutrition'
@@ -113,12 +113,11 @@ export const planRoutes = new Hono()
         days,
         (name) => FOOD_BY_NAME.get(name)?.aisle ?? 'Altro',
       )
-      const aisles = [...new Set<string>([...AISLES, ...lines.map((l) => l.aisle)])]
       return c.json(
         {
           days,
           meals: full.schedule.filter((cell) => days.includes(cell.weekday)).length,
-          aisles: aisles.map((name) => ({ name, lines: lines.filter((l) => l.aisle === name) })).filter((a) => a.lines.length),
+          aisles: byAisle(lines),
         },
         200,
       )

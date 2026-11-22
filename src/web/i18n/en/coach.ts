@@ -88,6 +88,7 @@ export const coach: typeof It = {
     noExercises: 'No exercises in this version.',
     moreDishes: (n) => (n === 1 ? '+1 dish ›' : `+${n} dishes ›`),
     plannedOn: (day) => `Planned for ${day}`,
+    shoppingSummary: (meals, products) => `${meals} meals in a week · ${products === 1 ? '1 product' : `${products} products`}, amounts rounded up`,
     otherDishes: 'Other dishes · same calories, swap them any day',
     changes: {
       target: (from, to) => `Target ${from} → ${to} kcal`,
