@@ -56,6 +56,44 @@ describe('coach during a workout', () => {
     expect(splitSwaps('Rotto\nCAMBI: [{"slot": "x"}]')).toEqual({ text: 'Rotto', swaps: null })
   })
 
+  test("a run swapped for push-ups gets a strength target; numbers alone change today's target; a manual swap drops it", async () => {
+    const run = exId('Corsa — fondo lento')
+    const pushUps = exId('Piegamenti')
+    const prog = await json<{ id: number }>(
+      req('POST', '/training/programs', { name: 'P', days: [{ name: 'A', exercises: [{ exerciseId: run, durationMin: 30, cardioType: 'fondo lento' }] }] }),
+    )
+    const dayId = (await json<{ days: { id: number }[] }>(req('GET', `/training/programs/${prog.id}`))).days[0]!.id
+    const { id: sessionId } = await json<{ id: number }>(req('POST', '/training/sessions', { date: '2026-11-10', programDayId: dayId, place: 'palestra' }))
+    type Target = { sets: number | null; repsMin: number | null; repsMax: number | null; durationMin: number | null; cardioType: string | null }
+    type View = { items: { exercise: { id: number }; target: Target }[] }
+    type Card = { id: number; kind: string; content: string; data: { swaps: { to: number; shown?: Target }[] } }
+    const card = async (reply: string) => {
+      await sendSessionMessage(sessionId, 'x', { fetchFn: fakeModel(reply).fetchFn })
+      return (await json<Card[]>(req('GET', `/coach/session/${sessionId}`))).at(-1)!
+    }
+    const target = async () => (await json<View>(req('GET', `/training/sessions/${sessionId}`))).items[0]!
+
+    // No numbers from the model: a plain strength default instead of the run's 30 minutes.
+    const swap = await card(`Fai i piegamenti.\nCAMBI: [{"slot": ${run}, "to": ${pushUps}}]`)
+    expect(swap.kind).toBe('swaps')
+    expect(swap.data.swaps[0]!.shown).toMatchObject({ sets: 3, repsMin: 8, repsMax: 12, durationMin: null })
+    await req('POST', `/coach/session/${sessionId}/apply/${swap.id}`)
+    expect((await target()).exercise.id).toBe(pushUps)
+    expect((await target()).target).toMatchObject({ sets: 3, repsMin: 8, repsMax: 12, durationMin: null, cardioType: null })
+
+    // "Make it 4 sets": same exercise, only the number changes, the rest stays.
+    const more = await card(`Ok, 4 serie.\nCAMBI: [{"slot": ${run}, "sets": 4}]`)
+    expect(more.content).toContain('Piegamenti: 4×8-12')
+    await req('POST', `/coach/session/${sessionId}/apply/${more.id}`)
+    expect((await target()).target).toMatchObject({ sets: 4, repsMin: 8, repsMax: 12 })
+    // Nothing that changes: no card.
+    expect((await card(`Già così.\nCAMBI: [{"slot": ${run}, "to": ${pushUps}}]`)).kind).toBe('text')
+
+    // Back to the run by hand: the program's target again.
+    await req('PUT', `/training/sessions/${sessionId}/swap`, { plannedExerciseId: run, exerciseId: null })
+    expect((await target()).target).toMatchObject({ sets: null, durationMin: 30, cardioType: 'fondo lento' })
+  })
+
   test('knows the session and the exercise on screen, offers swaps for today only, applied on tap', async () => {
     const { bench, squat, sessionId } = await openDay()
     const pushUps = exId('Piegamenti')

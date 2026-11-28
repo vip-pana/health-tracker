@@ -4,6 +4,7 @@ import { MEAL_SLOTS, type MealSlot } from '../../shared/nutrition'
 import { ACTIVITY_LEVELS, GOALS } from '../../shared/energy'
 import { LOCALES } from '../../shared/i18n'
 import type { ReminderConfig, ReminderKind } from '../../shared/reminders'
+import type { TargetChange } from '../../shared/session-view'
 
 const isoDate = (name: string) => text(name).notNull() // YYYY-MM-DD, local to the user
 
@@ -321,6 +322,8 @@ export const workoutSessions = sqliteTable(
     place: text('place', { enum: TRAINING_PLACES }),
     // Planned exercise id → exercise done instead (missing equipment, or the user's choice).
     swaps: text('swaps', { mode: 'json' }).$type<Record<string, number>>().notNull().default({}),
+    // Planned exercise id → today's target in place of the program's (sets, reps…: the session coach's "Applica").
+    targets: text('targets', { mode: 'json' }).$type<Record<string, TargetChange>>().notNull().default({}),
     durationMin: real('duration_min'),
     rpe: real('rpe'),
     notes: text('notes'),

@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react'
 import { t } from '@/web/lib/i18n'
+import { targetLabel } from '@/web/lib/training'
 import { useVisibleViewport } from '@/web/lib/viewport'
 import { stopListening } from '@/web/lib/voice'
 import { streaming, useVoiceTurns } from '@/web/lib/voice-turns'
@@ -202,9 +203,14 @@ function SwapsCard({ id, data, sessionId }: { id: number; data: SessionSwaps; se
       <ul className="space-y-1 text-sm">
         {data.swaps.map((s) => (
           <li key={s.slot} className="flex flex-wrap items-baseline gap-x-2">
-            <span className="text-neutral-500 line-through">{s.from}</span>
-            <span aria-hidden>→</span>
+            {s.from !== s.toName && (
+              <>
+                <span className="text-neutral-500 line-through">{s.from}</span>
+                <span aria-hidden>→</span>
+              </>
+            )}
             <span className="font-semibold text-neutral-900">{s.toName}</span>
+            {s.shown && <span className="text-neutral-600">{targetLabel(s.shown)}</span>}
           </li>
         ))}
       </ul>

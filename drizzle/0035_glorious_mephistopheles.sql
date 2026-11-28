@@ -1,0 +1,1 @@
+ALTER TABLE `workout_sessions` ADD `targets` text DEFAULT '{}' NOT NULL;

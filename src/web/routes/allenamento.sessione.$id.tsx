@@ -143,7 +143,7 @@ function Story({ view }: { view: SessionView }) {
     ...items,
     ...extra
       .filter((e) => !shown.has(e.id))
-      .map((exercise) => ({ exercise, target: null, original: null, missing: false, alternatives: [], last: null, suggestion: null, sets: [] })),
+      .map((exercise) => ({ exercise, target: null, planned: null, original: null, missing: false, alternatives: [], last: null, suggestion: null, sets: [] })),
   ]
   // A free session with nothing in it yet opens on a first card: a timed activity (padel, yoga…)
   // is just its clock and "Termina"; otherwise pick the first exercise.

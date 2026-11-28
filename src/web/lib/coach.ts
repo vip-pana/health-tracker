@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { InferResponseType } from 'hono/client'
 import { api, unwrap } from './api'
 import { t } from './i18n'
+import type { TargetChange } from '@/shared/session-view'
 
 const c = api.coach
 
@@ -134,7 +135,9 @@ export const useCoachBusy = () => useProposals().data?.some((p) => p.status === 
 
 // --- the coach during a workout: one thread per session (questions on the exercise, swaps for today)
 export type SessionMessage = InferResponseType<(typeof c.session)[':id']['$get'], 200>[number]
-export type SessionSwaps = { swaps: { slot: number; to: number; from: string; toName: string }[]; applied: boolean }
+// A change for today: another exercise and/or today's target (`shown`: the whole prescription, for the card).
+type Prescription = TargetChange & { exercise: { kind: string; timed: boolean; sided: boolean } }
+export type SessionSwaps = { swaps: { slot: number; to: number; from: string; toName: string; shown?: Prescription }[]; applied: boolean }
 
 export const useSessionChat = (sessionId: number, enabled = true) =>
   useQuery({ queryKey: ['coach', 'session', sessionId], queryFn: async () => unwrap(await c.session[':id'].$get(id(sessionId))), enabled })

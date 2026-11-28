@@ -192,7 +192,11 @@ const unavailable = () => new OfflineError()
 // The whole view again from its session and sets (after a swap): same rules as the server.
 function rebuild(v: SessionView, session: SessionView['session']): SessionView {
   const catalog = catalogFor(v)
-  const planned = v.items.flatMap((i) => (i.target ? [i.target] : []))
+  // The program's targets (older caches have only today's), today's changes come from the session.
+  const planned = v.items.flatMap((i) => {
+    const plan = i.planned ?? i.target
+    return plan ? [plan] : []
+  })
   if (planned.some((p) => !catalog.some((e) => e.id === p.exerciseId))) throw unavailable()
   return buildSessionView({
     session,
@@ -240,6 +244,7 @@ function createView(id: number, json: StartInput): SessionView {
     level,
     place: json.place ?? null,
     swaps: {},
+    targets: {},
     durationMin: null,
     rpe: null,
     notes: null,
@@ -293,7 +298,7 @@ function addSet(v: SessionView, op: Extract<Op, { kind: 'addSet' }>): SessionVie
     const none = { sets: null, repsMin: null, repsMax: null, targetLoadKg: null }
     const suggestion =
       exercise.kind === 'cardio' ? null : progression(exercise.kind, exercise.compound, none, last?.sets ?? [], exercise.timed, last?.rpe ?? null)
-    items = [...items, { target: null, original: null, exercise, missing: false, alternatives: [], last, suggestion, sets: [set] }]
+    items = [...items, { target: null, planned: null, original: null, exercise, missing: false, alternatives: [], last, suggestion, sets: [set] }]
   }
   // A set logged with the warm-up skipped starts the clock.
   return tidy({ ...v, session: { ...v.session, startedAt: v.session.startedAt ?? at }, items })
@@ -319,7 +324,9 @@ function applyLocal(op: Op) {
         const swaps = { ...v.session.swaps }
         if (op.exerciseId && op.exerciseId !== op.plannedExerciseId) swaps[String(op.plannedExerciseId)] = op.exerciseId
         else delete swaps[String(op.plannedExerciseId)]
-        return rebuild(v, { ...v.session, swaps })
+        // As on the server: a target the coach set for today goes with the exercise it chose.
+        const { [String(op.plannedExerciseId)]: _, ...targets } = v.session.targets ?? {}
+        return rebuild(v, { ...v.session, swaps, targets })
       })
       break
     case 'addSet':

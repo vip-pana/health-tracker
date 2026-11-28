@@ -485,8 +485,10 @@ export const trainingRoutes = new Hono()
       const swaps = { ...session.swaps }
       if (exerciseId && exerciseId !== plannedExerciseId) swaps[String(plannedExerciseId)] = exerciseId
       else delete swaps[String(plannedExerciseId)]
+      // A target the coach set for today was for the exercise it chose: another one goes back to the program's.
+      const { [String(plannedExerciseId)]: _, ...targets } = session.targets
       db.update(workoutSessions)
-        .set({ swaps, updatedAt: sql`(unixepoch())` })
+        .set({ swaps, targets, updatedAt: sql`(unixepoch())` })
         .where(mineSession(id))
         .run()
       return c.json({ ok: true }, 200)

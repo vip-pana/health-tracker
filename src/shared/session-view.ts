@@ -8,7 +8,28 @@ import { routinesFor } from './routines'
 */
 
 type ExerciseLike = { id: number; name: string; kind: ExerciseKind; compound: boolean; timed: boolean; pattern: string | null; equipment: string[] }
-type SessionLike = { id: number; level: number; activity: string | null; programDayId: number | null; swaps: Record<string, number> }
+// Today's target for a program slot, set by the session coach (null clears a planned value).
+export type TargetChange = {
+  sets?: number | null
+  repsMin?: number | null
+  repsMax?: number | null
+  targetLoadKg?: number | null
+  restSec?: number | null
+  durationMin?: number | null
+  distanceKm?: number | null
+  targetPace?: string | null
+  hrZone?: number | null
+  cardioType?: string | null
+}
+type SessionLike = {
+  id: number
+  level: number
+  activity: string | null
+  programDayId: number | null
+  swaps: Record<string, number>
+  // Missing in sessions cached on the phone before targets existed.
+  targets?: Record<string, TargetChange>
+}
 type SetLike = { exerciseId: number; plannedExerciseId: number | null; reps: number | null; loadKg: number | null; distanceKm: number | null }
 type PlannedLike = { exerciseId: number; sets: number | null; repsMin: number | null; repsMax: number | null; targetLoadKg: number | null }
 type LastLike = { rpe: number | null; sets: DoneSet[] }
@@ -44,8 +65,11 @@ export function buildSessionView<E extends ExerciseLike, S extends SessionLike, 
     catalog,
     available,
   )
-  const fromPlan = known.map((target, i) => {
-    const original = byId.get(target.exerciseId)!
+  const fromPlan = known.map((plan, i) => {
+    const original = byId.get(plan.exerciseId)!
+    // Today's target: the program's, with what the coach changed for this session on top.
+    const change = session.targets?.[String(plan.exerciseId)]
+    const target = change ? { ...plan, ...change, exerciseId: plan.exerciseId } : plan
     const chosen = byId.get(session.swaps[String(target.exerciseId)] ?? -1)
     const auto = autos[i]!
     const exercise = chosen ?? auto.exercise
@@ -55,6 +79,8 @@ export function buildSessionView<E extends ExerciseLike, S extends SessionLike, 
       .map((e) => ({ id: e.id, name: e.name }))
     return {
       target,
+      // The program's own target (the phone rebuilds the view from it with no connection).
+      planned: plan,
       original: exercise.id === original.id ? null : { id: original.id, name: original.name },
       exercise,
       missing: !chosen && auto.missing,
@@ -74,6 +100,7 @@ export function buildSessionView<E extends ExerciseLike, S extends SessionLike, 
     .filter((x) => byId.has(x))
     .map((x) => ({
       target: null,
+      planned: null,
       original: null,
       exercise: byId.get(x)!,
       missing: false,
