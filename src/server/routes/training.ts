@@ -82,7 +82,7 @@ function activate(id: number) {
 }
 
 // Estimated kcal of a session from its sets: the dominant kind, km for runs; activities without
-// precise data (a padel match, a swim) use the activity's own MET. Null without a weight.
+// precise data (a swim, a run without km) use the activity's own MET. Null without a weight.
 function estimateKcal(sessionId: number, activityId: string | null, durationMin: number, rpe: number | null | undefined) {
   const sets = db
     .select({ kind: exercises.kind, distanceKm: workoutSets.distanceKm })
@@ -397,7 +397,7 @@ export const trainingRoutes = new Hono()
       return c.json(row, 201)
     },
   )
-  // Log an activity done outside the app (a run tracked by the watch, a padel match): a session
+  // Log an activity done outside the app (a run tracked by the watch, a bike ride): a session
   // already finished, on any past day, with its cardio set when the activity has one.
   .post(
     '/sessions/log',

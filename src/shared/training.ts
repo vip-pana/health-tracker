@@ -146,10 +146,6 @@ export const ACTIVITIES = [
   { id: 'corda', label: 'Corda', met: 11, exercise: 'Salto della corda', retired: true },
   { id: 'nuoto', label: 'Nuoto', met: 7, retired: true },
   { id: 'hiit', label: 'HIIT / circuito', met: 8, retired: true },
-  { id: 'padel', label: 'Padel / tennis', met: 7 },
-  { id: 'calcio', label: 'Calcetto / calcio', met: 7 },
-  { id: 'basket', label: 'Basket / volley', met: 6 },
-  { id: 'arrampicata', label: 'Arrampicata', met: 8 },
   { id: 'yoga', label: 'Yoga / mobilità', met: 2.8, retired: true },
   { id: 'pesi', label: 'Pesi a scelta', met: 5, retired: true },
 ] as const satisfies readonly { id: string; label: string; met: number; exercise?: string; retired?: true }[]

@@ -57,7 +57,7 @@ describe('warm-up and cool-down', () => {
     expect((await req('PUT', `/training/sessions/999999/routine`, { part: 'cooldown', done: true })).status).toBe(404)
 
     // A logged activity has none.
-    const padel = await json<{ id: number }>(req('POST', '/training/sessions/log', { date: '2026-11-02', activity: 'padel', durationMin: 60 }))
-    expect((await json<View>(req('GET', `/training/sessions/${padel.id}`))).routines).toBeNull()
+    const swim = await json<{ id: number }>(req('POST', '/training/sessions/log', { date: '2026-11-02', activity: 'nuoto', durationMin: 60 }))
+    expect((await json<View>(req('GET', `/training/sessions/${swim.id}`))).routines).toBeNull()
   })
 })

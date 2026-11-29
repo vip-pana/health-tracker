@@ -11,7 +11,7 @@ import { t } from '@/web/lib/i18n'
 import { useLogActivity } from '@/web/lib/training'
 
 /*
-  "Registra attività": something done outside the app (a run tracked by the watch, a padel match).
+  "Registra attività": something done outside the app (a run tracked by the watch, a bike ride).
   Pick the activity, then day, minutes and, for runs and the like, km and heart rate. Saved as a
   finished session; then the usual effort screen asks how hard it was.
 */

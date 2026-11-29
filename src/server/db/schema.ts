@@ -316,7 +316,7 @@ export const workoutSessions = sqliteTable(
     programDayId: integer('program_day_id').references(() => programDays.id, { onDelete: 'set null' }),
     // Day name snapshot: the program can change later.
     label: text('label').notNull(),
-    // Logged activity (and the free sessions of before 2026-11-29): what it is (corsa, padel… see shared ACTIVITIES); null for a program day.
+    // Logged activity (and the free sessions of before 2026-11-29): what it is (corsa, bici… see shared ACTIVITIES); null for a program day.
     activity: text('activity'),
     level: integer('level').notNull().default(2),
     place: text('place', { enum: TRAINING_PLACES }),

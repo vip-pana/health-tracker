@@ -135,11 +135,11 @@ describe('training API', () => {
     expect((await req('POST', '/training/sessions', { date: '2026-10-27' })).status).toBe(400)
     expect((await req('POST', '/training/sessions', { date: '2026-10-27', programDayId: 999999 })).status).toBe(404)
 
-    // A padel match: nothing to log but the time, 60′ at MET 7 → 6 net × 80 kg × 1 h.
+    // A swim (an activity no longer offered, still accepted): nothing to log but the time, 60′ at MET 7 → 6 net × 80 kg × 1 h.
     type Session = { id: number; label: string; activity: string | null; kcalEst: number | null }
-    const padel = await json<Session>(req('POST', '/training/sessions/log', { date: '2026-10-28', activity: 'padel', durationMin: 60 }))
-    expect(padel).toMatchObject({ label: 'Padel / tennis', activity: 'padel', kcalEst: 480 })
-    expect((await json<{ items: unknown[] }>(req('GET', `/training/sessions/${padel.id}`))).items).toEqual([])
+    const swim = await json<Session>(req('POST', '/training/sessions/log', { date: '2026-10-28', activity: 'nuoto', durationMin: 60 }))
+    expect(swim).toMatchObject({ label: 'Nuoto', activity: 'nuoto', kcalEst: 480 })
+    expect((await json<{ items: unknown[] }>(req('GET', `/training/sessions/${swim.id}`))).items).toEqual([])
   })
 
   test('log an activity done outside the app: a finished session with its cardio set, on a past day', async () => {
@@ -160,14 +160,14 @@ describe('training API', () => {
     expect(db.select().from(diaryDays).where(eq(diaryDays.date, '2026-10-25')).get()?.dayType).toBe('allenamento')
 
     // Padel: no exercise, priced by the activity's MET (60′ at 7 → 480).
-    const padel = await json<Session>(req('POST', '/training/sessions/log', { date: '2026-10-26', activity: 'padel', durationMin: 60 }))
-    expect(padel.kcalEst).toBe(480)
-    expect((await json<View>(req('GET', `/training/sessions/${padel.id}`))).items).toEqual([])
+    const swim = await json<Session>(req('POST', '/training/sessions/log', { date: '2026-10-26', activity: 'nuoto', durationMin: 60 }))
+    expect(swim.kcalEst).toBe(480)
+    expect((await json<View>(req('GET', `/training/sessions/${swim.id}`))).items).toEqual([])
 
     // The week strip sees the finished sessions of the same Monday–Sunday week only.
     type Week = { week: { id: number; date: string; setCount: number }[] }
     expect((await json<Week>(req('GET', '/training/today/2026-10-28'))).week).toEqual([
-      expect.objectContaining({ id: padel.id, date: '2026-10-26', setCount: 0 }),
+      expect.objectContaining({ id: swim.id, date: '2026-10-26', setCount: 0 }),
     ])
     expect((await json<Week>(req('GET', '/training/today/2026-10-25'))).week).toEqual([expect.objectContaining({ id: run.id, setCount: 0 })])
 
