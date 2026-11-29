@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.33.0](https://github.com/vip-pana/health-tracker/compare/v1.32.0...v1.33.0) (2026-11-29)
+
+
+### Features
+
+* a program's details get a page of their own: read first, edit with "Modifica" ([#96](https://github.com/vip-pana/health-tracker/issues/96)) ([b1d5256](https://github.com/vip-pana/health-tracker/commit/b1d525676854b9093d18f3381e82e4089fe22bf3))
+
 ## [1.32.0](https://github.com/vip-pana/health-tracker/compare/v1.31.1...v1.32.0) (2026-11-29)
 
 
