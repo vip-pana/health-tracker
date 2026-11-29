@@ -137,21 +137,15 @@ export function pace(km: number, minutes: number) {
 }
 
 // --- Activities logged afterwards ("Registra attività"): what was done outside the app.
-// `exercise` = catalog exercise logged in the session (cardio: minutes, km, HR); without one the
-// session is just timed (sport…). `met` estimates kcal when there's nothing more precise.
+// `exercise` = catalog exercise logged in the session (minutes, km, HR); `met` estimates kcal when
+// there are no km. Older sessions may carry activities removed since (padel, swim…): they keep their
+// stored label and kcal.
 export const ACTIVITIES = [
   { id: 'corsa', label: 'Corsa', met: 9.8, exercise: 'Corsa — fondo lento' },
   { id: 'camminata', label: 'Camminata', met: 4.3, exercise: 'Camminata veloce' },
   { id: 'bici', label: 'Bici', met: 7.5, exercise: 'Cyclette' },
-  { id: 'corda', label: 'Corda', met: 11, exercise: 'Salto della corda', retired: true },
-  { id: 'nuoto', label: 'Nuoto', met: 7, retired: true },
-  { id: 'hiit', label: 'HIIT / circuito', met: 8, retired: true },
-  { id: 'yoga', label: 'Yoga / mobilità', met: 2.8, retired: true },
-  { id: 'pesi', label: 'Pesi a scelta', met: 5, retired: true },
-] as const satisfies readonly { id: string; label: string; met: number; exercise?: string; retired?: true }[]
+] as const satisfies readonly { id: string; label: string; met: number; exercise: string }[]
 export type ActivityId = (typeof ACTIVITIES)[number]['id']
-// What the picker offers. Retired ones (never used) stay above so old sessions keep their name and kcal.
-export const PICKABLE_ACTIVITIES = ACTIVITIES.filter((a) => !('retired' in a))
 export const ACTIVITY_IDS = ACTIVITIES.map((a) => a.id) as [ActivityId, ...ActivityId[]]
 export const activityOf = (id: string | null | undefined) => ACTIVITIES.find((a) => a.id === id) ?? null
 

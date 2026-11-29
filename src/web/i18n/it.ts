@@ -65,11 +65,6 @@ export const it = {
       corsa: 'Corsa',
       camminata: 'Camminata',
       bici: 'Bici',
-      corda: 'Corda',
-      nuoto: 'Nuoto',
-      hiit: 'HIIT / circuito',
-      yoga: 'Yoga / mobilità',
-      pesi: 'Pesi a scelta',
     },
     // Perceived effort, RPE 1 to 10.
     effort: [

@@ -82,7 +82,7 @@ function activate(id: number) {
 }
 
 // Estimated kcal of a session from its sets: the dominant kind, km for runs; activities without
-// precise data (a swim, a run without km) use the activity's own MET. Null without a weight.
+// precise data (a walk without km, an old padel match) use the activity's own MET. Null without a weight.
 function estimateKcal(sessionId: number, activityId: string | null, durationMin: number, rpe: number | null | undefined) {
   const sets = db
     .select({ kind: exercises.kind, distanceKm: workoutSets.distanceKm })
@@ -417,14 +417,11 @@ export const trainingRoutes = new Hono()
       const { date, distanceKm, avgHr, ...input } = c.req.valid('json')
       if (date > serverToday()) return c.json({ error: 'future_date' }, 400)
       const activity = activityOf(input.activity)!
-      const exercise =
-        'exercise' in activity
-          ? db
-              .select({ id: exercises.id })
-              .from(exercises)
-              .where(and(eq(exercises.userId, uid()), eq(exercises.name, activity.exercise)))
-              .get()
-          : undefined
+      const exercise = db
+        .select({ id: exercises.id })
+        .from(exercises)
+        .where(and(eq(exercises.userId, uid()), eq(exercises.name, activity.exercise)))
+        .get()
       const row = db.transaction((tx) => {
         const session = tx
           .insert(workoutSessions)

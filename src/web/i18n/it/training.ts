@@ -138,7 +138,7 @@ export const training = {
 
   log: {
     title: 'Cosa hai fatto?',
-    hint: 'Un’attività fatta fuori dall’app: la registri con durata e, per corsa, camminata e bici, i km. Conta nelle kcal del giorno e nelle statistiche.',
+    hint: 'Un’attività fatta fuori dall’app: la registri con durata e, se vuoi, km e frequenza cardiaca. Conta nelle kcal del giorno e nelle statistiche.',
     otherDay: 'Altro giorno',
     minutes: 'minuti',
     distance: 'Distanza',

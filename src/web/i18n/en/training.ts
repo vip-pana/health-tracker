@@ -132,7 +132,7 @@ export const training: typeof It = {
 
   log: {
     title: 'What did you do?',
-    hint: 'An activity done outside the app: log its duration and, for running, walking and cycling, the km. It counts towards the day’s kcal and the stats.',
+    hint: 'An activity done outside the app: log its duration and, if you like, km and heart rate. It counts towards the day’s kcal and the stats.',
     otherDay: 'Another day',
     minutes: 'minutes',
     distance: 'Distance',

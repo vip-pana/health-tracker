@@ -4,7 +4,7 @@ import { ActivityIcon } from './icons'
 import { Sheet } from './Sheet'
 import { Button, Field, Input, Segmented, TextArea } from './ui'
 import { addDays } from '@/shared/nutrition'
-import { PICKABLE_ACTIVITIES, activityOf, pace, type ActivityId } from '@/shared/training'
+import { ACTIVITIES, pace, type ActivityId } from '@/shared/training'
 import { todayISO } from '@/web/lib/diary'
 import { parseDecimal } from '@/web/lib/num'
 import { t } from '@/web/lib/i18n'
@@ -12,7 +12,7 @@ import { useLogActivity } from '@/web/lib/training'
 
 /*
   "Registra attività": something done outside the app (a run tracked by the watch, a bike ride).
-  Pick the activity, then day, minutes and, for runs and the like, km and heart rate. Saved as a
+  Pick the activity, then day, minutes and, optionally, km and heart rate. Saved as a
   finished session; then the usual effort screen asks how hard it was.
 */
 const w = t.training.log
@@ -28,7 +28,7 @@ function Pick({ onPick, onClose }: { onPick: (id: ActivityId) => void; onClose: 
   return (
     <Sheet title={w.title} onClose={onClose}>
       <div className="grid grid-cols-3 gap-2">
-        {PICKABLE_ACTIVITIES.map((a) => (
+        {ACTIVITIES.map((a) => (
           <button
             key={a.id}
             type="button"
@@ -48,7 +48,6 @@ function Pick({ onPick, onClose }: { onPick: (id: ActivityId) => void; onClose: 
 function Details({ activity: id, onBack, onClose }: { activity: ActivityId; onBack: () => void; onClose: () => void }) {
   const navigate = useNavigate()
   const log = useLogActivity()
-  const activity = activityOf(id)!
   const today = todayISO()
   const yesterday = addDays(today, -1)
   const [date, setDate] = useState(today)
@@ -56,12 +55,11 @@ function Details({ activity: id, onBack, onClose }: { activity: ActivityId; onBa
   const [km, setKm] = useState('')
   const [hr, setHr] = useState('')
   const [notes, setNotes] = useState('')
-  const distance = 'exercise' in activity
   const min = parseDecimal(minutes)
   const dist = parseDecimal(km)
   const avgHr = parseDecimal(hr)
   const valid = !!min && min >= 1 && min <= 600 && date <= today && (avgHr === null || (avgHr >= 30 && avgHr <= 240))
-  const speed = distance && min && dist ? pace(dist, min) : null
+  const speed = min && dist ? pace(dist, min) : null
 
   // mutateAsync, not onSuccess: the sheet unmounts as soon as we navigate.
   const save = () =>
@@ -70,8 +68,8 @@ function Details({ activity: id, onBack, onClose }: { activity: ActivityId; onBa
         date,
         activity: id,
         durationMin: min!,
-        distanceKm: distance ? dist : null,
-        avgHr: distance && avgHr ? Math.round(avgHr) : null,
+        distanceKm: dist,
+        avgHr: avgHr ? Math.round(avgHr) : null,
         notes: notes.trim() || null,
       })
       .then((s) => navigate({ to: '/allenamento/fatica/$id', params: { id: String(s.id) } }))
@@ -93,17 +91,13 @@ function Details({ activity: id, onBack, onClose }: { activity: ActivityId; onBa
         <Field label={t.training.durationLabel} hint={w.minutes}>
           <Input inputMode="numeric" value={minutes} placeholder="45" onChange={(e) => setMinutes(e.target.value)} />
         </Field>
-        {distance && (
-          <Field label={w.distance} hint={speed ?? 'km'}>
-            <Input inputMode="decimal" value={km} placeholder={w.optional} onChange={(e) => setKm(e.target.value)} />
-          </Field>
-        )}
-      </div>
-      {distance && (
-        <Field label={w.avgHr} hint="bpm">
-          <Input inputMode="numeric" value={hr} placeholder={w.optional} onChange={(e) => setHr(e.target.value)} />
+        <Field label={w.distance} hint={speed ?? 'km'}>
+          <Input inputMode="decimal" value={km} placeholder={w.optional} onChange={(e) => setKm(e.target.value)} />
         </Field>
-      )}
+      </div>
+      <Field label={w.avgHr} hint="bpm">
+        <Input inputMode="numeric" value={hr} placeholder={w.optional} onChange={(e) => setHr(e.target.value)} />
+      </Field>
       <Field label={t.training.coachNote}>
         <TextArea value={notes} placeholder={w.notePlaceholder} onChange={(e) => setNotes(e.target.value)} />
       </Field>

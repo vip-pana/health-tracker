@@ -61,11 +61,6 @@ export const en: Messages = {
       corsa: 'Running',
       camminata: 'Walking',
       bici: 'Cycling',
-      corda: 'Jump rope',
-      nuoto: 'Swimming',
-      hiit: 'HIIT / circuit',
-      yoga: 'Yoga / mobility',
-      pesi: 'Free weights',
     },
     effort: [
       { label: 'Very easy', hint: 'You could keep going for hours' },
