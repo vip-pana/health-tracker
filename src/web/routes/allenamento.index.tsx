@@ -63,16 +63,10 @@ function TrainingHome() {
   // Finished today, from the week list: its set count leaves cardio out (a run is not "1 set").
   const done = data.week.filter((s) => s.date === date)
 
-  const programLink = program ? (
-    <Link to="/allenamento/schede" className="hit min-w-0 shrink truncate rounded-full bg-neutral-100 px-4 py-2 text-xs font-bold tracking-wide uppercase">
-      {program.program.name}
-    </Link>
-  ) : undefined
-
-  // No visible "Oggi": the week strip right below already says which day it is, and a title saying
-  // "today" over a calendar of the whole week was misleading.
+  // Nothing above the week strip: no visible "Oggi" (the strip already says which day it is, and "today"
+  // over a calendar of the whole week was misleading) and no program name (Schede is in the bottom bar).
   return (
-    <Screen title={w.title} action={programLink} hideTitle>
+    <Screen title={w.title} hideTitle>
       <PendingSync />
       {open ? (
         <InProgress session={open} />
