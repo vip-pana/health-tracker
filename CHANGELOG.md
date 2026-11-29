@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.32.0](https://github.com/vip-pana/health-tracker/compare/v1.31.1...v1.32.0) (2026-11-29)
+
+
+### Features
+
+* log only runs, walks and rides (every other activity removed) ([#93](https://github.com/vip-pana/health-tracker/issues/93)) ([4199d44](https://github.com/vip-pana/health-tracker/commit/4199d4445e911ef4cc22a72752f5ecf405c27f87))
+* Schede looks like the rest of Allenamento: the active program as a card with its days, the others below ([#94](https://github.com/vip-pana/health-tracker/issues/94)) ([dcb9669](https://github.com/vip-pana/health-tracker/commit/dcb96691fbec5eef0b731d0e802c2188c9ffcea5))
+
 ## [1.31.1](https://github.com/vip-pana/health-tracker/compare/v1.31.0...v1.31.1) (2026-11-29)
 
 
