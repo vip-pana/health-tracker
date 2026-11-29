@@ -204,6 +204,10 @@ export const training = {
     program: 'Scheda',
     active: 'Attiva',
     activate: 'Attiva',
+    days: (n: number): string => (n === 1 ? '1 giorno' : `${n} giorni`),
+    others: 'Altre schede',
+    all: 'Le tue schede',
+    open: 'Apri la scheda',
   },
 
   program: {

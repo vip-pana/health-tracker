@@ -3,7 +3,7 @@ import { zValidator } from '@hono/zod-validator'
 import { z } from 'zod'
 import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, like, lt, lte, sql } from 'drizzle-orm'
 import { db } from '../db/client'
-import { EXERCISE_KINDS, TRAINING_PLACES, exercises, programDays, trainingPrograms, workoutSessions, workoutSets } from '../db/schema'
+import { EXERCISE_KINDS, TRAINING_PLACES, exercises, programDays, programExercises, trainingPrograms, workoutSessions, workoutSets } from '../db/schema'
 import { touchDay } from '../diary'
 import { currentWeight, getProfile, serverToday } from '../profile'
 import { kmBetween, sessionView } from '../session-view'
@@ -153,16 +153,30 @@ export const trainingRoutes = new Hono()
   })
 
   // --- programs
-  .get('/programs', (c) =>
-    c.json(
-      db
-        .select()
-        .from(trainingPrograms)
-        .where(eq(trainingPrograms.userId, uid()))
-        .orderBy(desc(trainingPrograms.isActive), desc(trainingPrograms.updatedAt))
-        .all(),
-    ),
-  )
+  // The programs, active first, each with its days in order and how many exercises the middle version has.
+  .get('/programs', (c) => {
+    const programs = db
+      .select()
+      .from(trainingPrograms)
+      .where(eq(trainingPrograms.userId, uid()))
+      .orderBy(desc(trainingPrograms.isActive), desc(trainingPrograms.updatedAt))
+      .all()
+    const days = db
+      .select({
+        id: programDays.id,
+        programId: programDays.programId,
+        name: programDays.name,
+        weekday: programDays.weekday,
+        exercises: sql<number>`count(${programExercises.id})`,
+      })
+      .from(programDays)
+      .leftJoin(programExercises, and(eq(programExercises.dayId, programDays.id), lte(programExercises.minLevel, 2), gte(programExercises.maxLevel, 2)))
+      .where(eq(programDays.userId, uid()))
+      .groupBy(programDays.id)
+      .orderBy(asc(programDays.position), asc(programDays.id))
+      .all()
+    return c.json(programs.map((p) => ({ ...p, days: days.filter((d) => d.programId === p.id).map(({ programId: _, ...d }) => d) })))
+  })
   .get('/programs/:id', zValidator('param', idParam), (c) => {
     const full = loadProgram(c.req.valid('param').id)
     return full ? c.json(full, 200) : c.json({ error: 'not_found' }, 404)

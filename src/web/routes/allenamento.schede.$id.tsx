@@ -102,7 +102,14 @@ function ProgramView({ full }: { full: FullProgram }) {
   const apply = (change: (p: ProgramInput) => ProgramInput) => save.mutateAsync(change(toInput(full))).then(close)
   const changeDay = (day: number, f: (d: DayInput) => DayInput) => apply((p) => ({ ...p, days: p.days.map((d, i) => (i === day ? f(d) : d)) }))
   const { program, days } = full
-  const meta = [program.goal, program.weeks && t.training.programs.weeks(program.weeks), program.source === 'ai' && t.training.programs.fromCoach]
+  // As the cards elsewhere in Allenamento say what they are: one accent line in capitals.
+  const meta = [
+    program.isActive && t.training.programs.active,
+    days.length > 0 && t.training.programs.days(days.length),
+    program.weeks && t.training.programs.weeks(program.weeks),
+    program.source === 'ai' && t.training.programs.fromCoach,
+    program.goal,
+  ]
     .filter(Boolean)
     .join(' · ')
 
@@ -119,16 +126,11 @@ function ProgramView({ full }: { full: FullProgram }) {
         </button>
       }
     >
-      <div className="-mt-1 flex items-center gap-2 text-xs text-neutral-500">
-        <Link to="/allenamento/schede" className="hit shrink-0">
+      <div className="-mt-1 flex items-center gap-3 text-[11px] font-bold tracking-wider uppercase">
+        <Link to="/allenamento/schede" className="hit shrink-0 text-neutral-500">
           {w.back}
         </Link>
-        {meta && <span className="truncate">· {meta}</span>}
-        {program.isActive && (
-          <span className="ml-auto shrink-0 rounded-full bg-accent-600 px-2 py-0.5 text-[11px] font-bold text-white uppercase">
-            {t.training.programs.active}
-          </span>
-        )}
+        {meta && <span className="truncate text-accent-600">{meta}</span>}
       </div>
       <Pager
         maxTabs={5}

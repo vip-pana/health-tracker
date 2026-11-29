@@ -386,6 +386,43 @@ describe('training API', () => {
     expect(pack.weekKm).toBe(0)
   })
 
+  test('program list: active first, each with its days in order and the exercises of the middle version', async () => {
+    const squat = exId('Squat con bilanciere')
+    const bench = exId('Panca piana con bilanciere')
+    const first = await json<{ id: number }>(
+      req('POST', '/training/programs', { name: 'Vecchia', days: [{ name: 'X', exercises: [{ exerciseId: squat, sets: 3, repsMin: 5, repsMax: 8 }] }] }),
+    )
+    const second = await json<{ id: number }>(
+      req('POST', '/training/programs', {
+        name: 'Nuova',
+        days: [
+          {
+            name: 'A',
+            weekday: 1,
+            exercises: [
+              { exerciseId: squat, sets: 3, repsMin: 5, repsMax: 8 },
+              // Only in the long version: not counted.
+              { exerciseId: bench, sets: 3, repsMin: 5, repsMax: 8, minLevel: 3, maxLevel: 3 },
+            ],
+          },
+          { name: 'B', weekday: 4, exercises: [] },
+        ],
+      }),
+    )
+    await req('POST', `/training/programs/${second.id}/activate`)
+    type List = { id: number; name: string; isActive: boolean; days: { name: string; weekday: number | null; exercises: number }[] }[]
+    const list = await json<List>(req('GET', '/training/programs'))
+    expect(list.map((p) => [p.name, p.isActive])).toEqual([
+      ['Nuova', true],
+      ['Vecchia', false],
+    ])
+    expect(list[0]!.days).toEqual([
+      expect.objectContaining({ name: 'A', weekday: 1, exercises: 1 }),
+      expect.objectContaining({ name: 'B', weekday: 4, exercises: 0 }),
+    ])
+    expect(list.find((p) => p.id === first.id)!.days).toEqual([expect.objectContaining({ name: 'X', exercises: 1 })])
+  })
+
   test('today: each program day carries how it was done last time (version and place)', async () => {
     const squat = exId('Squat con bilanciere')
     const prog = await json<{ id: number }>(

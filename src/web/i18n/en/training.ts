@@ -198,6 +198,10 @@ export const training: typeof It = {
     program: 'Program',
     active: 'Active',
     activate: 'Activate',
+    days: (n) => (n === 1 ? '1 day' : `${n} days`),
+    others: 'Other programs',
+    all: 'Your programs',
+    open: 'Open the program',
   },
 
   program: {
