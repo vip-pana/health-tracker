@@ -1,12 +1,12 @@
 import { intl, t } from '@/web/lib/i18n'
 import { Link, createFileRoute } from '@tanstack/react-router'
+import { ActivityIcon } from '@/web/components/icons'
 import { useState } from 'react'
 import { WeekPicker } from '@/web/components/WeekPicker'
 import { addDays, mondayOf } from '@/shared/nutrition'
 import { formatDay, todayISO } from '@/web/lib/diary'
 import { muscleLabel, sessionLabel, trainingStatsQuery, useTrainingStats } from '@/web/lib/training'
 import { Metric, Ring, Skeleton, SkeletonGroup } from '@/web/components/ui'
-import { activityOf } from '@/shared/training'
 import { prefetch } from '@/web/lib/query'
 
 const w = t.training.stats
@@ -49,9 +49,9 @@ function Progress() {
             <Ring value={data.planned ? data.sessions.length / data.planned : data.sessions.length ? 1 : 0} size={92}>
               <p className="font-display text-3xl leading-none font-extrabold">
                 {data.sessions.length}
-                {data.planned ? <span className="text-xl text-neutral-400">/{data.planned}</span> : null}
+                {data.planned ? <span className="text-xl text-neutral-500">/{data.planned}</span> : null}
               </p>
-              <p className="mt-0.5 text-[9px] leading-tight font-semibold tracking-wider text-neutral-500 uppercase">{w.workouts}</p>
+              <p className="mt-0.5 text-[11px] leading-tight font-semibold tracking-wider text-neutral-500 uppercase">{w.workouts}</p>
             </Ring>
             <div className={`grid min-w-0 flex-1 gap-3 ${data.km ? 'grid-cols-3' : 'grid-cols-2'}`}>
               <Metric value={data.minutes} unit="min" label={w.time} />
@@ -70,9 +70,7 @@ function Progress() {
                 {data.sessions.map((s) => (
                   <li key={s.id}>
                     <Link to="/allenamento/sessione/$id" params={{ id: String(s.id) }} className="flex items-center gap-3 py-2.5 transition active:opacity-60">
-                      <span className="w-7 shrink-0 text-center text-xl" aria-hidden>
-                        {activityOf(s.activity)?.icon ?? '💪'}
-                      </span>
+                      <ActivityIcon id={s.activity} className="size-6 shrink-0 text-accent-700" />
                       <span className="min-w-0 flex-1">
                         <span className="block truncate text-sm font-semibold">{sessionLabel(s)}</span>
                         <span className="block truncate text-xs text-neutral-500 first-letter:uppercase">

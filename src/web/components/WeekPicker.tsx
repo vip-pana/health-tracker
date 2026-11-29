@@ -8,13 +8,13 @@ export const shortDate = (date: string) => range.format(new Date(`${date}T12:00:
 export function WeekPicker({ monday, onChange }: { monday: string; onChange: (monday: string) => void }) {
   return (
     <div className="flex items-center justify-between">
-      <button type="button" className="px-2 text-xl text-neutral-400" onClick={() => onChange(addDays(monday, -7))} aria-label={t.progress.prevWeek}>
+      <button type="button" className="hit px-2 text-xl text-neutral-600" onClick={() => onChange(addDays(monday, -7))} aria-label={t.progress.prevWeek}>
         ‹
       </button>
       <p className="font-medium">
         {shortDate(monday)} – {shortDate(addDays(monday, 6))}
       </p>
-      <button type="button" className="px-2 text-xl text-neutral-400" onClick={() => onChange(addDays(monday, 7))} aria-label={t.progress.nextWeek}>
+      <button type="button" className="hit px-2 text-xl text-neutral-600" onClick={() => onChange(addDays(monday, 7))} aria-label={t.progress.nextWeek}>
         ›
       </button>
     </div>

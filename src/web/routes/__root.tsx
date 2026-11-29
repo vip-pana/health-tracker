@@ -118,8 +118,8 @@ function AppLayout() {
                 data-section={value}
                 className={
                   value === section
-                    ? 'flex-1 rounded-full bg-accent-600 py-2.5 text-center text-[11px] font-bold tracking-wide text-white uppercase'
-                    : 'flex-1 rounded-full py-2.5 text-center text-[11px] font-semibold tracking-wide text-neutral-500 uppercase transition active:scale-95'
+                    ? 'hit flex-1 rounded-full bg-accent-600 py-2.5 text-center text-[11px] font-bold tracking-wide text-white uppercase'
+                    : 'hit flex-1 rounded-full py-2.5 text-center text-[11px] font-semibold tracking-wide text-neutral-600 uppercase transition active:scale-95'
                 }
               >
                 {label}
@@ -174,7 +174,7 @@ function NavLink({ item: { to, label, Icon, exact, also }, path }: { item: NavIt
     <li className="min-w-0 flex-1">
       <Link
         to={to}
-        className={`flex flex-col items-center gap-1 pt-2.5 pb-2 text-[10px] font-semibold tracking-wide uppercase transition active:scale-90 ${on ? 'text-accent-600' : 'text-neutral-500'}`}
+        className={`flex flex-col items-center gap-1 pt-2.5 pb-2 text-[11px] font-semibold uppercase transition active:scale-90 ${on ? 'text-accent-600' : 'text-neutral-600'}`}
       >
         <Icon className="size-6" />
         <span className="max-w-full truncate">{label}</span>

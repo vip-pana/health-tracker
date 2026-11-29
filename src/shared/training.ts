@@ -140,19 +140,19 @@ export function pace(km: number, minutes: number) {
 // `exercise` = catalog exercise logged in the session (cardio: minutes, km, HR); without one the
 // session is just timed (sport…). `met` estimates kcal when there's nothing more precise.
 export const ACTIVITIES = [
-  { id: 'corsa', label: 'Corsa', icon: '🏃', met: 9.8, exercise: 'Corsa — fondo lento' },
-  { id: 'camminata', label: 'Camminata', icon: '🚶', met: 4.3, exercise: 'Camminata veloce' },
-  { id: 'bici', label: 'Bici', icon: '🚴', met: 7.5, exercise: 'Cyclette' },
-  { id: 'corda', label: 'Corda', icon: '🪢', met: 11, exercise: 'Salto della corda', retired: true },
-  { id: 'nuoto', label: 'Nuoto', icon: '🏊', met: 7, retired: true },
-  { id: 'hiit', label: 'HIIT / circuito', icon: '🔥', met: 8, retired: true },
-  { id: 'padel', label: 'Padel / tennis', icon: '🎾', met: 7 },
-  { id: 'calcio', label: 'Calcetto / calcio', icon: '⚽', met: 7 },
-  { id: 'basket', label: 'Basket / volley', icon: '🏀', met: 6 },
-  { id: 'arrampicata', label: 'Arrampicata', icon: '🧗', met: 8 },
-  { id: 'yoga', label: 'Yoga / mobilità', icon: '🧘', met: 2.8, retired: true },
-  { id: 'pesi', label: 'Pesi a scelta', icon: '🏋️', met: 5, retired: true },
-] as const satisfies readonly { id: string; label: string; icon: string; met: number; exercise?: string; retired?: true }[]
+  { id: 'corsa', label: 'Corsa', met: 9.8, exercise: 'Corsa — fondo lento' },
+  { id: 'camminata', label: 'Camminata', met: 4.3, exercise: 'Camminata veloce' },
+  { id: 'bici', label: 'Bici', met: 7.5, exercise: 'Cyclette' },
+  { id: 'corda', label: 'Corda', met: 11, exercise: 'Salto della corda', retired: true },
+  { id: 'nuoto', label: 'Nuoto', met: 7, retired: true },
+  { id: 'hiit', label: 'HIIT / circuito', met: 8, retired: true },
+  { id: 'padel', label: 'Padel / tennis', met: 7 },
+  { id: 'calcio', label: 'Calcetto / calcio', met: 7 },
+  { id: 'basket', label: 'Basket / volley', met: 6 },
+  { id: 'arrampicata', label: 'Arrampicata', met: 8 },
+  { id: 'yoga', label: 'Yoga / mobilità', met: 2.8, retired: true },
+  { id: 'pesi', label: 'Pesi a scelta', met: 5, retired: true },
+] as const satisfies readonly { id: string; label: string; met: number; exercise?: string; retired?: true }[]
 export type ActivityId = (typeof ACTIVITIES)[number]['id']
 // What the picker offers. Retired ones (never used) stay above so old sessions keep their name and kcal.
 export const PICKABLE_ACTIVITIES = ACTIVITIES.filter((a) => !('retired' in a))

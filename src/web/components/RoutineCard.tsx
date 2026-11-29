@@ -153,7 +153,7 @@ export function RoutineCard({
             {w.next}
           </Button>
         </div>
-        <button type="button" className="py-1 text-center text-sm text-neutral-500" onClick={() => setRun(null)}>
+        <button type="button" className="hit py-1 text-center text-sm text-neutral-600" onClick={() => setRun(null)}>
           {w.stop}
         </button>
       </div>
@@ -173,11 +173,11 @@ export function RoutineCard({
           <li key={x.id}>
             <button
               type="button"
-              className="flex w-full items-baseline justify-between gap-3 py-2 text-left"
+              className="flex w-full items-baseline justify-between gap-3 py-3 text-left"
               onClick={() => setOpen(open === x.id ? null : x.id)}
             >
               <span className="min-w-0">
-                <span className="mr-2 text-xs font-bold text-neutral-400 tabular-nums">{i + 1}</span>
+                <span className="mr-2 text-xs font-bold text-neutral-500 tabular-nums">{i + 1}</span>
                 {drillText(x).name}
               </span>
               <span className="shrink-0 text-xs font-semibold text-neutral-500">{dur(x)}</span>
@@ -192,7 +192,7 @@ export function RoutineCard({
           <Button className="w-full py-4 text-base" onClick={() => start()}>
             {done ? w.redo : w.start}
           </Button>
-          <button type="button" className="w-full py-1 text-center text-sm text-neutral-500" onClick={onSkip}>
+          <button type="button" className="hit w-full py-1 text-center text-sm text-neutral-600" onClick={onSkip}>
             {done ? t.common.next : w.skip}
           </button>
         </div>

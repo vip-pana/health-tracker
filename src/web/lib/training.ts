@@ -227,7 +227,7 @@ export function targetLabel(e: Prescribed & { exercise: { kind: string; timed?: 
   return [
     head,
     perSide,
-    e.targetLoadKg && `${e.targetLoadKg} kg`,
+    e.targetLoadKg && `${e.targetLoadKg.toLocaleString(intl)} kg`,
     e.targetRpe && `RPE ${e.targetRpe}`,
     e.restSec && `${long || timed ? `${w.rest} ` : ''}${e.restSec}″`,
   ]

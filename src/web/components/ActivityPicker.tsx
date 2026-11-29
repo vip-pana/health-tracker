@@ -1,6 +1,7 @@
 import { Sheet } from './Sheet'
 import { PICKABLE_ACTIVITIES, type ActivityId } from '@/shared/training'
 import { t } from '@/web/lib/i18n'
+import { ActivityIcon } from './icons'
 
 // "Sessione libera": what are you doing? Each tile starts a session of that kind. Also the first
 // step of "Registra attività" (something done outside the app), with its own title and hint.
@@ -28,9 +29,7 @@ export function ActivityPicker({
             onClick={() => onPick(a.id)}
             className="flex flex-col items-center gap-1.5 rounded-2xl bg-neutral-100 px-2 py-3 text-center active:bg-neutral-200 disabled:opacity-40"
           >
-            <span className="text-3xl leading-none" aria-hidden>
-              {a.icon}
-            </span>
+            <ActivityIcon id={a.id} className="size-8 text-accent-700" />
             <span className="text-xs leading-tight font-semibold text-neutral-900">{t.labels.activities[a.id]}</span>
           </button>
         ))}

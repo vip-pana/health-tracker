@@ -3,14 +3,15 @@ import { ask } from '@/web/components/Confirm'
 import { routinesFor } from '@/shared/routines'
 import { routineMinutes } from '@/web/components/RoutineCard'
 import { Link, createFileRoute, useNavigate } from '@tanstack/react-router'
-import { useEffect, useRef, useState, type RefObject } from 'react'
+import { useState } from 'react'
+import { useFadeBelow } from '@/web/lib/fade'
 import { PagerSkeleton, Screen } from '@/web/components/Pager'
 import { Button, Metric } from '@/web/components/ui'
 import { Effort } from '@/web/components/Effort'
 import { LEVELS, activityOf, inLevel, type ActivityId, type Level, type Place } from '@/shared/training'
 import { ActivityPicker } from '@/web/components/ActivityPicker'
 import { ExerciseThumb } from '@/web/components/ExerciseMedia'
-import { IconDumbbell } from '@/web/components/icons'
+import { ActivityIcon, IconDumbbell } from '@/web/components/icons'
 import { Sheet } from '@/web/components/Sheet'
 import { LogActivity } from '@/web/components/LogActivity'
 import { todayISO } from '@/web/lib/diary'
@@ -62,7 +63,7 @@ function TrainingHome() {
   const done = data.week.filter((s) => s.date === date)
 
   const programLink = program ? (
-    <Link to="/allenamento/schede" className="min-w-0 shrink truncate rounded-full bg-neutral-100 px-4 py-2 text-xs font-bold tracking-wide uppercase">
+    <Link to="/allenamento/schede" className="hit min-w-0 shrink truncate rounded-full bg-neutral-100 px-4 py-2 text-xs font-bold tracking-wide uppercase">
       {program.program.name}
     </Link>
   ) : undefined
@@ -91,7 +92,7 @@ function InProgress({ session }: { session: Session }) {
       <div className="space-y-4 rounded-3xl bg-neutral-50 p-5 ring-1 ring-accent-200">
         <p className="text-[11px] font-bold tracking-wider text-accent-600 uppercase">{t.training.inProgress}</p>
         <p className="font-display text-4xl leading-none font-extrabold uppercase">
-          {activity && <span className="mr-2 not-italic">{activity.icon}</span>}
+          {activity && <ActivityIcon id={activity.id} className="mr-2 inline size-8 -translate-y-1 text-accent-700" />}
           {sessionLabel(session)}
         </p>
         {/* A free activity has no version, place or sets: just when it started. */}
@@ -136,14 +137,14 @@ function Done({ sessions, onAgain }: { sessions: WeekSession[]; onAgain: () => v
     <div className="flex flex-1 flex-col gap-3">
       <DoneSummary title={w.doneToday} sessions={sessions} />
       <div className="mt-auto flex flex-wrap justify-center gap-x-6">
-        <button type="button" className="py-1 text-sm text-neutral-500" onClick={onAgain}>
+        <button type="button" className="hit py-1 text-sm text-neutral-600" onClick={onAgain}>
           {w.trainAgain}
         </button>
-        <LogButton className="py-1 text-sm text-neutral-500" />
+        <LogButton className="hit py-1 text-sm text-neutral-600" />
         {one && (
           <button
             type="button"
-            className="py-1 text-sm text-red-600"
+            className="hit py-1 text-sm text-red-600"
             disabled={remove.isPending}
             onClick={() =>
               ask(t.training.deleteWorkoutAsk, { message: t.training.deleteWorkoutHint, confirmLabel: t.common.delete }).then(
@@ -169,6 +170,7 @@ type DoneSession = Pick<WeekSession, 'id' | 'label' | 'activity' | 'durationMin'
 const MOSAIC_MAX = 5
 
 function DoneSummary({ title, sessions }: { title: string; sessions: DoneSession[] }) {
+  const [mosaic, mosaicFade] = useFadeBelow<HTMLDivElement>(sessions.map((x) => x.id).join())
   const kcal = sessions.reduce((sum, x) => sum + (x.kcalEst ?? 0), 0)
   const sets = sessions.reduce((sum, x) => sum + x.setCount, 0)
   const km = Math.round(sessions.reduce((sum, x) => sum + (x.km ?? 0), 0) * 10) / 10
@@ -196,7 +198,7 @@ function DoneSummary({ title, sessions }: { title: string; sessions: DoneSession
             <span className="text-accent-700">{w.open}</span>
           </p>
           <p className="font-display text-4xl leading-none font-extrabold uppercase">
-            {activityOf(one.activity) && <span className="mr-2">{activityOf(one.activity)!.icon}</span>}
+            {activityOf(one.activity) && <ActivityIcon id={one.activity} className="mr-2 inline size-8 -translate-y-1 text-accent-700" />}
             {sessionLabel(one)}
           </p>
           {metrics}
@@ -210,10 +212,16 @@ function DoneSummary({ title, sessions }: { title: string; sessions: DoneSession
     // Sessions without a duration count as half an hour; a floor keeps a short one readable.
     const minutes = (x: DoneSession) => Math.max(10, x.durationMin ?? 30)
     const total = sessions.reduce((sum, x) => sum + minutes(x), 0)
+    const large = (x: DoneSession) => minutes(x) / total >= 0.3
+    // Each tile keeps the height its content needs; on a short screen the mosaic scrolls (faded at the bottom).
     return (
-      <div className="grid min-h-0 flex-1 gap-2" style={{ gridTemplateRows: sessions.map((x) => `minmax(3.75rem, ${minutes(x)}fr)`).join(' ') }}>
+      <div
+        ref={mosaic}
+        className="no-scrollbar grid min-h-0 flex-1 gap-2 overflow-y-auto"
+        style={{ ...mosaicFade, gridTemplateRows: sessions.map((x) => `minmax(${large(x) ? '8.5rem' : '3.75rem'}, ${minutes(x)}fr)`).join(' ') }}
+      >
         {sessions.map((x, i) => (
-          <MosaicTile key={x.id} session={x} title={i === 0 ? title : null} large={minutes(x) / total >= 0.3} />
+          <MosaicTile key={x.id} session={x} title={i === 0 ? title : null} large={large(x)} />
         ))}
       </div>
     )
@@ -230,9 +238,7 @@ function DoneSummary({ title, sessions }: { title: string; sessions: DoneSession
         {sessions.map((x) => (
           <li key={x.id}>
             <Link to="/allenamento/sessione/$id" params={{ id: String(x.id) }} className="flex items-center gap-3 py-3 transition active:opacity-60">
-              <span className="w-7 shrink-0 text-center text-xl" aria-hidden>
-                {activityOf(x.activity)?.icon ?? '💪'}
-              </span>
+              <ActivityIcon id={x.activity} className="size-6 shrink-0 text-accent-700" />
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-sm font-semibold">{sessionLabel(x)}</span>
                 <span className="block truncate text-xs text-neutral-500">
@@ -267,7 +273,7 @@ function MosaicTile({ session: x, title, large }: { session: DoneSession; title:
   ]
     .filter(Boolean)
     .join(' · ')
-  const icon = activityOf(x.activity)?.icon
+  const icon = <ActivityIcon id={x.activity} className={large ? 'mr-2 inline size-7 -translate-y-0.5 text-accent-700' : 'size-6 shrink-0 text-accent-700'} />
   return (
     <Link
       to="/allenamento/sessione/$id"
@@ -279,7 +285,7 @@ function MosaicTile({ session: x, title, large }: { session: DoneSession; title:
           <div className="min-w-0 space-y-1">
             {title && <p className="text-[11px] font-bold tracking-wider text-accent-600 uppercase">{title}</p>}
             <p className="line-clamp-2 font-display text-3xl leading-none font-extrabold uppercase">
-              {icon && <span className="mr-2">{icon}</span>}
+              {icon}
               {sessionLabel(x)}
             </p>
             <p className="truncate text-xs font-semibold text-neutral-500 tabular-nums">{facts}</p>
@@ -288,13 +294,9 @@ function MosaicTile({ session: x, title, large }: { session: DoneSession; title:
         </>
       ) : (
         <>
-          {icon && (
-            <span className="shrink-0 text-2xl" aria-hidden>
-              {icon}
-            </span>
-          )}
+          {icon}
           <span className="min-w-0 flex-1">
-            {title && <span className="block text-[10px] font-bold tracking-wider text-accent-600 uppercase">{title}</span>}
+            {title && <span className="block text-[11px] font-bold tracking-wider text-accent-600 uppercase">{title}</span>}
             <span className="block truncate font-display text-xl leading-none font-extrabold uppercase">{sessionLabel(x)}</span>
             <span className="block truncate text-xs text-neutral-500 tabular-nums">{facts}</span>
           </span>
@@ -339,7 +341,7 @@ function NoProgram({ date }: { date: string }) {
       <Button variant="secondary" className="mt-auto w-full" disabled={start.isPending} onClick={() => setPicking(true)}>
         {t.training.freeSession}
       </Button>
-      <LogButton className="py-1 text-center text-sm text-neutral-500" />
+      <LogButton className="hit py-1 text-center text-sm text-neutral-600" />
       {picking && (
         <ActivityPicker
           disabled={start.isPending}
@@ -418,22 +420,30 @@ function Plan({ data, date }: { data: TrainingToday; date: string }) {
               <button
                 key={n}
                 type="button"
-                aria-label={n === today ? t.common.today : weekdayName(n)}
+                aria-label={
+                  missed ? w.missed(capitalize(weekdayName(n))) : done ? w.dayDone(capitalize(weekdayName(n))) : n === today ? t.common.today : weekdayName(n)
+                }
+                aria-pressed={n === weekday}
                 onClick={() => {
                   setWeekday(n)
                   setDayId(null)
                 }}
                 className={[
                   'relative flex flex-col items-center gap-0.5 rounded-2xl py-1.5',
-                  missed && n !== weekday && 'opacity-60',
-                  // Picked: solid; training days: the area color; today: a ring.
-                  n === weekday ? 'bg-neutral-900 text-neutral-50' : trains ? 'bg-accent-100 text-accent-700' : 'bg-neutral-100 text-neutral-500',
+                  // Picked: solid; training days: the area color; missed ones grey and struck through; today: a ring.
+                  n === weekday
+                    ? 'bg-neutral-900 text-neutral-50'
+                    : missed
+                      ? 'bg-neutral-100 text-neutral-500'
+                      : trains
+                        ? 'bg-accent-100 text-accent-700'
+                        : 'bg-neutral-100 text-neutral-500',
                   n === today && n !== weekday && 'ring-2 ring-accent-600 ring-inset',
                 ]
                   .filter(Boolean)
                   .join(' ')}
               >
-                <span className="text-[10px] leading-none font-bold uppercase">{weekdayName(n, 'short')}</span>
+                <span className="text-[11px] leading-none font-bold uppercase">{weekdayName(n, 'short')}</span>
                 <span className={`font-display text-xl leading-none font-extrabold tabular-nums ${missed ? 'line-through' : ''}`}>
                   {Number(addDays(monday, n - 1).slice(8))}
                 </span>
@@ -449,6 +459,7 @@ function Plan({ data, date }: { data: TrainingToday; date: string }) {
               <button
                 key={d.id}
                 type="button"
+                aria-pressed={d.id === day?.id}
                 onClick={() => setDayId(d.id)}
                 className={
                   d.id === day?.id
@@ -493,10 +504,10 @@ function Plan({ data, date }: { data: TrainingToday; date: string }) {
         />
       )}
       <div className="flex items-center justify-end gap-4">
-        <button type="button" className="shrink-0 text-xs font-semibold text-neutral-500" disabled={start.isPending} onClick={() => setPicking(true)}>
+        <button type="button" className="hit shrink-0 py-1 text-xs font-semibold text-neutral-600" disabled={start.isPending} onClick={() => setPicking(true)}>
           {t.training.freeSession}
         </button>
-        <LogButton className="shrink-0 text-xs font-semibold text-neutral-500" />
+        <LogButton className="hit shrink-0 py-1 text-xs font-semibold text-neutral-600" />
       </div>
       {start.error && <p className="text-sm text-red-600">{start.error.message}</p>}
       {picking && <ActivityPicker disabled={start.isPending} onClose={() => setPicking(false)} onPick={(a) => begin(null, a)} />}
@@ -522,6 +533,7 @@ function RestCard({
   minutes: (dayId: number) => number | undefined
   onPick: (dayId: number) => void
 }) {
+  const [restList, restFade] = useFadeBelow<HTMLUListElement>(`${weekday}-${days.length}`)
   // The day the rotation would pick comes first.
   const sorted = [...days].sort((a, b) => Number(b.id === suggestedDayId) - Number(a.id === suggestedDayId))
   return (
@@ -532,7 +544,7 @@ function RestCard({
         <p className="mt-2 text-sm text-neutral-500">{past ? w.restPast : w.restPick}</p>
       </div>
       {!past && (
-        <ul className="no-scrollbar min-h-0 flex-1 space-y-1.5 overflow-y-auto">
+        <ul ref={restList} className="no-scrollbar min-h-0 flex-1 space-y-1.5 overflow-y-auto" style={restFade}>
           {sorted.map((d) => (
             <li key={d.id}>
               <button
@@ -559,7 +571,10 @@ function RestCard({
 // The ✓ on a week chip: something was done that day.
 function DoneBadge() {
   return (
-    <span className="absolute -top-1 -right-0.5 flex size-3.5 items-center justify-center rounded-full bg-accent-600 text-[9px] leading-none text-white">
+    <span
+      aria-hidden
+      className="absolute -top-1 -right-0.5 flex size-3.5 items-center justify-center rounded-full bg-accent-600 text-[9px] leading-none text-white"
+    >
       ✓
     </span>
   )
@@ -607,8 +622,7 @@ function DayCard({
   const meta = [label, rows.length && w.exercises(kept.length), minutes && `~${minutes}′`].filter(Boolean).join(' · ')
   const routineLine = routines && w.routines(routineMinutes(routines.warmup), routineMinutes(routines.cooldown))
   const [all, setAll] = useState(false)
-  const list = useRef<HTMLDivElement>(null)
-  const more = useMoreBelow(list, `${day.id}-${level}-${place}`)
+  const [exerciseList, exerciseFade] = useFadeBelow<HTMLDivElement>(`${day.id}-${level}-${place}`)
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-3 rounded-3xl bg-neutral-50 p-5 ring-1 ring-accent-200">
       <div>
@@ -625,40 +639,46 @@ function DayCard({
           </div>
         )}
       </div>
-      {/* The exercises as numbered pills; tapping opens the whole day as a grid with photos. A very long day
-          scrolls inside the card, faded at the bottom while there is more. */}
-      <div
-        ref={list}
-        className="no-scrollbar min-h-0 flex-1 overflow-y-auto"
-        style={more ? { maskImage: 'linear-gradient(to bottom, #000 calc(100% - 2rem), transparent)' } : undefined}
-      >
-        {rows.length ? (
+      {/* The exercises as numbered pills; the whole list is one tap target (pills are too small to hit one by one)
+          that opens the day as a grid with photos. A very long day scrolls inside the card, faded at the bottom
+          while there is more. */}
+      {rows.length ? (
+        <div
+          ref={exerciseList}
+          role="button"
+          tabIndex={0}
+          aria-label={`${w.seeAll}: ${day.name}`}
+          onClick={() => setAll(true)}
+          onKeyDown={(e) => {
+            if (e.key !== 'Enter' && e.key !== ' ') return
+            e.preventDefault()
+            setAll(true)
+          }}
+          className="no-scrollbar min-h-0 flex-1 cursor-pointer overflow-y-auto"
+          style={exerciseFade}
+        >
           <div className="flex flex-wrap gap-1.5">
             {rows.map((e, i) => {
               const here = resolved[i]!
               return (
-                <button
+                <span
                   key={e.id}
-                  type="button"
-                  onClick={() => setAll(true)}
-                  className={`flex max-w-full items-center gap-1.5 rounded-full bg-neutral-100 py-0.5 pr-2.5 pl-0.5 text-left text-xs font-semibold ${here.missing ? 'opacity-50' : ''}`}
+                  className={`flex max-w-full items-center gap-1.5 rounded-full bg-neutral-100 py-1 pr-2.5 pl-1 text-xs font-semibold ${here.missing ? 'opacity-50' : ''}`}
                 >
-                  <span className="flex size-[18px] shrink-0 items-center justify-center rounded-full bg-neutral-900 text-[10px] font-bold text-neutral-50 tabular-nums">
+                  <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-neutral-900 text-[11px] font-bold text-neutral-50 tabular-nums">
                     {i + 1}
                   </span>
                   <span className={`truncate ${here.missing ? 'line-through' : ''}`}>{here.name}</span>
                   <span className="shrink-0 text-[11px] font-medium text-neutral-500 tabular-nums">{targetLabel(e, { brief: true })}</span>
-                </button>
+                </span>
               )
             })}
-            <button type="button" onClick={() => setAll(true)} className="rounded-full px-2 py-0.5 text-xs font-semibold text-neutral-700">
-              {w.seeAll} ›
-            </button>
+            <span className="rounded-full px-2 py-1 text-xs font-semibold text-neutral-700">{w.seeAll} ›</span>
           </div>
-        ) : (
-          <p className="text-sm text-neutral-500">{w.noExercises}</p>
-        )}
-      </div>
+        </div>
+      ) : (
+        <p className="min-h-0 flex-1 text-sm text-neutral-500">{w.noExercises}</p>
+      )}
       {/* How long and where: the version (shorter after hard sessions) and the place, the gym by default. */}
       <div className="-my-1 flex flex-wrap items-center justify-between gap-2">
         <MiniSwitch value={level} options={LEVELS.map((l) => ({ value: l.value, label: t.labels.levels[l.value] }))} onChange={onLevel} />
@@ -702,32 +722,13 @@ function MiniSwitch<T extends string | number>({ value, options, onChange }: { v
         <button
           key={o.value}
           type="button"
+          aria-pressed={o.value === value}
           onClick={() => onChange(o.value)}
-          className={`rounded-full px-2 py-1 text-[11px] font-bold uppercase ${o.value === value ? 'bg-neutral-900 text-neutral-50' : 'text-neutral-500'}`}
+          className={`hit rounded-full px-2 py-1 text-[11px] font-bold uppercase ${o.value === value ? 'bg-neutral-900 text-neutral-50' : 'text-neutral-600'}`}
         >
           {o.label}
         </button>
       ))}
     </div>
   )
-}
-
-// True while a scrolling box has content below its visible part. `content` changes when the rows do.
-function useMoreBelow(ref: RefObject<HTMLElement | null>, content: string) {
-  const [more, setMore] = useState(false)
-  useEffect(() => {
-    const el = ref.current
-    if (!el) return
-    const check = () => setMore(el.scrollTop + el.clientHeight < el.scrollHeight - 4)
-    check()
-    const observer = new ResizeObserver(check)
-    observer.observe(el)
-    for (const child of el.children) observer.observe(child)
-    el.addEventListener('scroll', check, { passive: true })
-    return () => {
-      observer.disconnect()
-      el.removeEventListener('scroll', check)
-    }
-  }, [ref, content])
-  return more
 }

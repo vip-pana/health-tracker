@@ -103,7 +103,8 @@
   --color-neutral-200: #dedee3;
   --color-neutral-300: #c9c9d0;
   --color-neutral-400: #9a9aa3;
-  --color-neutral-500: #6b6b74;
+  /* Secondary text: at least 4.5:1 on the grey chips (neutral-100), not only on white. */
+  --color-neutral-500: #616169;
   --color-neutral-600: #4f4f57;
   --color-neutral-700: #3a3a41;
   --color-neutral-800: #24242a;
@@ -207,6 +208,33 @@
   input[type='date']::-webkit-date-and-time-value {
     text-align: left;
     margin: 0;
+  }
+}
+
+/* Small controls keep their look but get a 44×44 touch area (an invisible box centred on them). */
+@utility hit {
+  position: relative;
+  &::after {
+    content: '';
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: max(100%, 44px);
+    height: max(100%, 44px);
+    transform: translate(-50%, -50%);
+  }
+}
+
+/* The same, vertically only: for thin controls in a row (the session's progress bar), so neighbours don't overlap. */
+@utility hit-y {
+  position: relative;
+  &::after {
+    content: '';
+    position: absolute;
+    inset-inline: 0;
+    top: 50%;
+    height: max(100%, 44px);
+    transform: translateY(-50%);
   }
 }
 

@@ -8,6 +8,7 @@ import { Button, Input, Loading, TextArea } from '@/web/components/ui'
 import { DEFAULT_HOLD_SEC, LEVEL_RANGES } from '@/shared/training'
 import { t } from '@/web/lib/i18n'
 import { parseDecimal } from '@/web/lib/num'
+import { useFadeBelow } from '@/web/lib/fade'
 import {
   levelRangeLabel,
   targetLabel,
@@ -112,19 +113,19 @@ function ProgramView({ full }: { full: FullProgram }) {
         <button
           type="button"
           onClick={() => setEditing({ kind: 'program' })}
-          className="shrink-0 rounded-full bg-neutral-100 px-4 py-2 text-xs font-bold tracking-wide uppercase"
+          className="hit shrink-0 rounded-full bg-neutral-100 px-4 py-2 text-xs font-bold tracking-wide uppercase"
         >
           {w.details}
         </button>
       }
     >
       <div className="-mt-1 flex items-center gap-2 text-xs text-neutral-500">
-        <Link to="/allenamento/schede" className="shrink-0">
+        <Link to="/allenamento/schede" className="hit shrink-0">
           {w.back}
         </Link>
         {meta && <span className="truncate">· {meta}</span>}
         {program.isActive && (
-          <span className="ml-auto shrink-0 rounded-full bg-accent-600 px-2 py-0.5 text-[10px] font-bold text-white uppercase">
+          <span className="ml-auto shrink-0 rounded-full bg-accent-600 px-2 py-0.5 text-[11px] font-bold text-white uppercase">
             {t.training.programs.active}
           </span>
         )}
@@ -212,6 +213,8 @@ function ProgramView({ full }: { full: FullProgram }) {
 }
 
 function DayCard({ day, onExercise, onAdd, onEditDay }: { day: ProgramDay; onExercise: (i: number) => void; onAdd: () => void; onEditDay: () => void }) {
+  // On short screens the exercises scroll above "+ Esercizio": the bottom edge fades while some are hidden.
+  const [list, fade] = useFadeBelow<HTMLOListElement>(`${day.id}-${day.exercises.length}`)
   return (
     <div className="flex h-full flex-col gap-3 rounded-3xl bg-neutral-50 p-5">
       <div className="flex items-start justify-between gap-3">
@@ -221,11 +224,11 @@ function DayCard({ day, onExercise, onAdd, onEditDay }: { day: ProgramDay; onExe
           </p>
           <p className="line-clamp-2 font-display text-3xl leading-none font-extrabold uppercase">{day.name}</p>
         </div>
-        <button type="button" onClick={onEditDay} className="shrink-0 rounded-full bg-neutral-100 px-3 py-1.5 text-xs font-semibold text-neutral-600">
+        <button type="button" onClick={onEditDay} className="hit shrink-0 rounded-full bg-neutral-100 px-3 py-1.5 text-xs font-semibold text-neutral-600">
           {t.common.edit}
         </button>
       </div>
-      <ol className="no-scrollbar min-h-0 flex-1 divide-y divide-neutral-200 overflow-y-auto">
+      <ol ref={list} className="no-scrollbar min-h-0 flex-1 divide-y divide-neutral-200 overflow-y-auto" style={fade}>
         {day.exercises.map((e, i) => {
           const versions = levelRangeLabel(e.minLevel, e.maxLevel)
           return (

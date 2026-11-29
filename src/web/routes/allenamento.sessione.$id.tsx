@@ -8,7 +8,7 @@ import { ExerciseMedia } from '@/web/components/ExerciseMedia'
 import { ExercisePicker } from '@/web/components/ExercisePicker'
 import { RoutineCard } from '@/web/components/RoutineCard'
 import { SessionCoach } from '@/web/components/SessionCoach'
-import { IconChat } from '@/web/components/icons'
+import { ActivityIcon, IconChat } from '@/web/components/icons'
 import { Sheet } from '@/web/components/Sheet'
 import { Button, Loading, Metric, Segmented } from '@/web/components/ui'
 import { DEFAULT_HOLD_SEC, activityOf, pace, type Level } from '@/shared/training'
@@ -211,7 +211,7 @@ function Story({ view }: { view: SessionView }) {
               e.preventDefault()
               void navigate({ to: '/allenamento' }).then(() => remove.mutate(session.id))
             }}
-            className="flex size-9 shrink-0 items-center justify-center rounded-full bg-neutral-100 text-lg leading-none"
+            className="hit flex size-9 shrink-0 items-center justify-center rounded-full bg-neutral-100 text-lg leading-none"
           >
             ✕
           </Link>
@@ -234,7 +234,7 @@ function Story({ view }: { view: SessionView }) {
             <button
               type="button"
               aria-label={w.coach.open}
-              className="flex size-9 shrink-0 items-center justify-center rounded-full bg-accent-600 text-white"
+              className="hit flex size-9 shrink-0 items-center justify-center rounded-full bg-accent-600 text-white"
               onClick={() => setCoach(true)}
             >
               <IconChat className="size-5" />
@@ -246,7 +246,14 @@ function Story({ view }: { view: SessionView }) {
         <div className={intro === 'activity' ? 'hidden' : 'flex gap-1'}>
           {routines && <RoutineSegment label={t.training.warmup} done={session.warmupDone} active={active === 0} onClick={() => go(0)} />}
           {cards.map((c, i) => (
-            <button key={itemKey(c)} type="button" aria-label={c.exercise.name} className="flex-1 py-1" onClick={() => go(pre + i)}>
+            <button
+              key={itemKey(c)}
+              type="button"
+              aria-label={c.exercise.name}
+              aria-current={pre + i === active ? 'step' : undefined}
+              className="hit-y flex-1 py-1"
+              onClick={() => go(pre + i)}
+            >
               <span
                 className={
                   pre + i === active ? 'block h-1.5 overflow-hidden rounded-full bg-neutral-300' : 'block h-1 overflow-hidden rounded-full bg-neutral-200'
@@ -260,7 +267,7 @@ function Story({ view }: { view: SessionView }) {
             </button>
           ))}
           {routines && <RoutineSegment label={t.training.cooldown} done={session.cooldownDone} active={active === cool} onClick={() => go(cool)} />}
-          <button type="button" aria-label={w.end} className="w-5 py-1" onClick={() => go(last)}>
+          <button type="button" aria-label={w.end} aria-current={last === active ? 'step' : undefined} className="hit-y w-8 py-1" onClick={() => go(last)}>
             <span className={last === active ? 'block h-1.5 rounded-full bg-neutral-300' : 'block h-1 rounded-full bg-neutral-200'}>
               <span className={finished ? 'block h-full rounded-full bg-accent-600' : 'hidden'} />
             </span>
@@ -336,7 +343,7 @@ function Story({ view }: { view: SessionView }) {
         )}
         {intro === 'activity' && activity && (
           <div className="h-full w-full shrink-0 snap-center snap-always px-4">
-            <ActivityCard view={view} icon={activity.icon} />
+            <ActivityCard view={view} activity={activity.id} />
           </div>
         )}
         {intro === 'pick' && (
@@ -389,7 +396,7 @@ function Story({ view }: { view: SessionView }) {
 // Warm-up / cool-down in the progress bar: a short segment, full once done.
 function RoutineSegment({ label, done, active, onClick }: { label: string; done: boolean; active: boolean; onClick: () => void }) {
   return (
-    <button type="button" aria-label={label} className="w-5 py-1" onClick={onClick}>
+    <button type="button" aria-label={label} aria-current={active ? 'step' : undefined} className="hit-y w-8 py-1" onClick={onClick}>
       <span className={active ? 'block h-1.5 overflow-hidden rounded-full bg-neutral-300' : 'block h-1 overflow-hidden rounded-full bg-neutral-200'}>
         <span className={done ? 'block h-full rounded-full bg-accent-600' : 'hidden'} />
       </span>
@@ -426,8 +433,8 @@ function SoundToggle() {
       aria-label={muted ? w.soundOn : w.soundOff}
       className={
         muted
-          ? 'flex size-9 shrink-0 items-center justify-center rounded-full bg-neutral-100 text-neutral-500'
-          : 'flex size-9 shrink-0 items-center justify-center rounded-full bg-neutral-100'
+          ? 'hit flex size-9 shrink-0 items-center justify-center rounded-full bg-neutral-100 text-neutral-500'
+          : 'hit flex size-9 shrink-0 items-center justify-center rounded-full bg-neutral-100'
       }
       onClick={() => {
         setMuted(!muted)
@@ -470,7 +477,7 @@ function Clock({ since, className = 'text-xl' }: { since: string | null; classNa
   const h = Math.floor(sec / 3600)
   const mm = String(Math.floor((sec % 3600) / 60)).padStart(h ? 2 : 1, '0')
   return (
-    <span className={`font-display leading-none font-extrabold tabular-nums ${className} ${since ? '' : 'opacity-40'}`}>
+    <span className={`font-display leading-none font-extrabold tabular-nums ${className} ${since ? '' : 'text-neutral-500'}`}>
       {h ? `${h}:` : ''}
       {mm}:{String(sec % 60).padStart(2, '0')}
     </span>
@@ -591,7 +598,7 @@ function ExerciseCard({
             {exercise.muscles.length > 0 && (
               <button
                 type="button"
-                className="flex items-center gap-1 rounded-full bg-neutral-100 px-2.5 py-1 text-xs font-semibold text-neutral-600"
+                className="hit flex items-center gap-1 rounded-full bg-neutral-100 px-2.5 py-1 text-xs font-semibold text-neutral-600"
                 onClick={() => setMusclesOpen(true)}
               >
                 <span aria-hidden className="flex size-3.5 items-center justify-center rounded-full border border-neutral-400 text-[9px] font-bold">
@@ -603,7 +610,7 @@ function ExerciseCard({
             {!readOnly && target && (
               <button
                 type="button"
-                className="rounded-full bg-neutral-100 px-2.5 py-1 text-xs font-semibold text-neutral-600"
+                className="hit rounded-full bg-neutral-100 px-2.5 py-1 text-xs font-semibold text-neutral-600"
                 onClick={() => setSwapping(true)}
               >
                 {w.swap}
@@ -620,8 +627,8 @@ function ExerciseCard({
       <div className="space-y-0.5 text-sm">
         <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
           {target && (
-            <button type="button" onClick={() => setExplain(true)} className="flex min-w-0 items-center gap-1.5 text-left font-semibold">
-              <span className="truncate">{targetLabel({ ...target, exercise }, { long: true })}</span>
+            <button type="button" onClick={() => setExplain(true)} className="hit flex min-w-0 items-center gap-1.5 text-left font-semibold">
+              <span className="truncate">{targetLabel({ ...target, targetLoadKg: suggestion?.loadKg ?? target.targetLoadKg, exercise }, { long: true })}</span>
               <span
                 aria-label={w.whatMeans}
                 className="flex size-4 shrink-0 items-center justify-center rounded-full border border-neutral-400 text-[10px] font-bold text-neutral-500"
@@ -745,12 +752,12 @@ function ExerciseCard({
               </Button>
             )}
             {done && !more && !isCardio ? (
-              <button type="button" className="w-full py-1 text-center text-sm text-neutral-500" onClick={() => setMore(true)}>
+              <button type="button" className="hit w-full py-1 text-center text-sm text-neutral-600" onClick={() => setMore(true)}>
                 {w.extraSet}
               </button>
             ) : (
               (!done || more) && (
-                <button type="button" className="w-full py-1 text-center text-sm text-neutral-500" onClick={more ? () => setMore(false) : onNext}>
+                <button type="button" className="hit w-full py-1 text-center text-sm text-neutral-600" onClick={more ? () => setMore(false) : onNext}>
                   {more ? w.enough : missing || !planned ? w.nextExercise : w.skipExercise}
                 </button>
               )
@@ -1713,7 +1720,7 @@ function PrescriptionSheet({ item, onClose }: { item: SessionItem; onClose: () =
 }
 
 // A timed free activity (padel, swim, yoga…): what it is, the running clock, "Termina".
-function ActivityCard({ view, icon }: { view: SessionView; icon: string }) {
+function ActivityCard({ view, activity }: { view: SessionView; activity: string }) {
   const { session } = view
   const navigate = useNavigate()
   const finish = useFinishSession(session.id)
@@ -1722,9 +1729,7 @@ function ActivityCard({ view, icon }: { view: SessionView; icon: string }) {
   return (
     <Card>
       <div className="flex flex-1 flex-col items-center justify-center gap-3 text-center">
-        <span className="text-8xl leading-none" aria-hidden>
-          {icon}
-        </span>
+        <ActivityIcon id={activity} className="size-24 text-accent-700" />
         <p className="font-display text-4xl leading-none font-extrabold uppercase">{sessionLabel(session)}</p>
         <Clock since={session.startedAt} className="text-7xl text-accent-600" />
         <p className="max-w-64 text-sm text-neutral-500">{w.activityHint}</p>

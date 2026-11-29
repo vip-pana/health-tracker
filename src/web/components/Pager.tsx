@@ -40,7 +40,7 @@ export function Pager({ pages, maxTabs = 4 }: { pages: Page[]; maxTabs?: number 
         <div className="flex items-center justify-between rounded-full bg-neutral-100 p-1">
           <button
             type="button"
-            className="rounded-full px-4 py-1.5 text-lg text-neutral-500 disabled:opacity-30"
+            className="hit rounded-full px-4 py-1.5 text-lg text-neutral-600 disabled:opacity-30"
             disabled={active === 0}
             onClick={() => go(active - 1)}
             aria-label={t.progress.previous}
@@ -52,7 +52,7 @@ export function Pager({ pages, maxTabs = 4 }: { pages: Page[]; maxTabs?: number 
           </span>
           <button
             type="button"
-            className="rounded-full px-4 py-1.5 text-lg text-neutral-500 disabled:opacity-30"
+            className="hit rounded-full px-4 py-1.5 text-lg text-neutral-600 disabled:opacity-30"
             disabled={active === pages.length - 1}
             onClick={() => go(active + 1)}
             aria-label={t.progress.nextPage}
@@ -69,11 +69,12 @@ export function Pager({ pages, maxTabs = 4 }: { pages: Page[]; maxTabs?: number 
               key={p.key}
               type="button"
               ref={i === active ? (el) => el?.scrollIntoView({ block: 'nearest', inline: 'nearest' }) : undefined}
+              aria-pressed={i === active}
               onClick={() => go(i)}
               className={
                 i === active
-                  ? 'min-w-fit flex-1 shrink-0 basis-0 rounded-full bg-accent-600 px-3 py-2 text-[11px] font-bold tracking-wide whitespace-nowrap text-white uppercase'
-                  : 'min-w-fit flex-1 shrink-0 basis-0 rounded-full px-3 py-2 text-[11px] font-semibold tracking-wide whitespace-nowrap text-neutral-500 uppercase'
+                  ? 'min-h-11 min-w-fit flex-1 shrink-0 basis-0 rounded-full bg-accent-600 px-3 py-2 text-[11px] font-bold tracking-wide whitespace-nowrap text-white uppercase'
+                  : 'min-h-11 min-w-fit flex-1 shrink-0 basis-0 rounded-full px-3 py-2 text-[11px] font-semibold tracking-wide whitespace-nowrap text-neutral-600 uppercase'
               }
             >
               {p.label}

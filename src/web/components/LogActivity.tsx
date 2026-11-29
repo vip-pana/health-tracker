@@ -56,7 +56,7 @@ function Details({ activity: id, onBack, onClose }: { activity: ActivityId; onBa
       .catch(() => {})
 
   return (
-    <Sheet title={`${activity.icon} ${t.labels.activities[id]}`} onClose={onClose}>
+    <Sheet title={t.labels.activities[id]} onClose={onClose}>
       <Segmented
         value={date === today ? 'oggi' : date === yesterday ? 'ieri' : 'altro'}
         options={[
