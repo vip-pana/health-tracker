@@ -318,6 +318,65 @@ function Plan({ data, date }: { data: TrainingToday; date: string }) {
           <b>{w.fatigue(fatigue.rpes.join(', '))}</b> {w.fatigueHint}
         </p>
       )}
+      {/* The week on top, like a calendar's week view: weekday and date; the days the program trains are in the
+          area color, the rest can still be picked. */}
+      {byWeekday ? (
+        <div className="grid grid-cols-7 gap-1.5">
+          {[1, 2, 3, 4, 5, 6, 7].map((n) => {
+            const planned = days.filter((d) => d.weekday === n)
+            const trains = planned.length > 0
+            const done = doneOn(n).length > 0
+            // Planned for a past day and not done that day nor elsewhere this week.
+            const missed = trains && n < today && !done && !planned.some(doneWhere)
+            return (
+              <button
+                key={n}
+                type="button"
+                aria-label={n === today ? t.common.today : weekdayName(n)}
+                onClick={() => {
+                  setWeekday(n)
+                  setDayId(null)
+                }}
+                className={[
+                  'relative flex flex-col items-center gap-0.5 rounded-2xl py-1.5',
+                  missed && n !== weekday && 'opacity-60',
+                  // Picked: solid; training days: the area color; today: a ring.
+                  n === weekday ? 'bg-neutral-900 text-neutral-50' : trains ? 'bg-accent-100 text-accent-700' : 'bg-neutral-100 text-neutral-500',
+                  n === today && n !== weekday && 'ring-2 ring-accent-600 ring-inset',
+                ]
+                  .filter(Boolean)
+                  .join(' ')}
+              >
+                <span className="text-[10px] leading-none font-bold uppercase">{weekdayName(n, 'short')}</span>
+                <span className={`font-display text-xl leading-none font-extrabold tabular-nums ${missed ? 'line-through' : ''}`}>
+                  {Number(addDays(monday, n - 1).slice(8))}
+                </span>
+                {done && <DoneBadge />}
+              </button>
+            )
+          })}
+        </div>
+      ) : (
+        days.length > 1 && (
+          <div className="no-scrollbar flex gap-2 overflow-x-auto">
+            {days.map((d, i) => (
+              <button
+                key={d.id}
+                type="button"
+                onClick={() => setDayId(d.id)}
+                className={
+                  d.id === day?.id
+                    ? 'relative shrink-0 rounded-full bg-neutral-900 px-3.5 py-1.5 text-xs font-bold text-neutral-50 uppercase'
+                    : 'relative shrink-0 rounded-full bg-neutral-100 px-3.5 py-1.5 text-xs font-semibold text-neutral-600 uppercase'
+                }
+              >
+                {w.dayChip(i + 1)}
+                {doneWhere(d) && <DoneBadge />}
+              </button>
+            ))}
+          </div>
+        )
+      )}
       {pastDone.length ? (
         <div className="flex min-h-0 flex-1 flex-col gap-3">
           <DoneSummary title={w.dayDone(capitalize(weekdayName(weekday)))} sessions={pastDone} />
@@ -346,64 +405,6 @@ function Plan({ data, date }: { data: TrainingToday; date: string }) {
           minutes={(id) => estimates[id]?.[level]}
           onPick={setDayId}
         />
-      )}
-      {/* The whole week: the days the program trains are in the area color, the rest can still be picked. */}
-      {byWeekday ? (
-        <div className="grid grid-cols-7 gap-1.5">
-          {[1, 2, 3, 4, 5, 6, 7].map((n) => {
-            const planned = days.filter((d) => d.weekday === n)
-            const trains = planned.length > 0
-            const done = doneOn(n).length > 0
-            // Planned for a past day and not done that day nor elsewhere this week.
-            const missed = trains && n < today && !done && !planned.some(doneWhere)
-            return (
-              <button
-                key={n}
-                type="button"
-                onClick={() => {
-                  setWeekday(n)
-                  setDayId(null)
-                }}
-                className={[
-                  'relative rounded-full py-1.5 text-center text-xs font-bold uppercase',
-                  missed && 'line-through opacity-60',
-                  n === weekday
-                    ? trains
-                      ? 'bg-accent-600 text-white'
-                      : 'bg-neutral-900 text-neutral-50'
-                    : trains
-                      ? 'bg-accent-100 text-accent-700'
-                      : 'bg-neutral-100 font-semibold text-neutral-500',
-                ]
-                  .filter(Boolean)
-                  .join(' ')}
-              >
-                {n === today ? t.common.today : weekdayName(n, 'short')}
-                {done && <DoneBadge />}
-              </button>
-            )
-          })}
-        </div>
-      ) : (
-        days.length > 1 && (
-          <div className="no-scrollbar flex gap-2 overflow-x-auto">
-            {days.map((d, i) => (
-              <button
-                key={d.id}
-                type="button"
-                onClick={() => setDayId(d.id)}
-                className={
-                  d.id === day?.id
-                    ? 'relative shrink-0 rounded-full bg-neutral-900 px-3.5 py-1.5 text-xs font-bold text-neutral-50 uppercase'
-                    : 'relative shrink-0 rounded-full bg-neutral-100 px-3.5 py-1.5 text-xs font-semibold text-neutral-600 uppercase'
-                }
-              >
-                {w.dayChip(i + 1)}
-                {doneWhere(d) && <DoneBadge />}
-              </button>
-            ))}
-          </div>
-        )
       )}
       <div className="flex items-center justify-end gap-4">
         <button type="button" className="shrink-0 text-xs font-semibold text-neutral-500" disabled={start.isPending} onClick={() => setPicking(true)}>
