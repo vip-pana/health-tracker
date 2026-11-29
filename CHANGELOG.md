@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.28.1](https://github.com/vip-pana/health-tracker/compare/v1.28.0...v1.28.1) (2026-11-29)
+
+
+### Bug Fixes
+
+* training screens meet the UI/UX review: 44 px touch areas, readable contrast and sizes, scroll hints, SVG activity icons ([#82](https://github.com/vip-pana/health-tracker/issues/82)) ([75699b7](https://github.com/vip-pana/health-tracker/commit/75699b7f3e03d676c666e8cd44384992e091e786))
+
 ## [1.28.0](https://github.com/vip-pana/health-tracker/compare/v1.27.0...v1.28.0) (2026-11-29)
 
 
