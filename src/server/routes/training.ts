@@ -312,8 +312,29 @@ export const trainingRoutes = new Hono()
       .limit(3)
       .all()
       .map((s) => s.rpe!)
+    // How each program day was done last time (version and place): the card starts from there.
+    const lastSetup: Record<number, { date: string; level: number; place: string | null }> = {}
+    if (program?.days.length)
+      for (const r of db
+        .select({ programDayId: workoutSessions.programDayId, date: workoutSessions.date, level: workoutSessions.level, place: workoutSessions.place })
+        .from(workoutSessions)
+        .where(
+          and(
+            eq(workoutSessions.userId, uid()),
+            inArray(
+              workoutSessions.programDayId,
+              program.days.map((d) => d.id),
+            ),
+            lte(workoutSessions.date, date),
+            isNotNull(workoutSessions.finishedAt),
+          ),
+        )
+        .orderBy(desc(workoutSessions.date), desc(workoutSessions.id))
+        .all())
+        lastSetup[r.programDayId!] ??= { date: r.date, level: r.level, place: r.place }
     return c.json({
       program,
+      lastSetup,
       fatigue: fatigueAlert(rated),
       suggestedDayId: program ? (suggestedDay(program, date)?.id ?? null) : null,
       sessions,

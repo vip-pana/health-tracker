@@ -45,7 +45,7 @@ type WeekSession = TrainingToday['week'][number]
   Today, on one screen, in exactly one of three states:
   - a session is in progress → only "Riprendi" (no way to start another one);
   - today's training is done → a summary, with a discreet "Allenati di nuovo";
-  - nothing yet → pick the version, then one big day card (place switch inside, the gym by default) with "Inizia".
+  - nothing yet → one big day card with "Inizia"; version and place as the day was done last time ("Modifica" changes them).
 */
 function TrainingHome() {
   const date = todayISO()
@@ -337,11 +337,33 @@ function NoProgram() {
 function Plan({ data, date }: { data: TrainingToday; date: string }) {
   const navigate = useNavigate()
   const start = useStartSession()
-  const { program, suggestedDayId, places, estimates, fatigue, week } = data
+  const { program, suggestedDayId, places, estimates, fatigue, week, lastSetup } = data
   const days = program!.days
   // After a run of very hard sessions, today starts from the short version.
-  const [level, setLevel] = useState<Level>(fatigue ? 1 : 2)
-  const [chosenPlace, setPlace] = useState<Place | null>(null)
+  const baseLevel: Level = fatigue ? 1 : 2
+  // Version and place picked with "Modifica", per program day (until the page is left).
+  const [edits, setEdits] = useState<Record<number, { level?: Level; place?: Place }>>({})
+  const gym = (places as Place[]).includes('palestra') ? 'palestra' : ((places[0] as Place | undefined) ?? null)
+  // Each day starts as it was done last time (the short version still wins after hard sessions), else
+  // the middle version at the gym.
+  const setupOf = (d: ProgramDay) => {
+    const last = lastSetup[d.id]
+    const edit = edits[d.id]
+    const lastLevel = last ? (last.level as Level) : null
+    const level = edit?.level ?? (fatigue ? 1 : (lastLevel ?? baseLevel))
+    const lastPlace = last?.place && (places as string[]).includes(last.place) ? (last.place as Place) : null
+    const place = edit?.place ?? lastPlace ?? gym
+    const why =
+      edit?.level || edit?.place
+        ? null
+        : fatigue && lastLevel && lastLevel > 1
+          ? w.shortForFatigue
+          : last
+            ? w.asLastTime(new Date(`${last.date}T12:00`).toLocaleDateString(intl, { day: 'numeric', month: 'short' }))
+            : null
+    return { level, place, why }
+  }
+  const edit = (d: ProgramDay, change: { level?: Level; place?: Place }) => setEdits((e) => ({ ...e, [d.id]: { ...e[d.id], ...change } }))
   const today = weekdayOf(date)
   // With suggested weekdays the strip shows the whole week; without, the days rotate.
   const byWeekday = days.some((d) => d.weekday)
@@ -349,16 +371,14 @@ function Plan({ data, date }: { data: TrainingToday; date: string }) {
   const [dayId, setDayId] = useState<number | null>(null)
   // Which way the last swipe went: the new day's card slides in from that side (0 = picked by tapping).
   const [slide, setSlide] = useState<1 | -1 | 0>(0)
-  // The gym unless picked otherwise (on the day card).
-  const place = chosenPlace ?? ((places as Place[]).includes('palestra') ? 'palestra' : ((places[0] as Place | undefined) ?? null))
   const day = byWeekday
     ? (days.find((d) => d.id === dayId) ?? days.find((d) => d.weekday === weekday))
     : (days.find((d) => d.id === (dayId ?? suggestedDayId)) ?? days[0])
   // mutateAsync, not mutate's onSuccess: once the session exists this card unmounts (the page
   // switches to "In corso") and a per-call onSuccess would never fire.
-  const begin = (programDayId: number) =>
+  const begin = (d: ProgramDay) =>
     start
-      .mutateAsync({ date, programDayId, level, place })
+      .mutateAsync({ date, programDayId: d.id, level: setupOf(d).level, place: setupOf(d).place })
       .then((s) => navigate({ to: '/allenamento/sessione/$id', params: { id: String(s.id) } }))
       .catch(() => {})
   // This week, Monday to Sunday: what was done on each date, and where each program day was done.
@@ -481,14 +501,13 @@ function Plan({ data, date }: { data: TrainingToday; date: string }) {
           <DayCard
             day={day}
             meta={label(day)}
-            level={level}
-            onLevel={setLevel}
-            place={place}
+            {...setupOf(day)}
+            onLevel={(level) => edit(day, { level })}
             places={places as Place[]}
-            onPlace={setPlace}
-            minutes={estimates[day.id]?.[level]}
+            onPlace={(place) => edit(day, { place })}
+            minutes={estimates[day.id]?.[setupOf(day).level]}
             startLabel={startLabel(day)}
-            onStart={() => begin(day.id)}
+            onStart={() => begin(day)}
             disabled={start.isPending}
           />
         ) : (
@@ -498,7 +517,10 @@ function Plan({ data, date }: { data: TrainingToday; date: string }) {
             today={today}
             past={weekday < today}
             suggestedDayId={suggestedDayId}
-            minutes={(id) => estimates[id]?.[level]}
+            minutes={(id) => {
+              const d = days.find((x) => x.id === id)
+              return estimates[id]?.[d ? setupOf(d).level : baseLevel]
+            }}
             onPick={setDayId}
           />
         )}
@@ -584,6 +606,7 @@ function DayCard({
   place,
   places,
   onPlace,
+  why,
   minutes,
   startLabel,
   onStart,
@@ -596,6 +619,8 @@ function DayCard({
   place: Place | null
   places: Place[]
   onPlace: (place: Place) => void
+  // Where the version and place come from ("come l'ultima volta · 25 nov"), null when picked here.
+  why: string | null
   minutes?: number
   startLabel: string
   onStart: () => void
@@ -609,7 +634,7 @@ function DayCard({
     level,
   )
   // The day by muscle group, in the order the groups first come up: each exercise under its main
-  // muscle (runs and other cardio together), so the card says what the day trains at a glance.
+  // muscle (runs and other cardio together). The card counts them, the sheet lists them.
   const groups: { key: string; label: string; items: { e: ProgramDay['exercises'][number]; i: number }[] }[] = []
   rows.forEach((e, i) => {
     const key = e.exercise.kind === 'cardio' ? 'cardio' : (e.exercise.muscles[0] ?? 'other')
@@ -620,6 +645,7 @@ function DayCard({
   const meta = [label, rows.length && w.exercises(kept.length), minutes && `~${minutes}′`].filter(Boolean).join(' · ')
   const routineLine = routines && w.routines(routineMinutes(routines.warmup), routineMinutes(routines.cooldown))
   const [all, setAll] = useState(false)
+  const [editing, setEditing] = useState(false)
   const [exerciseList, exerciseFade] = useFadeBelow<HTMLDivElement>(`${day.id}-${level}-${place}`)
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-3 rounded-3xl bg-neutral-50 p-5 ring-1 ring-accent-200">
@@ -627,8 +653,8 @@ function DayCard({
         <p className="text-[11px] font-bold tracking-wider text-accent-600 uppercase">{meta}</p>
         <p className="font-display text-4xl leading-none font-extrabold uppercase">{day.name}</p>
       </div>
-      {/* The muscle groups, each with its exercises; the whole list is one tap target that opens the day in
-          order, with photos. A very long day scrolls inside the card, faded at the bottom while there is more. */}
+      {/* The muscle groups, each with how many exercises; the whole list is one tap target that opens the
+          exercises by group, with photos. A very long day scrolls inside the card, faded at the bottom while there is more. */}
       {rows.length ? (
         <div
           ref={exerciseList}
@@ -645,60 +671,80 @@ function DayCard({
           style={exerciseFade}
         >
           <ul className="divide-y divide-neutral-200">
-            {groups.map((g) => (
-              <li key={g.key} className="flex gap-3 py-2 first:pt-0">
-                <span className="w-24 shrink-0 pt-0.5 text-[11px] font-bold tracking-wider break-words text-accent-700 uppercase">{g.label}</span>
-                <ul className="min-w-0 flex-1 space-y-1">
-                  {g.items.map(({ e, i }) => {
-                    const here = resolved[i]!
-                    return (
-                      <li key={e.id} className={`flex items-baseline gap-2 ${here.missing ? 'opacity-50' : ''}`}>
-                        <span className={`truncate text-sm font-semibold text-neutral-900 ${here.missing ? 'line-through' : ''}`}>{here.name}</span>
-                        <span className="shrink-0 text-[11px] text-neutral-500 tabular-nums">{targetLabel(e, { brief: true })}</span>
-                      </li>
-                    )
-                  })}
-                </ul>
-              </li>
-            ))}
+            {groups.map((g) => {
+              // What will be done here: exercises skipped for missing equipment don't count.
+              const n = g.items.filter(({ i }) => !resolved[i]?.missing).length
+              return (
+                <li key={g.key} className={`flex items-center justify-between gap-3 py-2 first:pt-0 ${n ? '' : 'opacity-50'}`}>
+                  <span className="min-w-0 truncate text-[13px] font-bold tracking-wider text-accent-700 uppercase">{g.label}</span>
+                  <span className="flex shrink-0 items-baseline gap-1.5">
+                    <span className="font-display text-2xl leading-none font-extrabold text-neutral-900 tabular-nums">{n}</span>
+                    <span className="text-[11px] font-medium text-neutral-500">{w.exerciseWord(n)}</span>
+                  </span>
+                </li>
+              )
+            })}
           </ul>
           <p className="pt-1 text-xs font-semibold text-neutral-700">{w.seeAll} ›</p>
         </div>
       ) : (
         <p className="min-h-0 flex-1 text-sm text-neutral-500">{w.noExercises}</p>
       )}
-      {/* How long and where: the version (shorter after hard sessions) and the place, the gym by default. */}
-      <div className="-my-1 flex flex-wrap items-center justify-between gap-2">
-        <MiniSwitch value={level} options={LEVELS.map((l) => ({ value: l.value, label: t.labels.levels[l.value] }))} onChange={onLevel} />
-        {places.length > 1 && place && <MiniSwitch value={place} options={places.map((p) => ({ value: p, label: t.labels.places[p] }))} onChange={onPlace} />}
-      </div>
+      {/* How long and where: as last time, so usually just one quiet line; "Modifica" opens the switches. */}
+      {editing ? (
+        <div className="-my-1 flex flex-wrap items-center gap-2">
+          <MiniSwitch value={level} options={LEVELS.map((l) => ({ value: l.value, label: t.labels.levels[l.value] }))} onChange={onLevel} />
+          {places.length > 1 && place && <MiniSwitch value={place} options={places.map((p) => ({ value: p, label: t.labels.places[p] }))} onChange={onPlace} />}
+          <button type="button" className="hit ml-auto py-1 text-xs font-semibold text-accent-700" onClick={() => setEditing(false)}>
+            {t.common.done}
+          </button>
+        </div>
+      ) : (
+        <div className="-my-1 flex items-center gap-2 text-xs">
+          <span className="shrink-0 font-semibold text-neutral-900">
+            {[t.labels.levels[level], place && places.length > 1 && t.labels.places[place]].filter(Boolean).join(' · ')}
+          </span>
+          {why && <span className="min-w-0 truncate text-neutral-500">{why}</span>}
+          <button type="button" className="hit ml-auto shrink-0 py-1 font-semibold text-neutral-600" onClick={() => setEditing(true)}>
+            {t.common.edit}
+          </button>
+        </div>
+      )}
       <Button className="w-full py-4 text-base" disabled={disabled || !rows.length} onClick={onStart}>
         {startLabel}
       </Button>
       {all && (
         <Sheet title={day.name} onClose={() => setAll(false)}>
-          {/* Every exercise in the order it is done. */}
-          <ol className="space-y-2">
-            {rows.map((e, i) => {
-              const here = resolved[i]!
-              return (
-                <li key={e.id} className={`flex items-center gap-3 rounded-2xl bg-neutral-100 p-2 pr-3 ${here.missing ? 'opacity-50' : ''}`}>
-                  <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-neutral-900 text-xs font-bold text-neutral-50 tabular-nums">
-                    {i + 1}
-                  </span>
-                  <ExerciseThumb media={here.media} className="size-12" fallback={<IconDumbbell className="size-5 text-neutral-400" />} />
-                  <span className="min-w-0 flex-1">
-                    <span className={`line-clamp-2 text-sm leading-tight font-semibold text-neutral-900 ${here.missing ? 'line-through' : ''}`}>
-                      {here.name}
-                    </span>
-                    <span className="block text-xs text-neutral-500 tabular-nums">{targetLabel(e, { brief: true })}</span>
-                    {here.insteadOf && <span className="block truncate text-xs text-accent-700">{t.training.instead(here.insteadOf)}</span>}
-                    {here.missing && <span className="block truncate text-xs text-amber-600">{w.skipNoEquipment}</span>}
-                  </span>
-                </li>
-              )
-            })}
-          </ol>
+          {/* The same groups as the card, each with its exercises; the numbers are the order they are done in. */}
+          {groups.map((g) => (
+            <section key={g.key} className="space-y-1.5">
+              <h3 className="flex items-baseline justify-between text-[11px] font-bold tracking-wider text-accent-600 uppercase">
+                {g.label}
+                <span className="font-medium text-neutral-500 tabular-nums">{g.items.length}</span>
+              </h3>
+              <ol className="space-y-1.5">
+                {g.items.map(({ e, i }) => {
+                  const here = resolved[i]!
+                  return (
+                    <li key={e.id} className={`flex items-center gap-3 rounded-2xl bg-neutral-100 p-2 pr-3 ${here.missing ? 'opacity-50' : ''}`}>
+                      <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-neutral-900 text-xs font-bold text-neutral-50 tabular-nums">
+                        {i + 1}
+                      </span>
+                      <ExerciseThumb media={here.media} className="size-12" fallback={<IconDumbbell className="size-5 text-neutral-400" />} />
+                      <span className="min-w-0 flex-1">
+                        <span className={`line-clamp-2 text-sm leading-tight font-semibold text-neutral-900 ${here.missing ? 'line-through' : ''}`}>
+                          {here.name}
+                        </span>
+                        <span className="block text-xs text-neutral-500 tabular-nums">{targetLabel(e, { brief: true })}</span>
+                        {here.insteadOf && <span className="block truncate text-xs text-accent-700">{t.training.instead(here.insteadOf)}</span>}
+                        {here.missing && <span className="block truncate text-xs text-amber-600">{w.skipNoEquipment}</span>}
+                      </span>
+                    </li>
+                  )
+                })}
+              </ol>
+            </section>
+          ))}
           {routineLine && <p className="text-xs text-neutral-500">{routineLine}</p>}
         </Sheet>
       )}

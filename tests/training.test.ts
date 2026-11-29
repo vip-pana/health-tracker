@@ -386,6 +386,34 @@ describe('training API', () => {
     expect(pack.weekKm).toBe(0)
   })
 
+  test('today: each program day carries how it was done last time (version and place)', async () => {
+    const squat = exId('Squat con bilanciere')
+    const prog = await json<{ id: number }>(
+      req('POST', '/training/programs', {
+        name: 'P',
+        days: [
+          { name: 'A', exercises: [{ exerciseId: squat, sets: 3, repsMin: 5, repsMax: 8 }] },
+          { name: 'B', exercises: [{ exerciseId: squat, sets: 3, repsMin: 5, repsMax: 8 }] },
+        ],
+      }),
+    )
+    const [a, b] = (await json<{ days: { id: number }[] }>(req('GET', `/training/programs/${prog.id}`))).days
+    const done = async (date: string, level: number, place: string) => {
+      const s = await json<{ id: number }>(req('POST', '/training/sessions', { date, programDayId: a!.id, level, place }))
+      await req('POST', `/training/sessions/${s.id}/finish`, { durationMin: 40 })
+    }
+    await done('2026-10-20', 3, 'casa')
+    await done('2026-10-22', 1, 'palestra')
+    // Opened and never finished: not a "last time".
+    await req('POST', '/training/sessions', { date: '2026-10-23', programDayId: a!.id, level: 2, place: 'casa' })
+    type Today = { lastSetup: Record<string, { date: string; level: number; place: string | null }> }
+    const today = await json<Today>(req('GET', '/training/today/2026-10-24'))
+    expect(today.lastSetup[String(a!.id)]).toEqual({ date: '2026-10-22', level: 1, place: 'palestra' })
+    expect(today.lastSetup[String(b!.id)]).toBeUndefined()
+    // Seen from before the latest one: the one before.
+    expect((await json<Today>(req('GET', '/training/today/2026-10-21'))).lastSetup[String(a!.id)]).toMatchObject({ level: 3, place: 'casa' })
+  })
+
   test('validation', async () => {
     expect((await req('POST', '/training/programs', { name: 'X', days: [] })).status).toBe(400)
     expect((await req('POST', '/training/programs', { name: 'X', days: [{ name: 'A', exercises: [{ exerciseId: 999999 }] }] })).status).toBe(400)
