@@ -91,7 +91,7 @@ function InProgress({ session }: { session: Session }) {
     <div className="flex flex-1 flex-col gap-3">
       <div className="space-y-4 rounded-3xl bg-neutral-50 p-5 ring-1 ring-accent-200">
         <p className="text-[11px] font-bold tracking-wider text-accent-600 uppercase">{t.training.inProgress}</p>
-        <p className="font-display text-4xl leading-none font-extrabold uppercase">{sessionLabel(session)}</p>
+        <p className="font-display text-3xl leading-none font-extrabold uppercase">{sessionLabel(session)}</p>
         <p className="text-xs font-semibold tracking-wider text-neutral-500 uppercase">
           {[t.labels.levels[session.level as Level], session.place && t.labels.places[session.place]].filter(Boolean).join(' · ')}
         </p>
@@ -184,7 +184,7 @@ function DoneSummary({ title, sessions }: { title: string; sessions: DoneSession
             <span className="text-accent-600">{title}</span>
             <span className="text-accent-700">{w.open}</span>
           </p>
-          <p className="font-display text-4xl leading-none font-extrabold uppercase">
+          <p className="font-display text-3xl leading-none font-extrabold uppercase">
             {activityOf(one.activity) && <ActivityIcon id={one.activity} className="mr-2 inline size-8 -translate-y-1 text-accent-700" />}
             {sessionLabel(one)}
           </p>
@@ -218,7 +218,7 @@ function DoneSummary({ title, sessions }: { title: string; sessions: DoneSession
     <>
       <div className="space-y-4 rounded-3xl bg-neutral-50 p-5">
         <p className="text-[11px] font-bold tracking-wider text-accent-600 uppercase">{title}</p>
-        <p className="font-display text-4xl leading-none font-extrabold uppercase">{t.training.sessions(sessions.length)}</p>
+        <p className="font-display text-3xl leading-none font-extrabold uppercase">{t.training.sessions(sessions.length)}</p>
         {metrics}
       </div>
       <ul className="no-scrollbar min-h-0 shrink divide-y divide-neutral-200 overflow-y-auto rounded-3xl bg-neutral-50 px-4">
@@ -558,7 +558,7 @@ function RestCard({
     <div className="flex min-h-0 flex-1 flex-col gap-3 rounded-3xl bg-neutral-50 p-5">
       <div>
         <p className="text-[11px] font-bold tracking-wider text-neutral-500 uppercase">{weekday === today ? t.common.today : weekdayName(weekday)}</p>
-        <p className="font-display text-4xl leading-none font-extrabold uppercase">{w.rest}</p>
+        <p className="font-display text-3xl leading-none font-extrabold uppercase">{w.rest}</p>
         <p className="mt-2 text-sm text-neutral-500">{past ? w.restPast : w.restPick}</p>
       </div>
       {!past && (
@@ -651,7 +651,7 @@ function DayCard({
     <div className="flex min-h-0 flex-1 flex-col gap-3 rounded-3xl bg-neutral-50 p-5 ring-1 ring-accent-200">
       <div>
         <p className="text-[11px] font-bold tracking-wider text-accent-600 uppercase">{meta}</p>
-        <p className="font-display text-4xl leading-none font-extrabold uppercase">{day.name}</p>
+        <p className="font-display text-3xl leading-none font-extrabold uppercase">{day.name}</p>
       </div>
       {/* The muscle groups, each with how many exercises; the whole list is one tap target that opens the
           exercises by group, with photos. A very long day scrolls inside the card, faded at the bottom while there is more. */}
