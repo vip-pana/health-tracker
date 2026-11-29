@@ -5,7 +5,7 @@ import { routineMinutes } from '@/web/components/RoutineCard'
 import { Link, createFileRoute, useNavigate } from '@tanstack/react-router'
 import { useEffect, useRef, useState, type RefObject } from 'react'
 import { PagerSkeleton, Screen } from '@/web/components/Pager'
-import { Button, Metric, Segmented } from '@/web/components/ui'
+import { Button, Metric } from '@/web/components/ui'
 import { Effort } from '@/web/components/Effort'
 import { LEVELS, activityOf, inLevel, type ActivityId, type Level, type Place } from '@/shared/training'
 import { ActivityPicker } from '@/web/components/ActivityPicker'
@@ -273,7 +273,7 @@ function NoProgram({ date }: { date: string }) {
 function Plan({ data, date }: { data: TrainingToday; date: string }) {
   const navigate = useNavigate()
   const start = useStartSession()
-  const { program, suggestedDayId, places, estimates, levelMinutes, fatigue, week } = data
+  const { program, suggestedDayId, places, estimates, fatigue, week } = data
   const days = program!.days
   // After a run of very hard sessions, today starts from the short version.
   const [level, setLevel] = useState<Level>(fatigue ? 1 : 2)
@@ -318,11 +318,6 @@ function Plan({ data, date }: { data: TrainingToday; date: string }) {
           <b>{w.fatigue(fatigue.rpes.join(', '))}</b> {w.fatigueHint}
         </p>
       )}
-      <Segmented
-        value={String(level)}
-        options={LEVELS.map((l) => ({ value: String(l.value), label: `${t.labels.levels[l.value]} ${levelMinutes[l.value]}′` }))}
-        onChange={(v) => setLevel(Number(v) as Level)}
-      />
       {pastDone.length ? (
         <div className="flex min-h-0 flex-1 flex-col gap-3">
           <DoneSummary title={w.dayDone(capitalize(weekdayName(weekday)))} sessions={pastDone} />
@@ -332,6 +327,7 @@ function Plan({ data, date }: { data: TrainingToday; date: string }) {
           day={day}
           meta={label(day)}
           level={level}
+          onLevel={setLevel}
           place={place}
           places={places as Place[]}
           onPlace={setPlace}
@@ -486,6 +482,7 @@ function DayCard({
   day,
   meta: label,
   level,
+  onLevel,
   place,
   places,
   onPlace,
@@ -497,6 +494,7 @@ function DayCard({
   day: ProgramDay
   meta: string
   level: Level
+  onLevel: (level: Level) => void
   place: Place | null
   places: Place[]
   onPlace: (place: Place) => void
@@ -566,34 +564,18 @@ function DayCard({
                 </button>
               )
             })}
+            <button type="button" onClick={() => setAll(true)} className="rounded-full px-2 py-0.5 text-xs font-semibold text-neutral-700">
+              {w.seeAll} ›
+            </button>
           </div>
         ) : (
           <p className="text-sm text-neutral-500">{w.noExercises}</p>
         )}
       </div>
-      {/* Where: the gym by default, another place only when picked here. */}
-      <div className="-my-1 flex items-center justify-between gap-3">
-        {places.length > 1 && place ? (
-          <div className="flex rounded-full bg-neutral-100 p-0.5">
-            {places.map((p) => (
-              <button
-                key={p}
-                type="button"
-                onClick={() => onPlace(p)}
-                className={`rounded-full px-2.5 py-1 text-[11px] font-bold uppercase ${p === place ? 'bg-neutral-900 text-neutral-50' : 'text-neutral-500'}`}
-              >
-                {t.labels.places[p]}
-              </button>
-            ))}
-          </div>
-        ) : (
-          <span />
-        )}
-        {rows.length > 0 && (
-          <button type="button" onClick={() => setAll(true)} className="py-1 text-xs font-semibold text-neutral-700">
-            {w.seeAll} ›
-          </button>
-        )}
+      {/* How long and where: the version (shorter after hard sessions) and the place, the gym by default. */}
+      <div className="-my-1 flex flex-wrap items-center justify-between gap-2">
+        <MiniSwitch value={level} options={LEVELS.map((l) => ({ value: l.value, label: t.labels.levels[l.value] }))} onChange={onLevel} />
+        {places.length > 1 && place && <MiniSwitch value={place} options={places.map((p) => ({ value: p, label: t.labels.places[p] }))} onChange={onPlace} />}
       </div>
       <Button className="w-full py-4 text-base" disabled={disabled || !rows.length} onClick={onStart}>
         {startLabel}
@@ -621,6 +603,24 @@ function DayCard({
           {routineLine && <p className="text-xs text-neutral-500">{routineLine}</p>}
         </Sheet>
       )}
+    </div>
+  )
+}
+
+// A small segmented switch that fits inside a card.
+function MiniSwitch<T extends string | number>({ value, options, onChange }: { value: T; options: { value: T; label: string }[]; onChange: (v: T) => void }) {
+  return (
+    <div className="flex rounded-full bg-neutral-100 p-0.5">
+      {options.map((o) => (
+        <button
+          key={o.value}
+          type="button"
+          onClick={() => onChange(o.value)}
+          className={`rounded-full px-2 py-1 text-[11px] font-bold uppercase ${o.value === value ? 'bg-neutral-900 text-neutral-50' : 'text-neutral-500'}`}
+        >
+          {o.label}
+        </button>
+      ))}
     </div>
   )
 }
