@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.27.0](https://github.com/vip-pana/health-tracker/compare/v1.26.0...v1.27.0) (2026-11-29)
+
+
+### Features
+
+* a finished workout can be deleted, from Oggi or from its summary ([#78](https://github.com/vip-pana/health-tracker/issues/78)) ([c8895b9](https://github.com/vip-pana/health-tracker/commit/c8895b9b0248c514b2d22fbca6777fd915c06297))
+
 ## [1.26.0](https://github.com/vip-pana/health-tracker/compare/v1.25.0...v1.26.0) (2026-11-29)
 
 
