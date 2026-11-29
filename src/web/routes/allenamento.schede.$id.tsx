@@ -83,9 +83,9 @@ function ProgramView({ full }: { full: FullProgram }) {
     <Screen
       title={program.name}
       action={
-        // Name, goal, weeks and notes have a page of their own: in a sheet the notes were unreadable.
+        // Name, goal, weeks and notes have a page of their own (read, then "Modifica"): in a sheet the notes were unreadable.
         <Link
-          to="/allenamento/schede/$id/modifica"
+          to="/allenamento/schede/$id/dettagli"
           params={{ id: String(program.id) }}
           className="hit shrink-0 rounded-full bg-neutral-100 px-4 py-2 text-xs font-bold tracking-wide uppercase"
         >
