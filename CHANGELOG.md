@@ -1,5 +1,18 @@
 # Changelog
 
+## [1.26.0](https://github.com/vip-pana/health-tracker/compare/v1.25.0...v1.26.0) (2026-11-29)
+
+
+### Features
+
+* the day card on Oggi lists the exercises as compact pills, with the whole day as a photo grid one tap away ([#77](https://github.com/vip-pana/health-tracker/issues/77)) ([8644839](https://github.com/vip-pana/health-tracker/commit/8644839f796ef6ad08b9bc480c69287ab23281e8))
+
+
+### Bug Fixes
+
+* the coach no longer mentions the catalog, slots or ids in its replies ([#74](https://github.com/vip-pana/health-tracker/issues/74)) ([826634b](https://github.com/vip-pana/health-tracker/commit/826634bd6103751355bba59c024f544a77e7de61))
+* the workout coach always shows Apply for its changes and can set today's sets, reps and duration ([#76](https://github.com/vip-pana/health-tracker/issues/76)) ([9cf1073](https://github.com/vip-pana/health-tracker/commit/9cf1073adeedbd698a57a3a0697fbf72b0720aea))
+
 ## [1.25.0](https://github.com/vip-pana/health-tracker/compare/v1.24.0...v1.25.0) (2026-11-22)
 
 
