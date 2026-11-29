@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { t } from '@/web/lib/i18n'
 
 /*
@@ -8,6 +8,24 @@ import { t } from '@/web/lib/i18n'
   lines on black) to sit in the dark theme; otherwise photos from free-exercise-db (public domain).
   Fills the room it's given; renders nothing for exercises without photos.
 */
+const mediaSrc = (media: string, i: number) => `/exercises/${media}/${i}.${media.startsWith('ek-') ? 'png' : 'jpg'}`
+
+// A small still of the movement (its start position), for lists. Without photos: `fallback`.
+export function ExerciseThumb({ media, fallback, className = '' }: { media: string | null | undefined; fallback?: ReactNode; className?: string }) {
+  const drawing = !!media?.startsWith('ek-')
+  return (
+    <span
+      className={`flex shrink-0 items-center justify-center overflow-hidden rounded-xl ${drawing ? 'line-drawing-bg bg-black' : 'bg-neutral-100'} ${className}`}
+    >
+      {media ? (
+        <img src={mediaSrc(media, 0)} alt="" loading="lazy" className={`size-full object-cover ${drawing ? 'line-drawing p-1 invert' : ''}`} />
+      ) : (
+        fallback
+      )}
+    </span>
+  )
+}
+
 export function ExerciseMedia({ media, name, className = '' }: { media: string | null | undefined; name: string; className?: string }) {
   const [frame, setFrame] = useState(0)
   const [paused, setPaused] = useState(false)
@@ -18,7 +36,7 @@ export function ExerciseMedia({ media, name, className = '' }: { media: string |
   }, [media, paused])
   if (!media) return null
   const drawing = media.startsWith('ek-')
-  const src = (i: number) => `/exercises/${media}/${i}.${drawing ? 'png' : 'jpg'}`
+  const src = (i: number) => mediaSrc(media, i)
 
   return (
     <button

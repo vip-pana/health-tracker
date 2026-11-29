@@ -3,17 +3,21 @@ import { ask } from '@/web/components/Confirm'
 import { routinesFor } from '@/shared/routines'
 import { routineMinutes } from '@/web/components/RoutineCard'
 import { Link, createFileRoute, useNavigate } from '@tanstack/react-router'
-import { useState } from 'react'
+import { useEffect, useRef, useState, type RefObject } from 'react'
 import { PagerSkeleton, Screen } from '@/web/components/Pager'
 import { Button, Metric, Segmented } from '@/web/components/ui'
 import { Effort } from '@/web/components/Effort'
 import { LEVELS, activityOf, inLevel, type ActivityId, type Level, type Place } from '@/shared/training'
 import { ActivityPicker } from '@/web/components/ActivityPicker'
+import { ExerciseThumb } from '@/web/components/ExerciseMedia'
+import { IconDumbbell } from '@/web/components/icons'
+import { Sheet } from '@/web/components/Sheet'
 import { LogActivity } from '@/web/components/LogActivity'
 import { todayISO } from '@/web/lib/diary'
 import { addDays, mondayOf, weekdayOf } from '@/shared/nutrition'
 import {
   capitalize,
+  muscleLabel,
   sessionLabel,
   targetLabel,
   trainingTodayQuery,
@@ -498,50 +502,122 @@ function DayCard({
   disabled?: boolean
 }) {
   const rows = day.exercises.filter((e) => inLevel(e, level))
-  const resolved = usePlaceResolver(place)(rows.map((e) => ({ exerciseId: e.exerciseId, name: e.exercise.name })))
+  const resolved = usePlaceResolver(place)(rows.map((e) => ({ exerciseId: e.exerciseId, name: e.exercise.name, media: e.exercise.media })))
+  const kept = rows.filter((_, i) => !resolved[i]?.missing)
   const routines = routinesFor(
-    rows.filter((_, i) => !resolved[i]?.missing).map((e) => e.exercise),
+    kept.map((e) => e.exercise),
     level,
   )
-  const meta = [label, minutes && `~${minutes}′`].filter(Boolean).join(' · ')
+  // The muscles the day works most: each exercise's main muscle, weighted by its sets.
+  const load = new Map<string, number>()
+  for (const e of kept) {
+    const main = e.exercise.muscles[0]
+    if (main) load.set(main, (load.get(main) ?? 0) + (e.sets ?? 1))
+  }
+  const muscles = [...load.entries()].sort((a, b) => b[1] - a[1]).map(([m]) => m)
+  const meta = [label, rows.length && w.exercises(kept.length), minutes && `~${minutes}′`].filter(Boolean).join(' · ')
+  const routineLine = routines && w.routines(routineMinutes(routines.warmup), routineMinutes(routines.cooldown))
+  const [all, setAll] = useState(false)
+  const list = useRef<HTMLDivElement>(null)
+  const more = useMoreBelow(list, `${day.id}-${level}-${place}`)
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-3 rounded-3xl bg-neutral-50 p-5 ring-1 ring-accent-200">
       <div>
         <p className="text-[11px] font-bold tracking-wider text-accent-600 uppercase">{meta}</p>
         <p className="font-display text-4xl leading-none font-extrabold uppercase">{day.name}</p>
-      </div>
-      {/* The list takes the room left; a very long day scrolls inside the card. */}
-      <ol className="no-scrollbar min-h-0 flex-1 space-y-1.5 overflow-y-auto text-sm">
-        {routines && (
-          <li className="flex justify-between gap-3 text-neutral-500">
-            <span>{t.training.warmup}</span>
-            <span className="shrink-0">~{routineMinutes(routines.warmup)}′</span>
-          </li>
-        )}
-        {rows.map((e, i) => {
-          const here = resolved[i]!
-          return (
-            <li key={e.id} className={here.missing ? 'flex justify-between gap-3 opacity-50' : 'flex justify-between gap-3'}>
-              <span className="min-w-0">
-                <span className={here.missing ? 'block truncate line-through' : 'block truncate'}>{here.name}</span>
-                {here.insteadOf && <span className="block truncate text-xs text-accent-700">{t.training.instead(here.insteadOf)}</span>}
-                {here.missing && <span className="block truncate text-xs text-amber-600">{w.skipNoEquipment}</span>}
+        {muscles.length > 0 && (
+          // One line only: the muscles that do not fit are left out.
+          <div className="mt-2 flex h-6 flex-wrap gap-1.5 overflow-hidden">
+            {muscles.map((m) => (
+              <span key={m} className="rounded-full bg-accent-100 px-2.5 py-1 text-[11px] leading-none font-bold text-accent-700 uppercase">
+                {muscleLabel(m)}
               </span>
-              <span className="shrink-0 text-neutral-500">{targetLabel(e)}</span>
-            </li>
-          )
-        })}
-        {routines && (
-          <li className="flex justify-between gap-3 text-neutral-500">
-            <span>{t.training.cooldown}</span>
-            <span className="shrink-0">~{routineMinutes(routines.cooldown)}′</span>
-          </li>
+            ))}
+          </div>
         )}
-        {!rows.length && <li className="text-neutral-500">{w.noExercises}</li>}
-      </ol>
+      </div>
+      {/* The exercises as numbered pills; tapping opens the whole day as a grid with photos. A very long day
+          scrolls inside the card, faded at the bottom while there is more. */}
+      <div
+        ref={list}
+        className="no-scrollbar min-h-0 flex-1 overflow-y-auto"
+        style={more ? { maskImage: 'linear-gradient(to bottom, #000 calc(100% - 2rem), transparent)' } : undefined}
+      >
+        {rows.length ? (
+          <div className="flex flex-wrap gap-1.5">
+            {rows.map((e, i) => {
+              const here = resolved[i]!
+              return (
+                <button
+                  key={e.id}
+                  type="button"
+                  onClick={() => setAll(true)}
+                  className={`flex max-w-full items-center gap-1.5 rounded-full bg-neutral-100 py-0.5 pr-2.5 pl-0.5 text-left text-xs font-semibold ${here.missing ? 'opacity-50' : ''}`}
+                >
+                  <span className="flex size-[18px] shrink-0 items-center justify-center rounded-full bg-neutral-900 text-[10px] font-bold text-neutral-50 tabular-nums">
+                    {i + 1}
+                  </span>
+                  <span className={`truncate ${here.missing ? 'line-through' : ''}`}>{here.name}</span>
+                  <span className="shrink-0 text-[11px] font-medium text-neutral-500 tabular-nums">{targetLabel(e, { brief: true })}</span>
+                </button>
+              )
+            })}
+          </div>
+        ) : (
+          <p className="text-sm text-neutral-500">{w.noExercises}</p>
+        )}
+      </div>
+      {rows.length > 0 && (
+        <button type="button" onClick={() => setAll(true)} className="-my-1 self-end py-1 text-xs font-semibold text-neutral-700">
+          {w.seeAll} ›
+        </button>
+      )}
       <Button className="w-full py-4 text-base" disabled={disabled || !rows.length} onClick={onStart}>
         {startLabel}
       </Button>
+      {all && (
+        <Sheet title={day.name} onClose={() => setAll(false)}>
+          <div className="grid grid-cols-2 gap-2">
+            {rows.map((e, i) => {
+              const here = resolved[i]!
+              return (
+                <div key={e.id} className={`flex items-center gap-2 rounded-2xl bg-neutral-100 p-1.5 ${here.missing ? 'opacity-50' : ''}`}>
+                  <ExerciseThumb media={here.media} className="size-12" fallback={<IconDumbbell className="size-5 text-neutral-400" />} />
+                  <span className="min-w-0">
+                    <span className={`line-clamp-2 text-xs leading-tight font-semibold text-neutral-900 ${here.missing ? 'line-through' : ''}`}>
+                      {here.name}
+                    </span>
+                    <span className="block text-[11px] text-neutral-500 tabular-nums">{targetLabel(e, { brief: true })}</span>
+                    {here.insteadOf && <span className="block truncate text-[11px] text-accent-700">{t.training.instead(here.insteadOf)}</span>}
+                    {here.missing && <span className="block truncate text-[11px] text-amber-600">{w.skipNoEquipment}</span>}
+                  </span>
+                </div>
+              )
+            })}
+          </div>
+          {routineLine && <p className="text-xs text-neutral-500">{routineLine}</p>}
+        </Sheet>
+      )}
     </div>
   )
+}
+
+// True while a scrolling box has content below its visible part. `content` changes when the rows do.
+function useMoreBelow(ref: RefObject<HTMLElement | null>, content: string) {
+  const [more, setMore] = useState(false)
+  useEffect(() => {
+    const el = ref.current
+    if (!el) return
+    const check = () => setMore(el.scrollTop + el.clientHeight < el.scrollHeight - 4)
+    check()
+    const observer = new ResizeObserver(check)
+    observer.observe(el)
+    for (const child of el.children) observer.observe(child)
+    el.addEventListener('scroll', check, { passive: true })
+    return () => {
+      observer.disconnect()
+      el.removeEventListener('scroll', check)
+    }
+  }, [ref, content])
+  return more
 }

@@ -208,7 +208,9 @@ type Prescribed = {
 
 // Prescription. Compact everywhere room is short: "3×8–12 · 60 kg · 90″", "3 serie · 45″", cardio
 // "fondo lento · 20′ · 5 km · Z2". `long` spells it out for the session card: "3 serie × 8–12 rip · rec 90″".
-export function targetLabel(e: Prescribed & { exercise: { kind: string; timed?: boolean; sided?: boolean } }, { long = false } = {}) {
+// `brief` keeps only the volume, for the day card on Oggi: "3×8–12", "3×30–45 s", cardio "20′".
+export function targetLabel(e: Prescribed & { exercise: { kind: string; timed?: boolean; sided?: boolean } }, { long = false, brief = false } = {}) {
+  if (e.exercise.kind === 'cardio' && brief) return e.durationMin ? `${e.durationMin}′` : e.distanceKm ? `${e.distanceKm} km` : (e.cardioType ?? '')
   if (e.exercise.kind === 'cardio')
     return [e.cardioType, e.durationMin && `${e.durationMin}′`, e.distanceKm && `${e.distanceKm} km`, e.targetPace, e.hrZone && `Z${e.hrZone}`]
       .filter(Boolean)
@@ -220,6 +222,7 @@ export function targetLabel(e: Prescribed & { exercise: { kind: string; timed?: 
   const head = long ? (reps ? w.setsTimes(sets, reps, timed) : w.sets(sets)) : reps ? `${sets}×${reps}${timed ? ' s' : ''}` : w.sets(sets)
   // Held positions: the range is seconds, so the rest gets its own word ("3×30–45 s · rec 45″").
   // Sided exercises: the numbers are the total, half per side.
+  if (brief) return head
   const perSide = e.exercise.sided && reps ? (long ? w.halfPerSide : w.halfPerSideShort) : null
   return [
     head,
@@ -276,7 +279,7 @@ export const useSwap = (sessionId: number) =>
 export const useRoutineDone = (sessionId: number) =>
   useSessionChange((json: { part: 'warmup' | 'cooldown'; done: boolean }) => perform({ kind: 'routine', sessionId, ...json }))
 
-export type Resolved = { name: string; insteadOf: string | null; missing: boolean }
+export type Resolved = { name: string; media: string | null; insteadOf: string | null; missing: boolean }
 
 /**
  * How a day's planned exercises are done at `place`: each one itself, its best same-movement
@@ -286,11 +289,13 @@ export type Resolved = { name: string; insteadOf: string | null; missing: boolea
 export function usePlaceResolver(place: Place | null) {
   const { data: catalog } = useExercises('')
   const byPlace = useProfile().data?.profile?.equipmentByPlace ?? {}
-  return (planned: { exerciseId: number; name: string }[]): Resolved[] => {
+  return (planned: { exerciseId: number; name: string; media?: string | null }[]): Resolved[] => {
     const found = planned.map((p) => catalog?.find((e) => e.id === p.exerciseId))
-    if (!place || !catalog || found.some((f) => !f)) return planned.map((p, i) => ({ name: found[i]?.name ?? p.name, insteadOf: null, missing: false }))
+    if (!place || !catalog || found.some((f) => !f))
+      return planned.map((p, i) => ({ name: found[i]?.name ?? p.name, media: found[i]?.media ?? p.media ?? null, insteadOf: null, missing: false }))
     return resolveDay(found as NonNullable<(typeof found)[number]>[], catalog, equipmentAt(place, byPlace)).map((r, i) => ({
       name: r.exercise.name,
+      media: r.exercise.media,
       insteadOf: r.substituted ? found[i]!.name : null,
       missing: r.missing,
     }))
