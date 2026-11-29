@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.31.0](https://github.com/vip-pana/health-tracker/compare/v1.30.0...v1.31.0) (2026-11-29)
+
+
+### Features
+
+* day card counts exercises per muscle group and starts as the day was done last time ([#88](https://github.com/vip-pana/health-tracker/issues/88)) ([95d441c](https://github.com/vip-pana/health-tracker/commit/95d441c97c68f10da8df5be6beabef1efb1f307d))
+
 ## [1.30.0](https://github.com/vip-pana/health-tracker/compare/v1.29.0...v1.30.0) (2026-11-29)
 
 
