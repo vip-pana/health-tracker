@@ -43,7 +43,7 @@ type WeekSession = TrainingToday['week'][number]
   Today, on one screen, in exactly one of three states:
   - a session is in progress → only "Riprendi" (no way to start another one);
   - today's training is done → a summary, with a discreet "Allenati di nuovo";
-  - nothing yet → pick time and place, then one big day card with "Inizia".
+  - nothing yet → pick the version, then one big day card (place switch inside, the gym by default) with "Inizia".
 */
 function TrainingHome() {
   const date = todayISO()
@@ -283,7 +283,8 @@ function Plan({ data, date }: { data: TrainingToday; date: string }) {
   const byWeekday = days.some((d) => d.weekday)
   const [weekday, setWeekday] = useState(today)
   const [dayId, setDayId] = useState<number | null>(null)
-  const place = chosenPlace ?? (places[0] as Place | undefined) ?? null
+  // The gym unless picked otherwise (on the day card).
+  const place = chosenPlace ?? ((places as Place[]).includes('palestra') ? 'palestra' : ((places[0] as Place | undefined) ?? null))
   const day = byWeekday
     ? (days.find((d) => d.id === dayId) ?? days.find((d) => d.weekday === weekday))
     : (days.find((d) => d.id === (dayId ?? suggestedDayId)) ?? days[0])
@@ -322,9 +323,6 @@ function Plan({ data, date }: { data: TrainingToday; date: string }) {
         options={LEVELS.map((l) => ({ value: String(l.value), label: `${t.labels.levels[l.value]} ${levelMinutes[l.value]}′` }))}
         onChange={(v) => setLevel(Number(v) as Level)}
       />
-      {places.length > 1 && place && (
-        <Segmented value={place} options={(places as Place[]).map((p) => ({ value: p, label: t.labels.places[p] }))} onChange={(v) => setPlace(v as Place)} />
-      )}
       {pastDone.length ? (
         <div className="flex min-h-0 flex-1 flex-col gap-3">
           <DoneSummary title={w.dayDone(capitalize(weekdayName(weekday)))} sessions={pastDone} />
@@ -335,6 +333,8 @@ function Plan({ data, date }: { data: TrainingToday; date: string }) {
           meta={label(day)}
           level={level}
           place={place}
+          places={places as Place[]}
+          onPlace={setPlace}
           minutes={estimates[day.id]?.[level]}
           startLabel={startLabel(day)}
           onStart={() => begin(day.id)}
@@ -487,6 +487,8 @@ function DayCard({
   meta: label,
   level,
   place,
+  places,
+  onPlace,
   minutes,
   startLabel,
   onStart,
@@ -496,6 +498,8 @@ function DayCard({
   meta: string
   level: Level
   place: Place | null
+  places: Place[]
+  onPlace: (place: Place) => void
   minutes?: number
   startLabel: string
   onStart: () => void
@@ -567,11 +571,30 @@ function DayCard({
           <p className="text-sm text-neutral-500">{w.noExercises}</p>
         )}
       </div>
-      {rows.length > 0 && (
-        <button type="button" onClick={() => setAll(true)} className="-my-1 self-end py-1 text-xs font-semibold text-neutral-700">
-          {w.seeAll} ›
-        </button>
-      )}
+      {/* Where: the gym by default, another place only when picked here. */}
+      <div className="-my-1 flex items-center justify-between gap-3">
+        {places.length > 1 && place ? (
+          <div className="flex rounded-full bg-neutral-100 p-0.5">
+            {places.map((p) => (
+              <button
+                key={p}
+                type="button"
+                onClick={() => onPlace(p)}
+                className={`rounded-full px-2.5 py-1 text-[11px] font-bold uppercase ${p === place ? 'bg-neutral-900 text-neutral-50' : 'text-neutral-500'}`}
+              >
+                {t.labels.places[p]}
+              </button>
+            ))}
+          </div>
+        ) : (
+          <span />
+        )}
+        {rows.length > 0 && (
+          <button type="button" onClick={() => setAll(true)} className="py-1 text-xs font-semibold text-neutral-700">
+            {w.seeAll} ›
+          </button>
+        )}
+      </div>
       <Button className="w-full py-4 text-base" disabled={disabled || !rows.length} onClick={onStart}>
         {startLabel}
       </Button>
