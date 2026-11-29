@@ -1543,6 +1543,8 @@ function FinishCard({ view, cards, onAdd }: { view: SessionView; cards: SessionI
 // A finished session at a glance: numbers, how hard it felt (in words), what was done per exercise.
 function SessionSummary({ view, cards, onEditEffort }: { view: SessionView; cards: SessionItem[]; onEditEffort: () => void }) {
   const { session } = view
+  const navigate = useNavigate()
+  const remove = useDeleteSession()
   const worked = cards.filter((c) => c.sets.length > 0)
   const sets = worked.reduce((n, c) => n + (c.exercise.kind === 'cardio' ? 0 : c.sets.length), 0)
   const tonnage = Math.round(worked.reduce((t, c) => t + c.sets.reduce((u, x) => u + (c.exercise.timed ? 0 : (x.reps ?? 0) * (x.loadKg ?? 0)), 0), 0))
@@ -1604,9 +1606,26 @@ function SessionSummary({ view, cards, onEditEffort }: { view: SessionView; card
         <Link to="/allenamento" className="block rounded-full bg-accent-600 py-4 text-center text-base font-bold tracking-wide text-white uppercase">
           {t.training.backToToday}
         </Link>
-        <button type="button" className="w-full py-1 text-center text-sm text-neutral-500" onClick={onEditEffort}>
-          {w.editEffort}
-        </button>
+        <div className="flex justify-between text-sm">
+          <button type="button" className="py-1 text-neutral-500" onClick={onEditEffort}>
+            {w.editEffort}
+          </button>
+          {/* Logged by mistake: it goes away with its sets (leave first, then delete). */}
+          <button
+            type="button"
+            className="py-1 text-red-600"
+            disabled={remove.isPending}
+            onClick={() =>
+              ask(t.training.deleteWorkoutAsk, { message: t.training.deleteWorkoutHint, confirmLabel: t.common.delete }).then((ok) => {
+                if (!ok) return
+                navigate({ to: '/allenamento', replace: true })
+                remove.mutate(session.id)
+              })
+            }
+          >
+            {t.training.deleteWorkout}
+          </button>
+        </div>
       </div>
     </Card>
   )

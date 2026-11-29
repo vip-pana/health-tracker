@@ -129,14 +129,31 @@ function InProgress({ session }: { session: Session }) {
 }
 
 function Done({ sessions, onAgain }: { sessions: WeekSession[]; onAgain: () => void }) {
+  const remove = useDeleteSession()
+  // One session today: it can be deleted from here (logged by mistake). With more, each one from its own page.
+  const one = sessions.length === 1 ? sessions[0]! : null
   return (
     <div className="flex flex-1 flex-col gap-3">
       <DoneSummary title={w.doneToday} sessions={sessions} />
-      <div className="mt-auto flex justify-center gap-6">
+      <div className="mt-auto flex flex-wrap justify-center gap-x-6">
         <button type="button" className="py-1 text-sm text-neutral-500" onClick={onAgain}>
           {w.trainAgain}
         </button>
         <LogButton className="py-1 text-sm text-neutral-500" />
+        {one && (
+          <button
+            type="button"
+            className="py-1 text-sm text-red-600"
+            disabled={remove.isPending}
+            onClick={() =>
+              ask(t.training.deleteWorkoutAsk, { message: t.training.deleteWorkoutHint, confirmLabel: t.common.delete }).then(
+                (ok) => void (ok && remove.mutate(one.id)),
+              )
+            }
+          >
+            {t.training.deleteWorkout}
+          </button>
+        )}
       </div>
     </div>
   )
