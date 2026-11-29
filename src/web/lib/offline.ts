@@ -4,7 +4,7 @@ import { queryClient as qc } from './query'
 import { saveCache } from './persist'
 import { buildSessionView } from '@/shared/session-view'
 import { mondayOf, weekdayOf } from '@/shared/nutrition'
-import { activityOf, equipmentAt, inLevel, progression, type Level } from '@/shared/training'
+import { equipmentAt, inLevel, progression, type Level } from '@/shared/training'
 import { routinesFor } from '@/shared/routines'
 import type { Exercise, FinishInput, OfflinePack, SessionItem, SessionView, SetInput, StartInput, TrainingToday } from './training'
 
@@ -211,10 +211,7 @@ function rebuild(v: SessionView, session: SessionView['session']): SessionView {
 
 // Warm-up and cool-down follow the exercises; an off-plan card with no sets left goes, as on the server.
 function tidy(v: SessionView): SessionView {
-  const activity = activityOf(v.session.activity)
-  const planned = v.items.some((i) => i.target)
-  const lead = activity && 'exercise' in activity && !planned ? activity.exercise : null
-  const items = v.items.filter((i) => i.target || i.sets.length || i.exercise.name === lead)
+  const items = v.items.filter((i) => i.target || i.sets.length)
   const routines =
     v.session.programDayId != null
       ? routinesFor(
@@ -228,19 +225,17 @@ function tidy(v: SessionView): SessionView {
 function createView(id: number, json: StartInput): SessionView {
   const p = pack()
   if (!p) throw unavailable()
-  const day = json.programDayId ? p.program?.days.find((d) => d.id === json.programDayId) : undefined
-  if (json.programDayId && !day) throw unavailable()
-  const activity = day ? null : activityOf(json.activity)
+  const day = p.program?.days.find((d) => d.id === json.programDayId)
+  if (!day) throw unavailable()
   const level = (json.level ?? 2) as Level
-  const at = iso(json.at ?? Date.now())
+  const at = iso(Date.now())
   const session: SessionView['session'] = {
     id,
     userId: me() ?? 0,
     date: json.date,
-    programDayId: day?.id ?? null,
-    // As the server names them; the page shows "Sessione libera" and activities in the user's language.
-    label: day?.name ?? activity?.label ?? 'Sessione libera',
-    activity: activity?.id ?? null,
+    programDayId: day.id,
+    label: day.name,
+    activity: null,
     level,
     place: json.place ?? null,
     swaps: {},
@@ -251,8 +246,8 @@ function createView(id: number, json: StartInput): SessionView {
     warmupDone: false,
     cooldownDone: false,
     kcalEst: null,
-    // A program day opens as a preview, a free session starts now.
-    startedAt: day ? null : at,
+    // A program day opens as a preview: "Inizia" starts its clock.
+    startedAt: null,
     finishedAt: null,
     clientId: json.clientId ?? null,
     createdAt: at,
@@ -263,7 +258,7 @@ function createView(id: number, json: StartInput): SessionView {
     sets: [],
     catalog: catalogFor(),
     available: availableAt(session.place),
-    planned: day ? day.exercises.filter((e) => inLevel(e, level)) : [],
+    planned: day.exercises.filter((e) => inLevel(e, level)),
     lastOf: (x) => lastOf(x),
     weekKm: p.weekKm,
   })

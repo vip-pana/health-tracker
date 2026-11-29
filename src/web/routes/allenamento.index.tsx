@@ -10,8 +10,7 @@ import { buzz } from '@/web/lib/haptics'
 import { PagerSkeleton, Screen } from '@/web/components/Pager'
 import { Button, Metric } from '@/web/components/ui'
 import { Effort } from '@/web/components/Effort'
-import { LEVELS, activityOf, inLevel, type ActivityId, type Level, type Place } from '@/shared/training'
-import { ActivityPicker } from '@/web/components/ActivityPicker'
+import { LEVELS, activityOf, inLevel, type Level, type Place } from '@/shared/training'
 import { ExerciseThumb } from '@/web/components/ExerciseMedia'
 import { ActivityIcon, IconDumbbell } from '@/web/components/icons'
 import { Sheet } from '@/web/components/Sheet'
@@ -78,7 +77,7 @@ function TrainingHome() {
       ) : done.length && !again ? (
         <Done sessions={done} onAgain={() => setAgain(true)} />
       ) : !program ? (
-        <NoProgram date={date} />
+        <NoProgram />
       ) : (
         <Plan data={data} date={date} />
       )}
@@ -88,29 +87,15 @@ function TrainingHome() {
 
 function InProgress({ session }: { session: Session }) {
   const remove = useDeleteSession()
-  const activity = activityOf(session.activity)
   return (
     <div className="flex flex-1 flex-col gap-3">
       <div className="space-y-4 rounded-3xl bg-neutral-50 p-5 ring-1 ring-accent-200">
         <p className="text-[11px] font-bold tracking-wider text-accent-600 uppercase">{t.training.inProgress}</p>
-        <p className="font-display text-4xl leading-none font-extrabold uppercase">
-          {activity && <ActivityIcon id={activity.id} className="mr-2 inline size-8 -translate-y-1 text-accent-700" />}
-          {sessionLabel(session)}
+        <p className="font-display text-4xl leading-none font-extrabold uppercase">{sessionLabel(session)}</p>
+        <p className="text-xs font-semibold tracking-wider text-neutral-500 uppercase">
+          {[t.labels.levels[session.level as Level], session.place && t.labels.places[session.place]].filter(Boolean).join(' · ')}
         </p>
-        {/* A free activity has no version, place or sets: just when it started. */}
-        {activity ? (
-          <Metric
-            value={new Date(session.startedAt ?? session.createdAt).toLocaleTimeString(intl, { hour: '2-digit', minute: '2-digit' })}
-            label={w.startedAt}
-          />
-        ) : (
-          <>
-            <p className="text-xs font-semibold tracking-wider text-neutral-500 uppercase">
-              {[t.labels.levels[session.level as Level], session.place && t.labels.places[session.place]].filter(Boolean).join(' · ')}
-            </p>
-            <Metric value={session.setCount} label={w.setsDone(session.setCount)} />
-          </>
-        )}
+        <Metric value={session.setCount} label={w.setsDone(session.setCount)} />
       </div>
       <Link
         to="/allenamento/sessione/$id"
@@ -312,22 +297,26 @@ function MosaicTile({ session: x, title, large }: { session: DoneSession; title:
 }
 
 // An activity done outside the app (a run with the watch): logged afterwards, any past day.
-function LogButton({ className }: { className: string }) {
+// `big`: the page's main button (no program to follow), else a small link.
+function LogButton({ className, big }: { className: string; big?: boolean }) {
   const [open, setOpen] = useState(false)
   return (
     <>
-      <button type="button" className={className} onClick={() => setOpen(true)}>
-        {w.logActivity}
-      </button>
+      {big ? (
+        <Button variant="secondary" className={className} onClick={() => setOpen(true)}>
+          {w.logActivity}
+        </Button>
+      ) : (
+        <button type="button" className={className} onClick={() => setOpen(true)}>
+          {w.logActivity}
+        </button>
+      )}
       {open && <LogActivity onClose={() => setOpen(false)} />}
     </>
   )
 }
 
-function NoProgram({ date }: { date: string }) {
-  const navigate = useNavigate()
-  const start = useStartSession()
-  const [picking, setPicking] = useState(false)
+function NoProgram() {
   return (
     <div className="flex flex-1 flex-col gap-3">
       <div className="space-y-2 rounded-3xl bg-neutral-50 p-5 text-sm text-neutral-600">
@@ -340,22 +329,7 @@ function NoProgram({ date }: { date: string }) {
           .
         </p>
       </div>
-      <Button variant="secondary" className="mt-auto w-full" disabled={start.isPending} onClick={() => setPicking(true)}>
-        {t.training.freeSession}
-      </Button>
-      <LogButton className="hit py-1 text-center text-sm text-neutral-600" />
-      {picking && (
-        <ActivityPicker
-          disabled={start.isPending}
-          onClose={() => setPicking(false)}
-          onPick={(activity) =>
-            start
-              .mutateAsync({ date, programDayId: null, activity })
-              .then((s) => navigate({ to: '/allenamento/sessione/$id', params: { id: String(s.id) } }))
-              .catch(() => {})
-          }
-        />
-      )}
+      <LogButton big className="mt-auto w-full" />
     </div>
   )
 }
@@ -382,10 +356,9 @@ function Plan({ data, date }: { data: TrainingToday; date: string }) {
     : (days.find((d) => d.id === (dayId ?? suggestedDayId)) ?? days[0])
   // mutateAsync, not mutate's onSuccess: once the session exists this card unmounts (the page
   // switches to "In corso") and a per-call onSuccess would never fire.
-  const [picking, setPicking] = useState(false)
-  const begin = (programDayId: number | null, activity?: ActivityId) =>
+  const begin = (programDayId: number) =>
     start
-      .mutateAsync({ date, programDayId, level, place, activity })
+      .mutateAsync({ date, programDayId, level, place })
       .then((s) => navigate({ to: '/allenamento/sessione/$id', params: { id: String(s.id) } }))
       .catch(() => {})
   // This week, Monday to Sunday: what was done on each date, and where each program day was done.
@@ -531,13 +504,9 @@ function Plan({ data, date }: { data: TrainingToday; date: string }) {
         )}
       </div>
       <div className="flex items-center justify-end gap-4">
-        <button type="button" className="hit shrink-0 py-1 text-xs font-semibold text-neutral-600" disabled={start.isPending} onClick={() => setPicking(true)}>
-          {t.training.freeSession}
-        </button>
         <LogButton className="hit shrink-0 py-1 text-xs font-semibold text-neutral-600" />
       </div>
       {start.error && <p className="text-sm text-red-600">{start.error.message}</p>}
-      {picking && <ActivityPicker disabled={start.isPending} onClose={() => setPicking(false)} onPick={(a) => begin(null, a)} />}
     </>
   )
 }
@@ -639,13 +608,15 @@ function DayCard({
     kept.map((e) => e.exercise),
     level,
   )
-  // The muscles the day works most: each exercise's main muscle, weighted by its sets.
-  const load = new Map<string, number>()
-  for (const e of kept) {
-    const main = e.exercise.muscles[0]
-    if (main) load.set(main, (load.get(main) ?? 0) + (e.sets ?? 1))
-  }
-  const muscles = [...load.entries()].sort((a, b) => b[1] - a[1]).map(([m]) => m)
+  // The day by muscle group, in the order the groups first come up: each exercise under its main
+  // muscle (runs and other cardio together), so the card says what the day trains at a glance.
+  const groups: { key: string; label: string; items: { e: ProgramDay['exercises'][number]; i: number }[] }[] = []
+  rows.forEach((e, i) => {
+    const key = e.exercise.kind === 'cardio' ? 'cardio' : (e.exercise.muscles[0] ?? 'other')
+    const group = groups.find((g) => g.key === key)
+    if (group) group.items.push({ e, i })
+    else groups.push({ key, label: key === 'cardio' ? t.labels.kinds.cardio : key === 'other' ? w.otherMuscles : muscleLabel(key), items: [{ e, i }] })
+  })
   const meta = [label, rows.length && w.exercises(kept.length), minutes && `~${minutes}′`].filter(Boolean).join(' · ')
   const routineLine = routines && w.routines(routineMinutes(routines.warmup), routineMinutes(routines.cooldown))
   const [all, setAll] = useState(false)
@@ -655,20 +626,9 @@ function DayCard({
       <div>
         <p className="text-[11px] font-bold tracking-wider text-accent-600 uppercase">{meta}</p>
         <p className="font-display text-4xl leading-none font-extrabold uppercase">{day.name}</p>
-        {muscles.length > 0 && (
-          // One line only: the muscles that do not fit are left out.
-          <div className="mt-2 flex h-6 flex-wrap gap-1.5 overflow-hidden">
-            {muscles.map((m) => (
-              <span key={m} className="rounded-full bg-accent-100 px-2.5 py-1 text-[11px] leading-none font-bold text-accent-700 uppercase">
-                {muscleLabel(m)}
-              </span>
-            ))}
-          </div>
-        )}
       </div>
-      {/* The exercises as numbered pills; the whole list is one tap target (pills are too small to hit one by one)
-          that opens the day as a grid with photos. A very long day scrolls inside the card, faded at the bottom
-          while there is more. */}
+      {/* The muscle groups, each with its exercises; the whole list is one tap target that opens the day in
+          order, with photos. A very long day scrolls inside the card, faded at the bottom while there is more. */}
       {rows.length ? (
         <div
           ref={exerciseList}
@@ -684,24 +644,25 @@ function DayCard({
           className="no-scrollbar min-h-0 flex-1 cursor-pointer overflow-y-auto"
           style={exerciseFade}
         >
-          <div className="flex flex-wrap gap-1.5">
-            {rows.map((e, i) => {
-              const here = resolved[i]!
-              return (
-                <span
-                  key={e.id}
-                  className={`flex max-w-full items-center gap-1.5 rounded-full bg-neutral-100 py-1 pr-2.5 pl-1 text-xs font-semibold ${here.missing ? 'opacity-50' : ''}`}
-                >
-                  <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-neutral-900 text-[11px] font-bold text-neutral-50 tabular-nums">
-                    {i + 1}
-                  </span>
-                  <span className={`truncate ${here.missing ? 'line-through' : ''}`}>{here.name}</span>
-                  <span className="shrink-0 text-[11px] font-medium text-neutral-500 tabular-nums">{targetLabel(e, { brief: true })}</span>
-                </span>
-              )
-            })}
-            <span className="rounded-full px-2 py-1 text-xs font-semibold text-neutral-700">{w.seeAll} ›</span>
-          </div>
+          <ul className="divide-y divide-neutral-200">
+            {groups.map((g) => (
+              <li key={g.key} className="flex gap-3 py-2 first:pt-0">
+                <span className="w-24 shrink-0 pt-0.5 text-[11px] font-bold tracking-wider break-words text-accent-700 uppercase">{g.label}</span>
+                <ul className="min-w-0 flex-1 space-y-1">
+                  {g.items.map(({ e, i }) => {
+                    const here = resolved[i]!
+                    return (
+                      <li key={e.id} className={`flex items-baseline gap-2 ${here.missing ? 'opacity-50' : ''}`}>
+                        <span className={`truncate text-sm font-semibold text-neutral-900 ${here.missing ? 'line-through' : ''}`}>{here.name}</span>
+                        <span className="shrink-0 text-[11px] text-neutral-500 tabular-nums">{targetLabel(e, { brief: true })}</span>
+                      </li>
+                    )
+                  })}
+                </ul>
+              </li>
+            ))}
+          </ul>
+          <p className="pt-1 text-xs font-semibold text-neutral-700">{w.seeAll} ›</p>
         </div>
       ) : (
         <p className="min-h-0 flex-1 text-sm text-neutral-500">{w.noExercises}</p>
@@ -716,24 +677,28 @@ function DayCard({
       </Button>
       {all && (
         <Sheet title={day.name} onClose={() => setAll(false)}>
-          <div className="grid grid-cols-2 gap-2">
+          {/* Every exercise in the order it is done. */}
+          <ol className="space-y-2">
             {rows.map((e, i) => {
               const here = resolved[i]!
               return (
-                <div key={e.id} className={`flex items-center gap-2 rounded-2xl bg-neutral-100 p-1.5 ${here.missing ? 'opacity-50' : ''}`}>
+                <li key={e.id} className={`flex items-center gap-3 rounded-2xl bg-neutral-100 p-2 pr-3 ${here.missing ? 'opacity-50' : ''}`}>
+                  <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-neutral-900 text-xs font-bold text-neutral-50 tabular-nums">
+                    {i + 1}
+                  </span>
                   <ExerciseThumb media={here.media} className="size-12" fallback={<IconDumbbell className="size-5 text-neutral-400" />} />
-                  <span className="min-w-0">
-                    <span className={`line-clamp-2 text-xs leading-tight font-semibold text-neutral-900 ${here.missing ? 'line-through' : ''}`}>
+                  <span className="min-w-0 flex-1">
+                    <span className={`line-clamp-2 text-sm leading-tight font-semibold text-neutral-900 ${here.missing ? 'line-through' : ''}`}>
                       {here.name}
                     </span>
-                    <span className="block text-[11px] text-neutral-500 tabular-nums">{targetLabel(e, { brief: true })}</span>
-                    {here.insteadOf && <span className="block truncate text-[11px] text-accent-700">{t.training.instead(here.insteadOf)}</span>}
-                    {here.missing && <span className="block truncate text-[11px] text-amber-600">{w.skipNoEquipment}</span>}
+                    <span className="block text-xs text-neutral-500 tabular-nums">{targetLabel(e, { brief: true })}</span>
+                    {here.insteadOf && <span className="block truncate text-xs text-accent-700">{t.training.instead(here.insteadOf)}</span>}
+                    {here.missing && <span className="block truncate text-xs text-amber-600">{w.skipNoEquipment}</span>}
                   </span>
-                </div>
+                </li>
               )
             })}
-          </div>
+          </ol>
           {routineLine && <p className="text-xs text-neutral-500">{routineLine}</p>}
         </Sheet>
       )}

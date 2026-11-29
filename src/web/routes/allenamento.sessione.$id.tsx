@@ -8,10 +8,10 @@ import { ExerciseMedia } from '@/web/components/ExerciseMedia'
 import { ExercisePicker } from '@/web/components/ExercisePicker'
 import { RoutineCard } from '@/web/components/RoutineCard'
 import { SessionCoach } from '@/web/components/SessionCoach'
-import { ActivityIcon, IconChat } from '@/web/components/icons'
+import { IconChat } from '@/web/components/icons'
 import { Sheet } from '@/web/components/Sheet'
 import { Button, Loading, Metric, Segmented } from '@/web/components/ui'
-import { DEFAULT_HOLD_SEC, activityOf, pace, type Level } from '@/shared/training'
+import { DEFAULT_HOLD_SEC, pace, type Level } from '@/shared/training'
 import { formatDay } from '@/web/lib/diary'
 import { parseDecimal } from '@/web/lib/num'
 import { go as goSound, isMuted, setMuted, tick, unlockAudio } from '@/web/lib/sound'
@@ -145,15 +145,11 @@ function Story({ view }: { view: SessionView }) {
       .filter((e) => !shown.has(e.id))
       .map((exercise) => ({ exercise, target: null, planned: null, original: null, missing: false, alternatives: [], last: null, suggestion: null, sets: [] })),
   ]
-  // A free session with nothing in it yet opens on a first card: a timed activity (padel, yoga…)
-  // is just its clock and "Termina"; otherwise pick the first exercise.
-  const activity = activityOf(session.activity)
-  const intro = !finished && !cards.length ? (activity && !('exercise' in activity) && activity.id !== 'pesi' ? 'activity' : 'pick') : null
   // Program days open with the warm-up and close with the cool-down, around the exercises.
   const routines = view.routines
   const pre = routines ? 1 : 0
   const cool = routines ? pre + cards.length : -1
-  const last = pre + cards.length + (routines ? 1 : 0) + (intro ? 1 : 0) // index of the closing card
+  const last = pre + cards.length + (routines ? 1 : 0) // index of the closing card
   const routineDone = useRoutineDone(session.id)
   const remove = useDeleteSession()
   const navigate = useNavigate()
@@ -173,7 +169,6 @@ function Story({ view }: { view: SessionView }) {
   const [start] = useState(() => {
     const todo = cards.findIndex((c) => !isDone(c) && !c.missing)
     const fresh = !cards.some((c) => c.sets.length)
-    if (intro) return 0
     if (finished) return last
     if (routines && fresh && !session.warmupDone) return 0
     if (todo >= 0) return pre + todo
@@ -243,7 +238,7 @@ function Story({ view }: { view: SessionView }) {
           {!finished && <SoundToggle />}
         </div>
         {/* One segment per exercise, filled by the sets done; the last one is the finish. */}
-        <div className={intro === 'activity' ? 'hidden' : 'flex gap-1'}>
+        <div className="flex gap-1">
           {routines && <RoutineSegment label={t.training.warmup} done={session.warmupDone} active={active === 0} onClick={() => go(0)} />}
           {cards.map((c, i) => (
             <button
@@ -341,30 +336,9 @@ function Story({ view }: { view: SessionView }) {
             </Card>
           </div>
         )}
-        {intro === 'activity' && activity && (
-          <div className="h-full w-full shrink-0 snap-center snap-always px-4">
-            <ActivityCard view={view} activity={activity.id} />
-          </div>
-        )}
-        {intro === 'pick' && (
-          <div className="h-full w-full shrink-0 snap-center snap-always px-4">
-            <Card>
-              <div>
-                <p className="text-[11px] font-bold tracking-wider text-accent-600 uppercase">
-                  {activity ? t.labels.activities[activity.id] : t.training.freeSession}
-                </p>
-                <p className="mt-1 font-display text-4xl leading-[0.95] font-extrabold uppercase">{w.pickFirst}</p>
-              </div>
-              <p className="text-sm text-neutral-500">{w.pickFirstHint}</p>
-              <ExercisePicker placeholder={t.training.searchExercise} onPick={(e) => setExtra((x) => [...x, e])} />
-            </Card>
-          </div>
-        )}
-        {intro !== 'activity' && (
-          <div className="h-full w-full shrink-0 snap-center snap-always px-4">
-            <FinishCard view={view} cards={cards} onAdd={() => setAdding(true)} />
-          </div>
-        )}
+        <div className="h-full w-full shrink-0 snap-center snap-always px-4">
+          <FinishCard view={view} cards={cards} onAdd={() => setAdding(true)} />
+        </div>
       </div>
 
       {coach &&
@@ -1566,9 +1540,7 @@ function SessionSummary({ view, cards, onEditEffort }: { view: SessionView; card
         </p>
         <p className="mt-1 line-clamp-2 font-display text-4xl leading-[0.95] font-extrabold uppercase">{sessionLabel(session)}</p>
         <p className="mt-1 text-xs text-neutral-500">
-          {session.activity
-            ? t.training.freeSession
-            : [t.labels.levels[session.level as Level], session.place && t.labels.places[session.place]].filter(Boolean).join(' · ')}
+          {session.activity ? w.logged : [t.labels.levels[session.level as Level], session.place && t.labels.places[session.place]].filter(Boolean).join(' · ')}
         </p>
       </div>
       <div className={`grid gap-2 ${sets ? 'grid-cols-4' : 'grid-cols-3'}`}>
@@ -1716,50 +1688,5 @@ function PrescriptionSheet({ item, onClose }: { item: SessionItem; onClose: () =
         ))}
       </dl>
     </Sheet>
-  )
-}
-
-// A timed free activity (padel, swim, yoga…): what it is, the running clock, "Termina".
-function ActivityCard({ view, activity }: { view: SessionView; activity: string }) {
-  const { session } = view
-  const navigate = useNavigate()
-  const finish = useFinishSession(session.id)
-  const remove = useDeleteSession()
-  const elapsed = () => elapsedSince(session.startedAt)
-  return (
-    <Card>
-      <div className="flex flex-1 flex-col items-center justify-center gap-3 text-center">
-        <ActivityIcon id={activity} className="size-24 text-accent-700" />
-        <p className="font-display text-4xl leading-none font-extrabold uppercase">{sessionLabel(session)}</p>
-        <Clock since={session.startedAt} className="text-7xl text-accent-600" />
-        <p className="max-w-64 text-sm text-neutral-500">{w.activityHint}</p>
-      </div>
-      {finish.error && <p className="text-sm text-red-600">{finish.error.message}</p>}
-      <Button
-        className="w-full py-4 text-base"
-        disabled={finish.isPending}
-        onClick={() =>
-          finish
-            .mutateAsync({ durationMin: elapsed(), rpe: null, notes: null })
-            .then(() => navigate({ to: '/allenamento/fatica/$id', params: { id: String(session.id) }, replace: true }))
-            .catch(() => {})
-        }
-      >
-        {w.finish}
-      </Button>
-      <button
-        type="button"
-        className="w-full py-1 text-center text-sm text-red-600"
-        onClick={() =>
-          ask(t.training.deleteSession).then((ok) => {
-            if (!ok) return
-            navigate({ to: '/allenamento', replace: true })
-            remove.mutate(session.id)
-          })
-        }
-      >
-        {t.common.delete}
-      </button>
-    </Card>
   )
 }

@@ -21,7 +21,6 @@ import {
 import { addDays, mondayOf } from '../../shared/nutrition'
 import { levelMinutes, oneRepMax, ACTIVITY_IDS, activityOf, fatigueAlert, sessionKcal, type ExerciseKind } from '../../shared/training'
 import { uid } from '../auth/user'
-import { locale } from '../i18n'
 
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/)
 const idParam = z.object({ id: z.coerce.number().int().positive() })
@@ -82,7 +81,7 @@ function activate(id: number) {
   })
 }
 
-// Estimated kcal of a session from its sets: the dominant kind, km for runs; free sessions without
+// Estimated kcal of a session from its sets: the dominant kind, km for runs; activities without
 // precise data (a padel match, a swim) use the activity's own MET. Null without a weight.
 function estimateKcal(sessionId: number, activityId: string | null, durationMin: number, rpe: number | null | undefined) {
   const sets = db
@@ -333,19 +332,16 @@ export const trainingRoutes = new Hono()
       'json',
       z.object({
         date: isoDate,
-        programDayId: z.number().int().positive().nullish(),
+        // Sessions always follow a program day; anything else is logged afterwards (/sessions/log).
+        programDayId: z.number().int().positive(),
         level: z.number().int().min(1).max(3).default(2),
         place: z.enum(TRAINING_PLACES).nullish(),
-        // Free session: what kind (corsa, padel…). Ignored with a program day.
-        activity: z.enum(ACTIVITY_IDS).nullish(),
-        // Started on the phone with no connection (see workout_sessions.client_id): its id, and when
-        // a free session began.
+        // Started on the phone with no connection (see workout_sessions.client_id).
         clientId: z.string().min(1).max(64).nullish(),
-        at: z.number().int().positive().nullish(),
       }),
     ),
     (c) => {
-      const { date, programDayId, level, place, clientId, at } = c.req.valid('json')
+      const { date, programDayId, level, place, clientId } = c.req.valid('json')
       // Sent again (the answer got lost on a weak connection): the session made the first time.
       const sent = clientId
         ? db
@@ -355,15 +351,12 @@ export const trainingRoutes = new Hono()
             .get()
         : undefined
       if (sent) return c.json(sent, 200)
-      const activity = programDayId ? null : activityOf(c.req.valid('json').activity)
-      const day = programDayId
-        ? db
-            .select()
-            .from(programDays)
-            .where(and(eq(programDays.userId, uid()), eq(programDays.id, programDayId)))
-            .get()
-        : undefined
-      if (programDayId && !day) return c.json({ error: 'not_found' }, 404)
+      const day = db
+        .select()
+        .from(programDays)
+        .where(and(eq(programDays.userId, uid()), eq(programDays.id, programDayId)))
+        .get()
+      if (!day) return c.json({ error: 'not_found' }, 404)
       // One session at a time: if today's is still open, "Inizia" reopens it instead of starting another.
       // A preview never started is only a look: it gives way to the one opened now.
       const open = db
@@ -373,27 +366,13 @@ export const trainingRoutes = new Hono()
         .get()
       if (open?.startedAt) return c.json(open, 200)
       if (open) db.delete(workoutSessions).where(mineSession(open.id)).run()
-      const row = db.transaction((tx) => {
-        const session = tx
-          .insert(workoutSessions)
-          .values({
-            userId: uid(),
-            date,
-            programDayId: day?.id ?? null,
-            label: day?.name ?? activity?.label ?? (locale() === 'en' ? 'Free session' : 'Sessione libera'),
-            activity: activity?.id ?? null,
-            level,
-            place: place ?? null,
-            // A program day opens as a preview: its clock starts with "Inizia". A free session starts now.
-            startedAt: day ? null : when(at),
-            clientId: clientId ?? null,
-          })
-          .returning()
-          .get()
-        // A started session makes it a training day in the diary (a preview waits for "Inizia").
-        if (session.startedAt) touchDay(tx, date, 'allenamento')
-        return session
-      })
+      // A program day opens as a preview: its clock starts with "Inizia", which also makes it a
+      // training day in the diary.
+      const row = db
+        .insert(workoutSessions)
+        .values({ userId: uid(), date, programDayId: day.id, label: day.name, level, place: place ?? null, clientId: clientId ?? null })
+        .returning()
+        .get()
       return c.json(row, 201)
     },
   )
@@ -613,7 +592,7 @@ export const trainingRoutes = new Hono()
 
   // What the phone keeps to run a session with no connection (web/lib/offline.ts): the catalog, the
   // active program, the equipment of each place, the last time of every exercise and the km run in
-  // the week before `date`. Enough to open a program day or a free session and log it offline.
+  // the week before `date`. Enough to open a program day and log it offline.
   .get('/offline/:date', zValidator('param', z.object({ date: isoDate })), (c) => {
     const { date } = c.req.valid('param')
     const programId = activeProgramId()

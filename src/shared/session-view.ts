@@ -1,4 +1,4 @@
-import { activityOf, alternativesFor, doableWith, nextWeekKmCap, progression, resolveDay, type DoneSet, type ExerciseKind, type Level } from './training'
+import { alternativesFor, doableWith, nextWeekKmCap, progression, resolveDay, type DoneSet, type ExerciseKind, type Level } from './training'
 import { routinesFor } from './routines'
 
 /*
@@ -87,16 +87,12 @@ export function buildSessionView<E extends ExerciseLike, S extends SessionLike, 
       alternatives,
     }
   })
-  // A free session of a cardio activity starts with that exercise ready to log.
-  const activity = activityOf(session.activity)
-  const activityExercise = activity && 'exercise' in activity ? catalog.find((e) => e.name === activity.exercise) : undefined
-  const lead = activityExercise && !fromPlan.length ? [activityExercise.id] : []
   // Which card a set belongs to: its program slot when recorded; older sets (no slot) go to the
   // planned card doing that exercise, else they are off-plan.
   const slotOf = (s: W) =>
     s.plannedExerciseId === 0 ? null : (s.plannedExerciseId ?? fromPlan.find((p) => p.exercise.id === s.exerciseId)?.target.exerciseId ?? null)
   // Anything logged off-plan (added during the session), one card per exercise.
-  const extra = [...new Set([...lead, ...sets.filter((s) => slotOf(s) === null).map((s) => s.exerciseId)])]
+  const extra = [...new Set([...sets.filter((s) => slotOf(s) === null).map((s) => s.exerciseId)])]
     .filter((x) => byId.has(x))
     .map((x) => ({
       target: null,

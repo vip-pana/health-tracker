@@ -90,7 +90,6 @@ export const training: typeof It = {
 
   home: {
     title: 'Today',
-    startedAt: 'Started at',
     setsDone: (n) => (n === 1 ? 'set done' : 'sets done'),
     resume: 'Resume',
     cancelSession: 'Cancel session',
@@ -123,13 +122,9 @@ export const training: typeof It = {
     exercises: (n) => (n === 1 ? '1 exercise' : `${n} exercises`),
     seeAll: 'See all',
     routines: (warmup, cooldown) => `+ ${warmup}′ warm-up · ${cooldown}′ cool-down`,
+    otherMuscles: 'Other',
     skipNoEquipment: 'skip: equipment missing',
     noExercises: 'No exercises in this version.',
-  },
-
-  picker: {
-    title: 'What are you doing today?',
-    hint: 'Running, walking, cycling and jump rope log minutes and km; the others just the time. Kcal are estimated from activity, duration and effort.',
   },
 
   log: {
@@ -265,8 +260,7 @@ export const training: typeof It = {
   session: {
     notFound: 'Session not found.',
     end: 'End',
-    pickFirst: 'Where do you start?',
-    pickFirstHint: 'Pick the first exercise: you can add more from the last card whenever you like.',
+    logged: 'Logged activity',
     offPlan: 'Off-program',
     soundOn: 'Turn sounds on',
     soundOff: 'Turn sounds off',
@@ -400,7 +394,6 @@ export const training: typeof It = {
       rpe: (rpe, margin) => `Effort at the end of the set (10 = you couldn’t do another): ${rpe} means about ${margin} reps to spare.`,
       rest: 'Seconds of rest between sets: the timer starts by itself.',
     },
-    activityHint: 'The clock runs from when you started. At the end tell me how it went: kcal are estimated from duration and effort.',
     finish: 'Finish',
   },
 

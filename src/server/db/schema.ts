@@ -316,7 +316,7 @@ export const workoutSessions = sqliteTable(
     programDayId: integer('program_day_id').references(() => programDays.id, { onDelete: 'set null' }),
     // Day name snapshot: the program can change later.
     label: text('label').notNull(),
-    // Free session: what it is (corsa, padel… see shared ACTIVITIES); null for a program day.
+    // Logged activity (and the free sessions of before 2026-11-29): what it is (corsa, padel… see shared ACTIVITIES); null for a program day.
     activity: text('activity'),
     level: integer('level').notNull().default(2),
     place: text('place', { enum: TRAINING_PLACES }),
@@ -333,7 +333,7 @@ export const workoutSessions = sqliteTable(
     // Estimated kcal above resting, set when the session is finished.
     kcalEst: real('kcal_est'),
     // When the training began: a program day opens as a preview and starts with "Inizia" (or the
-    // first logged set); free sessions start when created. Null = not started yet.
+    // first logged set); logged activities are created finished. Null = not started yet.
     startedAt: integer('started_at', { mode: 'timestamp' }),
     finishedAt: integer('finished_at', { mode: 'timestamp' }),
     // Made by the phone with no connection and sent later (web/lib/offline.ts): sending it again

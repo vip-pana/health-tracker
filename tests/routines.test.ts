@@ -56,8 +56,8 @@ describe('warm-up and cool-down', () => {
     expect((await json<View>(req('GET', `/training/sessions/${s.id}`))).session).toMatchObject({ warmupDone: true, cooldownDone: false })
     expect((await req('PUT', `/training/sessions/999999/routine`, { part: 'cooldown', done: true })).status).toBe(404)
 
-    // A free session (an activity) has none.
-    const padel = await json<{ id: number }>(req('POST', '/training/sessions', { date: '2026-11-04', programDayId: null, activity: 'padel' }))
+    // A logged activity has none.
+    const padel = await json<{ id: number }>(req('POST', '/training/sessions/log', { date: '2026-11-02', activity: 'padel', durationMin: 60 }))
     expect((await json<View>(req('GET', `/training/sessions/${padel.id}`))).routines).toBeNull()
   })
 })

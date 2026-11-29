@@ -1,10 +1,10 @@
 import { useNavigate } from '@tanstack/react-router'
 import { useState } from 'react'
-import { ActivityPicker } from './ActivityPicker'
+import { ActivityIcon } from './icons'
 import { Sheet } from './Sheet'
 import { Button, Field, Input, Segmented, TextArea } from './ui'
 import { addDays } from '@/shared/nutrition'
-import { activityOf, pace, type ActivityId } from '@/shared/training'
+import { PICKABLE_ACTIVITIES, activityOf, pace, type ActivityId } from '@/shared/training'
 import { todayISO } from '@/web/lib/diary'
 import { parseDecimal } from '@/web/lib/num'
 import { t } from '@/web/lib/i18n'
@@ -19,8 +19,30 @@ const w = t.training.log
 
 export function LogActivity({ onClose }: { onClose: () => void }) {
   const [activity, setActivity] = useState<ActivityId | null>(null)
-  if (!activity) return <ActivityPicker title={w.title} hint={w.hint} onClose={onClose} onPick={setActivity} />
+  if (!activity) return <Pick onClose={onClose} onPick={setActivity} />
   return <Details activity={activity} onBack={() => setActivity(null)} onClose={onClose} />
+}
+
+// First step: what was it?
+function Pick({ onPick, onClose }: { onPick: (id: ActivityId) => void; onClose: () => void }) {
+  return (
+    <Sheet title={w.title} onClose={onClose}>
+      <div className="grid grid-cols-3 gap-2">
+        {PICKABLE_ACTIVITIES.map((a) => (
+          <button
+            key={a.id}
+            type="button"
+            onClick={() => onPick(a.id)}
+            className="flex flex-col items-center gap-1.5 rounded-2xl bg-neutral-100 px-2 py-3 text-center active:bg-neutral-200"
+          >
+            <ActivityIcon id={a.id} className="size-8 text-accent-700" />
+            <span className="text-xs leading-tight font-semibold text-neutral-900">{t.labels.activities[a.id]}</span>
+          </button>
+        ))}
+      </div>
+      <p className="text-xs text-neutral-500">{w.hint}</p>
+    </Sheet>
+  )
 }
 
 function Details({ activity: id, onBack, onClose }: { activity: ActivityId; onBack: () => void; onClose: () => void }) {

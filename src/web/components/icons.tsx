@@ -181,7 +181,7 @@ export const IconTrash = (p: P) => (
   </Svg>
 )
 
-// Free activities (shared/training ACTIVITIES), in the same stroke style; anything else is the gym.
+// Activities (shared/training ACTIVITIES), in the same stroke style; anything else is the gym.
 const ACTIVITY_ICONS: Record<string, ReactNode> = {
   corsa: (
     <>

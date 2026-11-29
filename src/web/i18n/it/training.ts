@@ -96,7 +96,6 @@ export const training = {
 
   home: {
     title: 'Oggi',
-    startedAt: 'Iniziata alle',
     setsDone: (n: number): string => (n === 1 ? 'serie fatta' : 'serie fatte'),
     resume: 'Riprendi',
     cancelSession: 'Annulla sessione',
@@ -129,13 +128,9 @@ export const training = {
     exercises: (n: number): string => (n === 1 ? '1 esercizio' : `${n} esercizi`),
     seeAll: 'Vedi tutti',
     routines: (warmup: number, cooldown: number): string => `+ riscaldamento ${warmup}′ · defaticamento ${cooldown}′`,
+    otherMuscles: 'Altro',
     skipNoEquipment: 'da saltare: manca l’attrezzatura',
     noExercises: 'Nessun esercizio in questa versione.',
-  },
-
-  picker: {
-    title: 'Cosa fai oggi?',
-    hint: 'Corsa, camminata, bici e corda registrano minuti e km; le altre solo il tempo. Le kcal si stimano da attività, durata e fatica.',
   },
 
   log: {
@@ -271,8 +266,7 @@ export const training = {
   session: {
     notFound: 'Sessione non trovata.',
     end: 'Fine',
-    pickFirst: 'Da cosa parti?',
-    pickFirstHint: 'Scegli il primo esercizio: poi ne aggiungi altri dall’ultima card, quando vuoi.',
+    logged: 'Attività registrata',
     offPlan: 'Fuori scheda',
     soundOn: 'Attiva i suoni',
     soundOff: 'Disattiva i suoni',
@@ -405,7 +399,6 @@ export const training = {
       rpe: (rpe: number, margin: number) => `Fatica a fine serie (10 = non ne fai un’altra): ${rpe} vuol dire circa ${margin} ripetizioni di margine.`,
       rest: 'Secondi di recupero tra una serie e l’altra: il timer parte da solo.',
     },
-    activityHint: 'Il tempo corre da quando hai iniziato. Alla fine dimmi com’è andata: le kcal si stimano da durata e fatica.',
     finish: 'Termina',
   },
 

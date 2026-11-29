@@ -129,23 +129,17 @@ describe('training rules', () => {
 })
 
 describe('training API', () => {
-  test('free sessions: an activity names the session, preloads its exercise and prices kcal by its MET', async () => {
+  test('sessions start only from a program day; an activity done without one is logged, priced by its MET', async () => {
     db.insert(bodyWeights).values({ date: '2026-10-20', weightKg: 80 }).run()
+    expect((await req('POST', '/training/sessions', { date: '2026-10-27', programDayId: null, activity: 'corsa' })).status).toBe(400)
+    expect((await req('POST', '/training/sessions', { date: '2026-10-27' })).status).toBe(400)
+    expect((await req('POST', '/training/sessions', { date: '2026-10-27', programDayId: 999999 })).status).toBe(404)
+
+    // A padel match: nothing to log but the time, 60′ at MET 7 → 6 net × 80 kg × 1 h.
     type Session = { id: number; label: string; activity: string | null; kcalEst: number | null }
-    type View = { items: { exercise: { name: string }; target: null | object }[] }
-
-    const run = await json<Session>(req('POST', '/training/sessions', { date: '2026-10-27', programDayId: null, activity: 'corsa' }))
-    expect(run).toMatchObject({ label: 'Corsa', activity: 'corsa' })
-    const view = await json<View>(req('GET', `/training/sessions/${run.id}`))
-    expect(view.items.map((i) => i.exercise.name)).toEqual(['Corsa — fondo lento'])
-    expect(view.items[0]!.target).toBeNull()
-    await req('POST', `/training/sessions/${run.id}/finish`, { durationMin: 30 })
-
-    // A padel match: nothing to log, 60′ at MET 7 → 6 net × 80 kg × 1 h.
-    const padel = await json<Session>(req('POST', '/training/sessions', { date: '2026-10-28', programDayId: null, activity: 'padel' }))
-    expect((await json<View>(req('GET', `/training/sessions/${padel.id}`))).items).toEqual([])
-    expect((await json<Session>(req('POST', `/training/sessions/${padel.id}/finish`, { durationMin: 60 }))).kcalEst).toBe(480)
-    expect((await req('POST', '/training/sessions', { date: '2026-10-29', programDayId: null, activity: 'boh' })).status).toBe(400)
+    const padel = await json<Session>(req('POST', '/training/sessions/log', { date: '2026-10-28', activity: 'padel', durationMin: 60 }))
+    expect(padel).toMatchObject({ label: 'Padel / tennis', activity: 'padel', kcalEst: 480 })
+    expect((await json<{ items: unknown[] }>(req('GET', `/training/sessions/${padel.id}`))).items).toEqual([])
   })
 
   test('log an activity done outside the app: a finished session with its cardio set, on a past day', async () => {
@@ -358,20 +352,22 @@ describe('training API', () => {
     // The effort saved afterwards keeps the time the session ended.
     expect((await json<Session>(req('POST', `/training/sessions/${s.id}/finish`, { durationMin: 45, rpe: 7 }))).finishedAt).toBe(done.finishedAt)
     // A time in the future counts as now.
-    const later = await json<Session>(
-      req('POST', '/training/sessions', { date: '2026-10-27', activity: 'corsa', clientId: 'sess-2', at: Date.now() + 3600_000 }),
-    )
-    expect(new Date(later.startedAt!).getTime()).toBeLessThanOrEqual(Date.now())
+    const later = await json<Session>(req('POST', '/training/sessions', { date: '2026-10-27', programDayId: dayId, clientId: 'sess-2' }))
+    const laterBegun = await json<Session>(req('POST', `/training/sessions/${later.id}/start`, { at: Date.now() + 3600_000 }))
+    expect(new Date(laterBegun.startedAt!).getTime()).toBeLessThanOrEqual(Date.now())
   })
 
   test('offline pack: catalog, active program, equipment and the last time of every exercise', async () => {
     const squat = exId('Squat con bilanciere')
     const bench = exId('Panca piana con bilanciere')
-    await req('POST', '/training/programs', { name: 'P', days: [{ name: 'A', exercises: [{ exerciseId: squat, sets: 3, repsMin: 5, repsMax: 8 }] }] })
-    const old = await json<{ id: number }>(req('POST', '/training/sessions', { date: '2026-10-20', activity: 'pesi' }))
+    const prog = await json<{ id: number }>(
+      req('POST', '/training/programs', { name: 'P', days: [{ name: 'A', exercises: [{ exerciseId: squat, sets: 3, repsMin: 5, repsMax: 8 }] }] }),
+    )
+    const dayId = (await json<{ days: { id: number }[] }>(req('GET', `/training/programs/${prog.id}`))).days[0]!.id
+    const old = await json<{ id: number }>(req('POST', '/training/sessions', { date: '2026-10-20', programDayId: dayId }))
     await req('POST', `/training/sessions/${old.id}/sets`, { exerciseId: squat, reps: 5, loadKg: 90 })
     await req('POST', `/training/sessions/${old.id}/finish`, { durationMin: 40, rpe: 8 })
-    const recent = await json<{ id: number }>(req('POST', '/training/sessions', { date: '2026-10-22', activity: 'pesi' }))
+    const recent = await json<{ id: number }>(req('POST', '/training/sessions', { date: '2026-10-22', programDayId: dayId }))
     for (const loadKg of [100, 102.5]) await req('POST', `/training/sessions/${recent.id}/sets`, { exerciseId: squat, reps: 5, loadKg })
     await req('POST', `/training/sessions/${recent.id}/sets`, { exerciseId: bench, reps: 8, loadKg: 60 })
 

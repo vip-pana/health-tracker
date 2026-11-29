@@ -136,7 +136,7 @@ export function pace(km: number, minutes: number) {
   return `${s === 60 ? m + 1 : m}:${String(s === 60 ? 0 : s).padStart(2, '0')}/km`
 }
 
-// --- Free sessions: instead of an empty session, pick what you're doing.
+// --- Activities logged afterwards ("Registra attività"): what was done outside the app.
 // `exercise` = catalog exercise logged in the session (cardio: minutes, km, HR); without one the
 // session is just timed (sport…). `met` estimates kcal when there's nothing more precise.
 export const ACTIVITIES = [

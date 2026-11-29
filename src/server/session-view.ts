@@ -31,7 +31,7 @@ export function sessionView(id: number) {
         .get()
     : undefined
   return buildSessionView({
-    // A day gone from the program leaves a free session.
+    // A day gone from the program leaves a session with no program day.
     session: day ? session : { ...session, programDayId: null },
     sets: db.select().from(workoutSets).where(eq(workoutSets.sessionId, id)).orderBy(asc(workoutSets.id)).all(),
     catalog: db.select().from(exercises).where(eq(exercises.userId, uid())).all(),

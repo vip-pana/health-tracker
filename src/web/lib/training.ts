@@ -158,7 +158,7 @@ export function useStartSession() {
   return useMutation({
     networkMode: 'always',
     mutationFn: async (input: StartInput): Promise<{ id: number }> => {
-      const json = { ...input, clientId: clientId(), at: Date.now() }
+      const json = { ...input, clientId: clientId() }
       const sessionId = tempId()
       try {
         perform({ kind: 'create', sessionId, json })
@@ -243,7 +243,7 @@ export function levelRangeLabel(min: number, max: number) {
   return (text.labels.levelRanges as Record<string, string>)[`${min}-${max}`] ?? text.labels.levelRangeOther(min, max)
 }
 
-// Free sessions store the Italian name of their activity (or "Sessione libera") as label: show it
+// Logged activities store the Italian name of their activity as label (old free sessions: "Sessione libera"): show it
 // in the current language. Program days keep their own name.
 export function sessionLabel(s: { label: string; activity?: string | null }) {
   if (s.activity && s.activity in text.labels.activities) return text.labels.activities[s.activity as ActivityId]
