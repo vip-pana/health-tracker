@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.31.1](https://github.com/vip-pana/health-tracker/compare/v1.31.0...v1.31.1) (2026-11-29)
+
+
+### Bug Fixes
+
+* no program name above the week strip on Allenamento → Oggi ([#92](https://github.com/vip-pana/health-tracker/issues/92)) ([1418301](https://github.com/vip-pana/health-tracker/commit/1418301234ecbdd64f46769945533589430448f5))
+* Oggi cards — smaller title, no misleading "Oggi" heading ([#90](https://github.com/vip-pana/health-tracker/issues/90)) ([284ff13](https://github.com/vip-pana/health-tracker/commit/284ff130fff744919a94dc6966103092ac3e8456))
+
 ## [1.31.0](https://github.com/vip-pana/health-tracker/compare/v1.30.0...v1.31.0) (2026-11-29)
 
 
