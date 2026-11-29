@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.29.0](https://github.com/vip-pana/health-tracker/compare/v1.28.1...v1.29.0) (2026-11-29)
+
+
+### Features
+
+* swipe the day card on Oggi to move through the week ([#84](https://github.com/vip-pana/health-tracker/issues/84)) ([e08590a](https://github.com/vip-pana/health-tracker/commit/e08590a2e215f2147bc35487efb031873b69489f))
+
 ## [1.28.1](https://github.com/vip-pana/health-tracker/compare/v1.28.0...v1.28.1) (2026-11-29)
 
 
