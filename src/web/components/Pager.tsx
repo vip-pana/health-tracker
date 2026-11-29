@@ -8,14 +8,23 @@ import { t } from '@/web/lib/i18n'
   bar, the main padding and the bottom nav (see __root.tsx: header ≈ safe-area + 3.5rem,
   main padding 1rem top / 7rem bottom), minus 2px against rounding.
 */
-export function Screen({ title, action, children }: { title: ReactNode; action?: ReactNode; children: ReactNode }) {
+// `hideTitle`: the title is only for screen readers (the page already says where you are, e.g. the week
+// strip on Allenamento → Oggi); the action, if any, stands alone on the left.
+export function Screen({ title, action, hideTitle, children }: { title: ReactNode; action?: ReactNode; hideTitle?: boolean; children: ReactNode }) {
   return (
     <section className="flex h-[calc(100dvh-max(0.75rem,env(safe-area-inset-top))-11.5rem-2px)] min-h-[26rem] flex-col gap-3">
-      <div className="flex items-center justify-between gap-3">
-        {/* The title keeps its width (up to 70%): a long action (the program's name) is what gets cut. */}
-        <h1 className="max-w-[70%] shrink-0 truncate">{title}</h1>
-        {action}
-      </div>
+      {hideTitle ? (
+        <>
+          <h1 className="sr-only">{title}</h1>
+          {action && <div className="flex">{action}</div>}
+        </>
+      ) : (
+        <div className="flex items-center justify-between gap-3">
+          {/* The title keeps its width (up to 70%): a long action (the program's name) is what gets cut. */}
+          <h1 className="max-w-[70%] shrink-0 truncate">{title}</h1>
+          {action}
+        </div>
+      )}
       {children}
     </section>
   )

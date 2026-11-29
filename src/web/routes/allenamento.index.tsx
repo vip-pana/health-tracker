@@ -54,7 +54,7 @@ function TrainingHome() {
 
   if (isLoading || !data)
     return (
-      <Screen title={w.title}>
+      <Screen title={w.title} hideTitle>
         <PagerSkeleton tabs={0} />
       </Screen>
     )
@@ -69,8 +69,10 @@ function TrainingHome() {
     </Link>
   ) : undefined
 
+  // No visible "Oggi": the week strip right below already says which day it is, and a title saying
+  // "today" over a calendar of the whole week was misleading.
   return (
-    <Screen title={w.title} action={programLink}>
+    <Screen title={w.title} action={programLink} hideTitle>
       <PendingSync />
       {open ? (
         <InProgress session={open} />
