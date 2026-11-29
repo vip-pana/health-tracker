@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.30.0](https://github.com/vip-pana/health-tracker/compare/v1.29.0...v1.30.0) (2026-11-29)
+
+
+### Features
+
+* training starts only from the program (free session removed, log activities instead); day card grouped by muscle ([#86](https://github.com/vip-pana/health-tracker/issues/86)) ([d4a8fb6](https://github.com/vip-pana/health-tracker/commit/d4a8fb62b9ba2407a407b2932d5d7e5ad4c05ece))
+
 ## [1.29.0](https://github.com/vip-pana/health-tracker/compare/v1.28.1...v1.29.0) (2026-11-29)
 
 
