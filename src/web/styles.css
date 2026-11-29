@@ -315,12 +315,36 @@
 }
 
 /* Reduced motion: the sheet animations still run (Sheet waits for animationend) but take no visible time. */
+/* Swiping between days on Oggi: the next day's card comes in from the side it was pulled from. */
+@keyframes day-from-right {
+  from {
+    transform: translateX(2.5rem);
+    opacity: 0;
+  }
+}
+@keyframes day-from-left {
+  from {
+    transform: translateX(-2.5rem);
+    opacity: 0;
+  }
+}
+@utility day-from-right {
+  animation: day-from-right 200ms ease-out;
+}
+@utility day-from-left {
+  animation: day-from-left 200ms ease-out;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .backdrop-in,
   .backdrop-out,
   .sheet-in,
   .sheet-out {
     animation-duration: 1ms;
+  }
+  .day-from-right,
+  .day-from-left {
+    animation: none;
   }
 }
 

@@ -5,6 +5,8 @@ import { routineMinutes } from '@/web/components/RoutineCard'
 import { Link, createFileRoute, useNavigate } from '@tanstack/react-router'
 import { useState } from 'react'
 import { useFadeBelow } from '@/web/lib/fade'
+import { useSwipe } from '@/web/lib/swipe'
+import { buzz } from '@/web/lib/haptics'
 import { PagerSkeleton, Screen } from '@/web/components/Pager'
 import { Button, Metric } from '@/web/components/ui'
 import { Effort } from '@/web/components/Effort'
@@ -371,6 +373,8 @@ function Plan({ data, date }: { data: TrainingToday; date: string }) {
   const byWeekday = days.some((d) => d.weekday)
   const [weekday, setWeekday] = useState(today)
   const [dayId, setDayId] = useState<number | null>(null)
+  // Which way the last swipe went: the new day's card slides in from that side (0 = picked by tapping).
+  const [slide, setSlide] = useState<1 | -1 | 0>(0)
   // The gym unless picked otherwise (on the day card).
   const place = chosenPlace ?? ((places as Place[]).includes('palestra') ? 'palestra' : ((places[0] as Place | undefined) ?? null))
   const day = byWeekday
@@ -394,6 +398,21 @@ function Plan({ data, date }: { data: TrainingToday; date: string }) {
     if (byWeekday && weekday < today && d.weekday === weekday) return w.missed(capitalize(weekdayName(weekday)))
     return d.weekday === today ? w.plannedToday : d.weekday ? w.plannedOn(weekdayName(d.weekday)) : d.id === suggestedDayId ? w.suggestedToday : ''
   }
+  // Swiping the card moves through the week (Monday to Sunday), or through the program's days when they rotate.
+  const swipe = useSwipe((direction) => {
+    if (byWeekday) {
+      const next = weekday + direction
+      if (next < 1 || next > 7) return
+      setWeekday(next)
+      setDayId(null)
+    } else {
+      const next = days[days.findIndex((d) => d.id === day?.id) + direction]
+      if (!next) return
+      setDayId(next.id)
+    }
+    setSlide(direction)
+    buzz(10)
+  })
   // A day picked other than today's still starts today: the button says so.
   const startLabel = (d: ProgramDay) => (doneWhere(d) ? w.redo : !byWeekday || d.weekday === today ? w.start : w.doToday)
   // A past day with something done shows what was done, not the program.
@@ -427,6 +446,7 @@ function Plan({ data, date }: { data: TrainingToday; date: string }) {
                 onClick={() => {
                   setWeekday(n)
                   setDayId(null)
+                  setSlide(0)
                 }}
                 className={[
                   'relative flex flex-col items-center gap-0.5 rounded-2xl py-1.5',
@@ -460,7 +480,10 @@ function Plan({ data, date }: { data: TrainingToday; date: string }) {
                 key={d.id}
                 type="button"
                 aria-pressed={d.id === day?.id}
-                onClick={() => setDayId(d.id)}
+                onClick={() => {
+                  setDayId(d.id)
+                  setSlide(0)
+                }}
                 className={
                   d.id === day?.id
                     ? 'relative shrink-0 rounded-full bg-neutral-900 px-3.5 py-1.5 text-xs font-bold text-neutral-50 uppercase'
@@ -474,35 +497,39 @@ function Plan({ data, date }: { data: TrainingToday; date: string }) {
           </div>
         )
       )}
-      {pastDone.length ? (
-        <div className="flex min-h-0 flex-1 flex-col gap-3">
+      <div
+        key={byWeekday ? weekday : day?.id}
+        {...swipe}
+        className={`flex min-h-0 flex-1 flex-col gap-3 ${slide > 0 ? 'day-from-right' : slide < 0 ? 'day-from-left' : ''}`}
+      >
+        {pastDone.length ? (
           <DoneSummary title={w.dayDone(capitalize(weekdayName(weekday)))} sessions={pastDone} />
-        </div>
-      ) : day ? (
-        <DayCard
-          day={day}
-          meta={label(day)}
-          level={level}
-          onLevel={setLevel}
-          place={place}
-          places={places as Place[]}
-          onPlace={setPlace}
-          minutes={estimates[day.id]?.[level]}
-          startLabel={startLabel(day)}
-          onStart={() => begin(day.id)}
-          disabled={start.isPending}
-        />
-      ) : (
-        <RestCard
-          days={days}
-          weekday={weekday}
-          today={today}
-          past={weekday < today}
-          suggestedDayId={suggestedDayId}
-          minutes={(id) => estimates[id]?.[level]}
-          onPick={setDayId}
-        />
-      )}
+        ) : day ? (
+          <DayCard
+            day={day}
+            meta={label(day)}
+            level={level}
+            onLevel={setLevel}
+            place={place}
+            places={places as Place[]}
+            onPlace={setPlace}
+            minutes={estimates[day.id]?.[level]}
+            startLabel={startLabel(day)}
+            onStart={() => begin(day.id)}
+            disabled={start.isPending}
+          />
+        ) : (
+          <RestCard
+            days={days}
+            weekday={weekday}
+            today={today}
+            past={weekday < today}
+            suggestedDayId={suggestedDayId}
+            minutes={(id) => estimates[id]?.[level]}
+            onPick={setDayId}
+          />
+        )}
+      </div>
       <div className="flex items-center justify-end gap-4">
         <button type="button" className="hit shrink-0 py-1 text-xs font-semibold text-neutral-600" disabled={start.isPending} onClick={() => setPicking(true)}>
           {t.training.freeSession}
