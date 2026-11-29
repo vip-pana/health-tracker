@@ -4,16 +4,15 @@ import { ask } from '@/web/components/Confirm'
 import { ExercisePicker } from '@/web/components/ExercisePicker'
 import { Pager, Screen } from '@/web/components/Pager'
 import { Sheet } from '@/web/components/Sheet'
-import { Button, Input, Loading, TextArea } from '@/web/components/ui'
+import { Button, Input, Loading } from '@/web/components/ui'
 import { DEFAULT_HOLD_SEC, LEVEL_RANGES } from '@/shared/training'
 import { t } from '@/web/lib/i18n'
 import { parseDecimal } from '@/web/lib/num'
 import { useFadeBelow } from '@/web/lib/fade'
 import {
   levelRangeLabel,
+  programToInput,
   targetLabel,
-  useActivateProgram,
-  useDeleteProgram,
   useProgram,
   useSaveProgram,
   type Exercise,
@@ -48,39 +47,6 @@ function ExistingProgram({ id }: { id: number }) {
 type Row = ProgramInput['days'][number]['exercises'][number]
 type DayInput = ProgramInput['days'][number]
 
-// The whole program as the API wants it, so one edit = one PUT of the program with that change.
-function toInput(full: FullProgram): ProgramInput {
-  const { program, days } = full
-  return {
-    name: program.name,
-    goal: program.goal,
-    weeks: program.weeks,
-    notes: program.notes,
-    days: days.map((d) => ({
-      id: d.id,
-      name: d.name,
-      weekday: d.weekday,
-      exercises: d.exercises.map((e) => ({
-        exerciseId: e.exerciseId,
-        sets: e.sets,
-        repsMin: e.repsMin,
-        repsMax: e.repsMax,
-        targetLoadKg: e.targetLoadKg,
-        targetRpe: e.targetRpe,
-        restSec: e.restSec,
-        durationMin: e.durationMin,
-        distanceKm: e.distanceKm,
-        targetPace: e.targetPace,
-        hrZone: e.hrZone,
-        cardioType: e.cardioType,
-        notes: e.notes,
-        minLevel: e.minLevel,
-        maxLevel: e.maxLevel,
-      })),
-    })),
-  }
-}
-
 const defaultsFor = (ex: Exercise): Row => ({
   exerciseId: ex.id,
   minLevel: 1,
@@ -92,14 +58,14 @@ const defaultsFor = (ex: Exercise): Row => ({
       : { sets: 3, repsMin: 8, repsMax: 12, restSec: 90 }),
 })
 
-type Editing = { kind: 'exercise'; day: number; index: number } | { kind: 'add'; day: number } | { kind: 'day'; day: number } | { kind: 'program' } | null
+type Editing = { kind: 'exercise'; day: number; index: number } | { kind: 'add'; day: number } | { kind: 'day'; day: number } | null
 
 function ProgramView({ full }: { full: FullProgram }) {
   const save = useSaveProgram(full.program.id)
   const [editing, setEditing] = useState<Editing>(null)
   const close = () => setEditing(null)
   // Apply one change to the program and save it; the sheet closes once it's stored.
-  const apply = (change: (p: ProgramInput) => ProgramInput) => save.mutateAsync(change(toInput(full))).then(close)
+  const apply = (change: (p: ProgramInput) => ProgramInput) => save.mutateAsync(change(programToInput(full))).then(close)
   const changeDay = (day: number, f: (d: DayInput) => DayInput) => apply((p) => ({ ...p, days: p.days.map((d, i) => (i === day ? f(d) : d)) }))
   const { program, days } = full
   // As the cards elsewhere in Allenamento say what they are: one accent line in capitals.
@@ -117,13 +83,14 @@ function ProgramView({ full }: { full: FullProgram }) {
     <Screen
       title={program.name}
       action={
-        <button
-          type="button"
-          onClick={() => setEditing({ kind: 'program' })}
+        // Name, goal, weeks and notes have a page of their own: in a sheet the notes were unreadable.
+        <Link
+          to="/allenamento/schede/$id/modifica"
+          params={{ id: String(program.id) }}
           className="hit shrink-0 rounded-full bg-neutral-100 px-4 py-2 text-xs font-bold tracking-wide uppercase"
         >
           {w.details}
-        </button>
+        </Link>
       }
     >
       <div className="-mt-1 flex items-center gap-3 text-[11px] font-bold tracking-wider uppercase">
@@ -206,9 +173,6 @@ function ProgramView({ full }: { full: FullProgram }) {
             )
           }
         />
-      )}
-      {editing?.kind === 'program' && (
-        <ProgramSheet full={full} pending={save.isPending} onClose={close} onSave={(patch) => apply((p) => ({ ...p, ...patch }))} />
       )}
     </Screen>
   )
@@ -439,77 +403,6 @@ function DaySheet({
           {w.deleteDayButton}
         </button>
       )}
-    </Sheet>
-  )
-}
-
-function ProgramSheet({
-  full,
-  pending,
-  onClose,
-  onSave,
-}: {
-  full: FullProgram
-  pending: boolean
-  onClose: () => void
-  onSave: (patch: Pick<ProgramInput, 'name' | 'goal' | 'weeks' | 'notes'>) => Promise<unknown>
-}) {
-  const navigate = useNavigate()
-  const remove = useDeleteProgram()
-  const activate = useActivateProgram()
-  const { program } = full
-  const [name, setName] = useState(program.name)
-  const [goal, setGoal] = useState(program.goal ?? '')
-  const [weeks, setWeeks] = useState(str(program.weeks))
-  const [notes, setNotes] = useState(program.notes ?? '')
-  return (
-    <Sheet title={t.training.programs.program} onClose={onClose}>
-      <Num label={w.name} value={name} onChange={setName} text />
-      <div className="grid grid-cols-[1fr_5.5rem] gap-2">
-        <Num label={w.goal} value={goal} onChange={setGoal} placeholder={w.goalPlaceholder} text />
-        <Num label={w.weeks} value={weeks} onChange={setWeeks} />
-      </div>
-      <label className="block space-y-1">
-        <span className="block text-[11px] font-semibold tracking-wider text-neutral-500 uppercase">{w.notes}</span>
-        <TextArea value={notes} onChange={(e) => setNotes(e.target.value)} />
-      </label>
-      <Button
-        className="w-full"
-        disabled={pending || !name.trim()}
-        onClick={() => void onSave({ name: name.trim(), goal: goal.trim() || null, weeks: parseDecimal(weeks), notes: notes.trim() || null }).catch(() => {})}
-      >
-        {t.common.save}
-      </Button>
-      {!program.isActive && (
-        <Button
-          variant="secondary"
-          className="w-full"
-          disabled={activate.isPending}
-          onClick={() =>
-            activate
-              .mutateAsync(program.id)
-              .then(onClose)
-              .catch(() => {})
-          }
-        >
-          {w.makeActive}
-        </Button>
-      )}
-      <button
-        type="button"
-        className="w-full py-1 text-center text-sm text-red-600"
-        disabled={remove.isPending}
-        onClick={() =>
-          ask(w.deleteProgram(program.name), { message: w.sessionsDoneStay }).then((ok) => {
-            if (!ok) return
-            // Leave first: refetching a program that no longer exists would retry for seconds.
-            navigate({ to: '/allenamento/schede', replace: true })
-            remove.mutate(program.id)
-          })
-        }
-      >
-        {w.deleteProgramButton}
-      </button>
     </Sheet>
   )
 }

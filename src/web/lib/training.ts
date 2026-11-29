@@ -144,6 +144,39 @@ export const useSaveProgram = (programId?: number) =>
     programId ? unwrap(await t.programs[':id'].$put({ ...id(programId), json })) : unwrap(await t.programs.$post({ json })),
   )
 
+// The whole program as the API wants it, so one edit = one PUT of the program with that change.
+export function programToInput(full: FullProgram): ProgramInput {
+  const { program, days } = full
+  return {
+    name: program.name,
+    goal: program.goal,
+    weeks: program.weeks,
+    notes: program.notes,
+    days: days.map((d) => ({
+      id: d.id,
+      name: d.name,
+      weekday: d.weekday,
+      exercises: d.exercises.map((e) => ({
+        exerciseId: e.exerciseId,
+        sets: e.sets,
+        repsMin: e.repsMin,
+        repsMax: e.repsMax,
+        targetLoadKg: e.targetLoadKg,
+        targetRpe: e.targetRpe,
+        restSec: e.restSec,
+        durationMin: e.durationMin,
+        distanceKm: e.distanceKm,
+        targetPace: e.targetPace,
+        hrZone: e.hrZone,
+        cardioType: e.cardioType,
+        notes: e.notes,
+        minLevel: e.minLevel,
+        maxLevel: e.maxLevel,
+      })),
+    })),
+  }
+}
+
 export const useActivateProgram = () => useTrainingMutation(async (programId: number) => unwrap(await t.programs[':id'].activate.$post(id(programId))))
 
 export const useDeleteProgram = () => useTrainingMutation(async (programId: number) => unwrap(await t.programs[':id'].$delete(id(programId))))

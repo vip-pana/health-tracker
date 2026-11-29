@@ -208,6 +208,8 @@ export const training: typeof It = {
     notFound: 'Program not found.',
     details: 'Details',
     back: '← Programs',
+    backToProgram: '← Program',
+    editTitle: 'Edit program',
     addDayHint: 'Add a day to the program.',
     dayName: (letter) => `Day ${letter}`,
     addDay: '+ Day',

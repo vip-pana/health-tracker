@@ -214,6 +214,8 @@ export const training = {
     notFound: 'Scheda non trovata.',
     details: 'Dettagli',
     back: '← Schede',
+    backToProgram: '← Scheda',
+    editTitle: 'Modifica scheda',
     addDayHint: 'Aggiungi un giorno alla scheda.',
     dayName: (letter: string) => `Giorno ${letter}`,
     addDay: '+ Giorno',
