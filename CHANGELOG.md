@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.28.0](https://github.com/vip-pana/health-tracker/compare/v1.27.0...v1.28.0) (2026-11-29)
+
+
+### Features
+
+* a done day on Oggi shows its sessions as a mosaic, each tile as tall as its minutes ([#80](https://github.com/vip-pana/health-tracker/issues/80)) ([d457d71](https://github.com/vip-pana/health-tracker/commit/d457d717820d8edb999dfddbac45e2581c7269a0))
+
 ## [1.27.0](https://github.com/vip-pana/health-tracker/compare/v1.26.0...v1.27.0) (2026-11-29)
 
 
