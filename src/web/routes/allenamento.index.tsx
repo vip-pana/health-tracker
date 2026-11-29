@@ -162,14 +162,16 @@ function Done({ sessions, onAgain }: { sessions: WeekSession[]; onAgain: () => v
 type DoneSession = Pick<WeekSession, 'id' | 'label' | 'activity' | 'durationMin' | 'setCount' | 'kcalEst' | 'rpe' | 'km'>
 
 /*
-  What was done on a day. One session: the whole card opens it. More than one: the day's totals, then
-  one row per session (icon, name, how long, how far) that opens it, so each one is reachable.
+  What was done on a day. Up to five sessions: a mosaic that fills the room, each tile as tall as its
+  minutes (a lone session takes it all), every tile opening its session. More than five: the day's
+  totals, then one row per session.
 */
+const MOSAIC_MAX = 5
+
 function DoneSummary({ title, sessions }: { title: string; sessions: DoneSession[] }) {
   const kcal = sessions.reduce((sum, x) => sum + (x.kcalEst ?? 0), 0)
   const sets = sessions.reduce((sum, x) => sum + x.setCount, 0)
   const km = Math.round(sessions.reduce((sum, x) => sum + (x.km ?? 0), 0) * 10) / 10
-  const one = sessions.length === 1 ? sessions[0]! : null
   const metrics = (
     // Runs and walks have no sets: the count shows only when there is one, km only when there are some.
     <div className={`grid gap-3 ${sets && km ? 'grid-cols-4' : sets || km ? 'grid-cols-3' : 'grid-cols-2'}`}>
@@ -180,25 +182,42 @@ function DoneSummary({ title, sessions }: { title: string; sessions: DoneSession
     </div>
   )
 
-  if (one)
+  if (sessions.length === 1) {
+    const one = sessions[0]!
     return (
       <Link
         to="/allenamento/sessione/$id"
         params={{ id: String(one.id) }}
-        className="block space-y-4 rounded-3xl bg-neutral-50 p-5 transition active:scale-[0.98]"
+        className="flex min-h-0 flex-1 flex-col justify-between gap-4 rounded-3xl bg-neutral-50 p-5 transition active:scale-[0.98]"
       >
-        <p className="flex items-baseline justify-between gap-3 text-[11px] font-bold tracking-wider uppercase">
-          <span className="text-accent-600">{title}</span>
-          <span className="text-accent-700">{w.open}</span>
-        </p>
-        <p className="font-display text-4xl leading-none font-extrabold uppercase">
-          {activityOf(one.activity) && <span className="mr-2">{activityOf(one.activity)!.icon}</span>}
-          {sessionLabel(one)}
-        </p>
-        {metrics}
+        <div className="space-y-4">
+          <p className="flex items-baseline justify-between gap-3 text-[11px] font-bold tracking-wider uppercase">
+            <span className="text-accent-600">{title}</span>
+            <span className="text-accent-700">{w.open}</span>
+          </p>
+          <p className="font-display text-4xl leading-none font-extrabold uppercase">
+            {activityOf(one.activity) && <span className="mr-2">{activityOf(one.activity)!.icon}</span>}
+            {sessionLabel(one)}
+          </p>
+          {metrics}
+        </div>
         <Effort rpe={one.rpe} />
       </Link>
     )
+  }
+
+  if (sessions.length <= MOSAIC_MAX) {
+    // Sessions without a duration count as half an hour; a floor keeps a short one readable.
+    const minutes = (x: DoneSession) => Math.max(10, x.durationMin ?? 30)
+    const total = sessions.reduce((sum, x) => sum + minutes(x), 0)
+    return (
+      <div className="grid min-h-0 flex-1 gap-2" style={{ gridTemplateRows: sessions.map((x) => `minmax(3.75rem, ${minutes(x)}fr)`).join(' ') }}>
+        {sessions.map((x, i) => (
+          <MosaicTile key={x.id} session={x} title={i === 0 ? title : null} large={minutes(x) / total >= 0.3} />
+        ))}
+      </div>
+    )
+  }
 
   return (
     <>
@@ -235,6 +254,56 @@ function DoneSummary({ title, sessions }: { title: string; sessions: DoneSession
         ))}
       </ul>
     </>
+  )
+}
+
+// One session of the day's mosaic. Large tiles (a big share of the day) show the effort too.
+function MosaicTile({ session: x, title, large }: { session: DoneSession; title: string | null; large: boolean }) {
+  const facts = [
+    x.durationMin ? `${Math.round(x.durationMin)}′` : null,
+    x.km ? `${x.km.toLocaleString(intl)} km` : null,
+    x.setCount ? t.training.sets(x.setCount) : null,
+    x.kcalEst ? `${Math.round(x.kcalEst)} kcal` : null,
+  ]
+    .filter(Boolean)
+    .join(' · ')
+  const icon = activityOf(x.activity)?.icon
+  return (
+    <Link
+      to="/allenamento/sessione/$id"
+      params={{ id: String(x.id) }}
+      className={`flex min-h-0 overflow-hidden rounded-3xl bg-neutral-50 px-4 transition active:scale-[0.98] ${large ? 'flex-col justify-between gap-2 py-4' : 'items-center gap-3 py-2'}`}
+    >
+      {large ? (
+        <>
+          <div className="min-w-0 space-y-1">
+            {title && <p className="text-[11px] font-bold tracking-wider text-accent-600 uppercase">{title}</p>}
+            <p className="line-clamp-2 font-display text-3xl leading-none font-extrabold uppercase">
+              {icon && <span className="mr-2">{icon}</span>}
+              {sessionLabel(x)}
+            </p>
+            <p className="truncate text-xs font-semibold text-neutral-500 tabular-nums">{facts}</p>
+          </div>
+          <Effort rpe={x.rpe} size="sm" />
+        </>
+      ) : (
+        <>
+          {icon && (
+            <span className="shrink-0 text-2xl" aria-hidden>
+              {icon}
+            </span>
+          )}
+          <span className="min-w-0 flex-1">
+            {title && <span className="block text-[10px] font-bold tracking-wider text-accent-600 uppercase">{title}</span>}
+            <span className="block truncate font-display text-xl leading-none font-extrabold uppercase">{sessionLabel(x)}</span>
+            <span className="block truncate text-xs text-neutral-500 tabular-nums">{facts}</span>
+          </span>
+          <span className="text-neutral-400" aria-hidden>
+            ›
+          </span>
+        </>
+      )}
+    </Link>
   )
 }
 
