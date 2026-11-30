@@ -179,6 +179,14 @@ function Story({ view }: { view: SessionView }) {
     return routines && !session.cooldownDone ? cool : last
   })
   const [active, setActive] = useState(start)
+  // Where "Prossimo esercizio ›" on a finished card leads: the next exercise still to do after
+  // this one (wrapping round to any left earlier), then the cool-down if not done, else the end.
+  const ahead = (from: number) => {
+    const open = cards.map((c, i) => i).filter((i) => !isDone(cards[i]!) && !cards[i]!.missing)
+    const i = open.find((i) => i > from) ?? open.find((i) => i < from)
+    if (i !== undefined) return { slide: pre + i, exercise: true }
+    return { slide: routines && !session.cooldownDone ? cool : last, exercise: false }
+  }
   const onScreen = active >= pre && active < pre + cards.length ? cards[active - pre]!.exercise : null
   const go = (i: number, behavior: ScrollBehavior = 'smooth') => track.current?.scrollTo({ left: i * track.current.clientWidth, behavior })
   useLayoutEffect(() => {
@@ -292,6 +300,8 @@ function Story({ view }: { view: SessionView }) {
                 go(1)
               }}
               onSkip={() => go(1)}
+              onDoneNext={() => go(ahead(-1).slide)}
+              doneNextLast={!ahead(-1).exercise}
             />
           </div>
         )}
@@ -309,6 +319,8 @@ function Story({ view }: { view: SessionView }) {
               onRestEnd={() => setRest(null)}
               onRestExtend={() => rest && setRest({ ...rest, until: rest.until + 15000, total: rest.total + 15 })}
               onNext={() => go(pre + i + 1)}
+              onDoneNext={() => go(ahead(i).slide)}
+              doneNextLast={!ahead(i).exercise}
               // Last planned set done: on to the next exercise, resting there before its first set.
               onComplete={(sec) => {
                 const next = cards[i + 1]
@@ -333,6 +345,8 @@ function Story({ view }: { view: SessionView }) {
                 go(last)
               }}
               onSkip={() => go(last)}
+              onDoneNext={() => go(last)}
+              doneNextLast
             />
           </div>
         )}
@@ -371,10 +385,12 @@ function Story({ view }: { view: SessionView }) {
   The warm-up / cool-down slide: once done it looks like a finished exercise (DoneCard: the area's colour,
   a ticked row per drill, the way on); "▶ Rifai" brings back the card with its timer.
 */
-function RoutineSlide(props: Parameters<typeof RoutineCard>[0]) {
+function RoutineSlide({ onDoneNext, doneNextLast, ...props }: Parameters<typeof RoutineCard>[0] & { onDoneNext: () => void; doneNextLast: boolean }) {
   const [redo, setRedo] = useState(false)
   if (props.done && !redo)
-    return <RoutineDone part={props.part} routine={props.routine} readOnly={props.readOnly} onNext={props.onSkip} onRedo={() => setRedo(true)} />
+    return (
+      <RoutineDone part={props.part} routine={props.routine} readOnly={props.readOnly} last={doneNextLast} onNext={onDoneNext} onRedo={() => setRedo(true)} />
+    )
   return (
     <Card>
       <RoutineCard
@@ -395,12 +411,14 @@ function RoutineDone({
   part,
   routine,
   readOnly,
+  last,
   onNext,
   onRedo,
 }: {
   part: 'warmup' | 'cooldown'
   routine: Routine
   readOnly: boolean
+  last: boolean
   onNext: () => void
   onRedo: () => void
 }) {
@@ -432,7 +450,7 @@ function RoutineDone({
         <p className="px-1 pt-1 text-xs font-semibold text-black/65">{w.done.routineTotal(routineMinutes(routine), routine.drills.length)}</p>
       </div>
       <button type="button" onClick={onNext} className="w-full rounded-full bg-black py-4 text-base font-bold tracking-wide text-accent-500 uppercase">
-        {part === 'warmup' ? w.done.firstExercise : w.done.finish}
+        {last ? w.done.finish : w.done.firstExercise}
       </button>
       {!readOnly && (
         <button type="button" onClick={onRedo} className="hit w-full py-1 text-center text-sm font-semibold text-black/65">
@@ -554,6 +572,8 @@ function ExerciseCard({
   onRestEnd,
   onRestExtend,
   onNext,
+  onDoneNext,
+  doneNextLast,
   onComplete,
   startedAt,
   onAskCoach,
@@ -571,6 +591,8 @@ function ExerciseCard({
   onRestEnd: () => void
   onRestExtend: () => void
   onNext: () => void
+  onDoneNext: () => void
+  doneNextLast: boolean
   onComplete: (restSec: number) => void
 }) {
   const { exercise, target, suggestion, sets, original, missing } = item
@@ -639,7 +661,7 @@ function ExerciseCard({
 
   // Done (and not reopened for an extra set): the card turns into its result.
   if (done && !more && !rest && sets.length)
-    return <DoneCard item={item} index={index} count={count} readOnly={readOnly} onNext={onNext} onMore={() => setMore(true)} />
+    return <DoneCard item={item} index={index} count={count} readOnly={readOnly} last={doneNextLast} onNext={onDoneNext} onMore={() => setMore(true)} />
 
   return (
     <Card>
@@ -981,6 +1003,7 @@ function DoneCard({
   index,
   count,
   readOnly,
+  last,
   onNext,
   onMore,
 }: {
@@ -988,6 +1011,7 @@ function DoneCard({
   index: number
   count: number
   readOnly: boolean
+  last: boolean
   onNext: () => void
   onMore: () => void
 }) {
@@ -1055,7 +1079,7 @@ function DoneCard({
         )}
       </div>
       <button type="button" onClick={onNext} className="w-full rounded-full bg-black py-4 text-base font-bold tracking-wide text-accent-500 uppercase">
-        {index + 1 < count ? w.done.next : w.done.finish}
+        {last ? w.done.finish : w.done.next}
       </button>
       {!readOnly && (
         <button type="button" onClick={onMore} className="hit w-full py-1 text-center text-sm font-semibold text-black/65">
