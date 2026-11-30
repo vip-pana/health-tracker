@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.36.0](https://github.com/vip-pana/health-tracker/compare/v1.35.0...v1.36.0) (2026-11-30)
+
+
+### Features
+
+* a day's length and place as two selects, always visible; no more Modifica/Fatto ([#103](https://github.com/vip-pana/health-tracker/issues/103)) ([55dbe24](https://github.com/vip-pana/health-tracker/commit/55dbe24a426927726191bef30173eff3f573b648))
+
 ## [1.35.0](https://github.com/vip-pana/health-tracker/compare/v1.34.0...v1.35.0) (2026-11-30)
 
 
