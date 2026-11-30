@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import { addDays, dailyRange, macrosFor, mondayOf, rankOptions, sumMacros, weekdayOf } from '@/shared/nutrition'
+import { addDays, addMonths, dailyRange, daysIn, macrosFor, mondayOf, monthEnd, monthOf, rankOptions, sumMacros, weekdayOf } from '@/shared/nutrition'
 
 describe('nutrition helpers', () => {
   test('macros scale from per-100 values and sum', () => {
@@ -13,6 +13,16 @@ describe('nutrition helpers', () => {
     expect(weekdayOf('2026-11-01')).toBe(7)
     expect(mondayOf('2026-11-01')).toBe('2026-10-26')
     expect(addDays('2026-10-31', 1)).toBe('2026-11-01')
+  })
+
+  test('dates: months and day counts', () => {
+    expect(monthOf('2026-11-20')).toBe('2026-11-01')
+    expect(monthEnd('2026-11-20')).toBe('2026-11-30')
+    expect(monthEnd('2028-02-03')).toBe('2028-02-29')
+    expect(addMonths('2026-12-15', 1)).toBe('2027-01-01')
+    expect(addMonths('2026-03-31', -1)).toBe('2026-02-01')
+    expect(daysIn('2026-10-26', '2026-11-01')).toBe(7)
+    expect(daysIn('2026-11-01', '2026-11-30')).toBe(30)
   })
 
   test('daily range ignores empty slots', () => {

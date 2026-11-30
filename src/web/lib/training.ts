@@ -22,6 +22,7 @@ export type SessionView = InferResponseType<(typeof t.sessions)[':id']['$get'], 
 export type SessionItem = SessionView['items'][number]
 export type SetInput = InferRequestType<(typeof t.sessions)[':id']['sets']['$post']>['json']
 export type StartInput = InferRequestType<typeof t.sessions.$post>['json']
+export type TrainingStats = InferResponseType<typeof t.stats.$get, 200>
 export type FinishInput = InferRequestType<(typeof t.sessions)[':id']['finish']['$post']>['json']
 export type OfflinePack = InferResponseType<(typeof t.offline)[':date']['$get'], 200>
 
@@ -300,7 +301,7 @@ export function effortText(rpe: number | null | undefined) {
 }
 
 // Weekday 1 (Monday) … 7 by name in the current language: "lunedì" / "Monday", short "lun" / "Mon".
-export function weekdayName(n: number, width: 'long' | 'short' = 'long') {
+export function weekdayName(n: number, width: 'long' | 'short' | 'narrow' = 'long') {
   // 2024-01-01 was a Monday.
   return new Date(Date.UTC(2024, 0, n, 12)).toLocaleDateString(intl, { weekday: width, timeZone: 'UTC' })
 }

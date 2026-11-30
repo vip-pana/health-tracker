@@ -223,6 +223,14 @@ describe('training API', () => {
     expect((await json<Today>(req('GET', '/training/today/2026-10-29'))).suggestedDayId).toBe(b!.id)
   })
 
+  test('stats: planned sessions prorated to the range (a week, a month)', async () => {
+    db.insert(userProfile).values({ birthDate: '1990-01-01', sex: 'm', heightCm: 180, trainingDaysPerWeek: 4 }).run()
+    type Planned = { planned: number; plannedPerWeek: number }
+    expect(await json<Planned>(req('GET', '/training/stats?from=2026-10-26&to=2026-11-01'))).toMatchObject({ planned: 4, plannedPerWeek: 4 })
+    // 30 days × 4 a week / 7 = 17.
+    expect(await json<Planned>(req('GET', '/training/stats?from=2026-11-01&to=2026-11-30'))).toMatchObject({ planned: 17, plannedPerWeek: 4 })
+  })
+
   test('session: sets, last time + suggestion, finish estimates kcal and marks a training day', async () => {
     db.insert(bodyWeights).values({ date: '2026-10-20', weightKg: 80 }).run()
     db.insert(userProfile).values({ birthDate: '1990-01-01', sex: 'm', heightCm: 180, sessionMinutes: 60 }).run()

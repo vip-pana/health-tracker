@@ -18,7 +18,7 @@ import {
   suggestedDay,
   writeDays,
 } from '../training'
-import { addDays, mondayOf } from '../../shared/nutrition'
+import { addDays, daysIn, mondayOf } from '../../shared/nutrition'
 import { levelMinutes, oneRepMax, ACTIVITY_IDS, activityOf, fatigueAlert, sessionKcal, type ExerciseKind } from '../../shared/training'
 import { uid } from '../auth/user'
 
@@ -638,9 +638,10 @@ export const trainingRoutes = new Hono()
     })
   })
 
-  // --- progress: weekly volume per muscle, km, records
-  // A week of training in plain terms: sessions done (of those planned), time, kcal and km, sets per
-  // muscle, and the lifts where this week beat every earlier best.
+  // --- progress: volume per muscle, km, records
+  // A week or a month of training in plain terms: sessions done (of those planned), time, kcal and km,
+  // sets per muscle, and the lifts where the period beat every earlier best. `planned` is for the whole
+  // range (the weekly count prorated by its days), `plannedPerWeek` the weekly count itself.
   .get('/stats', zValidator('query', z.object({ from: isoDate, to: isoDate })), (c) => {
     const { from, to } = c.req.valid('query')
     const done = db
@@ -713,11 +714,13 @@ export const trainingRoutes = new Hono()
       })
 
     const programId = activeProgramId()
-    const planned = (programId ? loadProgram(programId)?.days.length : undefined) ?? getProfile()?.trainingDaysPerWeek ?? null
+    const plannedPerWeek = (programId ? loadProgram(programId)?.days.length : undefined) ?? getProfile()?.trainingDaysPerWeek ?? null
+    const planned = plannedPerWeek == null ? null : Math.round((plannedPerWeek * daysIn(from, to)) / 7)
     const sum = (f: (s: (typeof done)[number]) => number | null) => Math.round(done.reduce((n, s) => n + (f(s) ?? 0), 0))
     return c.json({
       sessions: done,
       planned,
+      plannedPerWeek,
       minutes: sum((s) => s.durationMin),
       kcal: sum((s) => s.kcalEst),
       km: Math.round(done.reduce((n, s) => n + s.km, 0) * 10) / 10,

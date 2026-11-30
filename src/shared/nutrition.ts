@@ -51,6 +51,18 @@ export function addDays(date: string, n: number) {
 
 export const mondayOf = (date: string) => addDays(date, 1 - weekdayOf(date))
 
+// Days from `from` to `to`, both included: 7 for a Monday–Sunday week.
+export const daysIn = (from: string, to: string) => Math.round((Date.parse(`${to}T12:00:00Z`) - Date.parse(`${from}T12:00:00Z`)) / 86_400_000) + 1
+
+// Months on YYYY-MM-DD strings: the 1st of the month of `date`, `n` months later, and its last day.
+export const monthOf = (date: string) => `${date.slice(0, 7)}-01`
+export function addMonths(date: string, n: number) {
+  const d = new Date(`${monthOf(date)}T12:00:00Z`)
+  d.setUTCMonth(d.getUTCMonth() + n)
+  return d.toISOString().slice(0, 10)
+}
+export const monthEnd = (date: string) => addDays(addMonths(date, 1), -1)
+
 export type DayType = 'normale' | 'allenamento'
 
 type SlotOptions = { slot: MealSlot; options: { id: number; kcal: number }[] }

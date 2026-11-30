@@ -1,20 +1,49 @@
 import { intl, t } from '@/web/lib/i18n'
-import { Link, createFileRoute } from '@tanstack/react-router'
-import { ActivityIcon } from '@/web/components/icons'
-import { useState } from 'react'
-import { WeekPicker } from '@/web/components/WeekPicker'
-import { addDays, mondayOf } from '@/shared/nutrition'
-import { formatDay, todayISO } from '@/web/lib/diary'
-import { muscleLabel, sessionLabel, trainingStatsQuery, useTrainingStats } from '@/web/lib/training'
-import { Metric, Ring, Skeleton, SkeletonGroup } from '@/web/components/ui'
+import { createFileRoute, useNavigate } from '@tanstack/react-router'
+import { WeekPicker, shortDate } from '@/web/components/WeekPicker'
+import { MonthCalendar, SessionList } from '@/web/components/TrainingStats'
+import type { ReactNode } from 'react'
+import { addDays, addMonths, daysIn, mondayOf, monthEnd, monthOf } from '@/shared/nutrition'
+import { todayISO } from '@/web/lib/diary'
+import { muscleLabel, trainingStatsQuery, useTrainingStats } from '@/web/lib/training'
+import { Metric, Ring, Segmented, Skeleton, SkeletonGroup } from '@/web/components/ui'
 import { prefetch } from '@/web/lib/query'
 
 const w = t.training.stats
 
+type View = 'settimana' | 'mese'
+type Search = { v?: 'mese'; d?: string }
+
+const isDate = (s: unknown): s is string => typeof s === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s)
+
+// The period on screen: a Monday–Sunday week, or a calendar month. `d` is any day inside it.
+function period(search: Search) {
+  const day = search.d ?? todayISO()
+  if (search.v === 'mese') return { view: 'mese' as const, from: monthOf(day), to: monthEnd(day) }
+  const monday = mondayOf(day)
+  return { view: 'settimana' as const, from: monday, to: addDays(monday, 6) }
+}
+
+// The month before, cut to as many days as have gone by this month when it's the current one,
+// so the comparison is like for like. Null for a month that hasn't started.
+function previousMonth(from: string, to: string, today: string) {
+  if (from > today) return null
+  const prevFrom = addMonths(from, -1)
+  const prevEnd = monthEnd(prevFrom)
+  if (to <= today) return { from: prevFrom, to: prevEnd, soFar: null }
+  const elapsed = daysIn(from, today)
+  const prevTo = addDays(prevFrom, elapsed - 1) < prevEnd ? addDays(prevFrom, elapsed - 1) : prevEnd
+  return { from: prevFrom, to: prevTo, soFar: elapsed }
+}
+
 export const Route = createFileRoute('/allenamento/progressi')({
-  loader: () => {
-    const monday = mondayOf(todayISO())
-    prefetch(trainingStatsQuery(monday, addDays(monday, 6)))
+  validateSearch: (q: Record<string, unknown>): Search => ({ ...(q.v === 'mese' ? { v: 'mese' as const } : {}), ...(isDate(q.d) ? { d: q.d } : {}) }),
+  loaderDeps: ({ search }) => search,
+  loader: ({ deps }) => {
+    const { view, from, to } = period(deps)
+    prefetch(trainingStatsQuery(from, to))
+    const prev = view === 'mese' ? previousMonth(from, to, todayISO()) : null
+    if (prev) prefetch(trainingStatsQuery(prev.from, prev.to))
   },
   component: Progress,
 })
@@ -23,82 +52,147 @@ export const Route = createFileRoute('/allenamento/progressi')({
 const SETS_GOAL = 10
 const SETS_FULL = 20
 
+const monthName = new Intl.DateTimeFormat(intl, { month: 'long', year: 'numeric', timeZone: 'UTC' })
+const monthOnly = new Intl.DateTimeFormat(intl, { month: 'long', timeZone: 'UTC' })
+const atNoon = (date: string) => new Date(`${date}T12:00:00Z`)
+
+// Minutes as "580" in a week, "9:40" hours past 100 minutes (a month adds up).
+function duration(min: number) {
+  if (min < 100) return { value: String(min), unit: 'min' }
+  return { value: `${Math.floor(min / 60)}:${String(min % 60).padStart(2, '0')}`, unit: 'h' }
+}
+
 /*
-  A week of training, answering three questions: did I train as planned (sessions of planned, time,
-  kcal), what did I train (sessions, then sets per muscle against the 10–20 range), did I get stronger
-  (lifts where this week beat every earlier best).
+  A week or a month of training, answering three questions: did I train as planned (sessions of
+  planned, time, kcal; a month also against the month before), what did I train (the week's sessions,
+  or the month as a calendar; then sets per muscle against the weekly 10–20 range), did I get stronger
+  (lifts where the period beat every earlier best).
 */
 function Progress() {
-  const [monday, setMonday] = useState(() => mondayOf(todayISO()))
-  const { data } = useTrainingStats(monday, addDays(monday, 6))
-  const muscles = Object.entries(data?.setsPerMuscle ?? {}).sort((a, b) => b[1] - a[1])
+  const search = Route.useSearch()
+  const navigate = useNavigate({ from: Route.fullPath })
+  const { view, from, to } = period(search)
+  const today = todayISO()
+  const go = (next: Search) => navigate({ search: next, replace: true })
+
+  const { data } = useTrainingStats(from, to)
+  const prevRange = view === 'mese' ? previousMonth(from, to, today) : null
+  const prev = useTrainingStats(prevRange?.from ?? from, prevRange?.to ?? to).data
+  const month = view === 'mese'
+
+  // A month shows sets per muscle as a weekly average over the days gone by, so the 10–20 range still applies.
+  const weeks = month ? Math.max(1, daysIn(from, to < today ? to : today < from ? from : today) / 7) : 1
+  const muscles = Object.entries(data?.setsPerMuscle ?? {})
+    .map(([m, n]) => [m, Math.round(n / weeks)] as const)
+    .sort((a, b) => b[1] - a[1])
+  const time = duration(data?.minutes ?? 0)
+
+  // A month's change on the month before: "+1:10", "−3,2 km"; nothing when equal.
+  const delta = (now: number, before: number | undefined, fmt: (n: number) => string) => {
+    if (!month || !prevRange || before == null || prev === data) return null
+    const d = Math.round((now - before) * 10) / 10
+    if (!d) return null
+    return <span className={d > 0 ? 'text-accent-600' : 'text-neutral-500'}>{`${d > 0 ? '+' : '−'}${fmt(Math.abs(d))}`}</span>
+  }
 
   return (
     <section className="space-y-3">
       <h1>{w.title}</h1>
-      <WeekPicker monday={monday} onChange={setMonday} />
+      <Segmented<View>
+        value={view}
+        options={[
+          { value: 'settimana', label: w.week },
+          { value: 'mese', label: w.month },
+        ]}
+        onChange={(v) => go({ ...(v === 'mese' ? { v } : {}), d: from <= today && today <= to ? today : from })}
+      />
+      {month ? (
+        <div className="flex items-center justify-between">
+          <button
+            type="button"
+            className="hit px-2 text-xl text-neutral-600"
+            onClick={() => go({ v: 'mese', d: addMonths(from, -1) })}
+            aria-label={w.prevMonth}
+          >
+            ‹
+          </button>
+          <p className="font-medium first-letter:uppercase">{monthName.format(atNoon(from))}</p>
+          <button type="button" className="hit px-2 text-xl text-neutral-600" onClick={() => go({ v: 'mese', d: addMonths(from, 1) })} aria-label={w.nextMonth}>
+            ›
+          </button>
+        </div>
+      ) : (
+        <WeekPicker monday={from} onChange={(d) => go({ d })} />
+      )}
       {!data ? (
         <SkeletonGroup className="space-y-3">
           <Skeleton className="h-36 w-full rounded-3xl" />
-          <Skeleton className="h-40 w-full rounded-3xl" />
+          <Skeleton className={`w-full rounded-3xl ${month ? 'h-72' : 'h-40'}`} />
         </SkeletonGroup>
       ) : (
         <>
           {/* Did I train as planned? */}
-          <div className="flex items-center gap-4 rounded-3xl bg-neutral-50 p-4">
-            <Ring value={data.planned ? data.sessions.length / data.planned : data.sessions.length ? 1 : 0} size={92}>
-              <p className="font-display text-3xl leading-none font-extrabold">
-                {data.sessions.length}
-                {data.planned ? <span className="text-xl text-neutral-500">/{data.planned}</span> : null}
-              </p>
-              <p className="mt-0.5 text-[11px] leading-tight font-semibold tracking-wider text-neutral-500 uppercase">{w.workouts}</p>
-            </Ring>
-            <div className={`grid min-w-0 flex-1 gap-3 ${data.km ? 'grid-cols-3' : 'grid-cols-2'}`}>
-              <Metric value={data.minutes} unit="min" label={w.time} />
-              <Metric value={data.kcal || '—'} label="kcal" />
-              {data.km > 0 && <Metric value={data.km.toLocaleString(intl)} unit="km" label={w.distance} />}
+          <div className="rounded-3xl bg-neutral-50 p-4">
+            <div className="flex items-center gap-4">
+              <Ring value={data.planned ? data.sessions.length / data.planned : data.sessions.length ? 1 : 0} size={92}>
+                <p className="font-display text-3xl leading-none font-extrabold">
+                  {data.sessions.length}
+                  {data.planned ? <span className="text-xl text-neutral-500">/{data.planned}</span> : null}
+                </p>
+                <p className="mt-0.5 text-[11px] leading-tight font-semibold tracking-wider text-neutral-500 uppercase">{w.workouts}</p>
+              </Ring>
+              <div className={`grid min-w-0 flex-1 gap-3 ${data.km ? 'grid-cols-3' : 'grid-cols-2'}`}>
+                <div>
+                  <Metric value={time.value} unit={time.unit} label={w.time} />
+                  <Delta>{delta(data.minutes, prev?.minutes, (n) => duration(n).value)}</Delta>
+                </div>
+                <div>
+                  <Metric value={data.kcal || '—'} label="kcal" />
+                  <Delta>{delta(data.kcal, prev?.kcal, (n) => n.toLocaleString(intl))}</Delta>
+                </div>
+                {data.km > 0 && (
+                  <div>
+                    <Metric value={data.km.toLocaleString(intl)} unit="km" label={w.distance} />
+                    <Delta>{delta(data.km, prev?.km, (n) => `${n.toLocaleString(intl)} km`)}</Delta>
+                  </div>
+                )}
+              </div>
             </div>
-          </div>
-
-          {/* What did I do? One row per session, a tap opens it. */}
-          <div className="rounded-3xl bg-neutral-50 px-4 py-3">
-            <p className="text-[11px] font-bold tracking-wider text-accent-600 uppercase">{w.sessionsTitle}</p>
-            {data.sessions.length === 0 ? (
-              <p className="py-2 text-sm text-neutral-500">{w.noSessions}</p>
-            ) : (
-              <ul className="divide-y divide-neutral-200">
-                {data.sessions.map((s) => (
-                  <li key={s.id}>
-                    <Link to="/allenamento/sessione/$id" params={{ id: String(s.id) }} className="flex items-center gap-3 py-2.5 transition active:opacity-60">
-                      <ActivityIcon id={s.activity} className="size-6 shrink-0 text-accent-700" />
-                      <span className="min-w-0 flex-1">
-                        <span className="block truncate text-sm font-semibold">{sessionLabel(s)}</span>
-                        <span className="block truncate text-xs text-neutral-500 first-letter:uppercase">
-                          {[
-                            formatDay(s.date),
-                            s.durationMin ? `${Math.round(s.durationMin)}′` : null,
-                            s.km ? `${s.km.toLocaleString(intl)} km` : null,
-                            s.sets ? t.training.sets(s.sets) : null,
-                          ]
-                            .filter(Boolean)
-                            .join(' · ')}
-                        </span>
-                      </span>
-                      {s.kcalEst ? <span className="shrink-0 text-xs text-neutral-500 tabular-nums">{Math.round(s.kcalEst)} kcal</span> : null}
-                      <span className="text-neutral-400" aria-hidden>
-                        ›
-                      </span>
-                    </Link>
-                  </li>
-                ))}
-              </ul>
+            {month && prevRange && prev && prev !== data && (
+              <p className="mt-2 text-right text-[11px] text-neutral-500">
+                {prevRange.soFar
+                  ? w.vsMonthSoFar(monthOnly.format(atNoon(prevRange.from)), Number(prevRange.to.slice(8)))
+                  : w.vsMonth(monthOnly.format(atNoon(prevRange.from)))}
+              </p>
             )}
           </div>
+
+          {month ? (
+            /* How regular was I? The month as a calendar, one row per week. */
+            <MonthCalendar
+              from={from}
+              to={to}
+              today={today}
+              sessions={data.sessions}
+              records={data.records}
+              plannedPerWeek={data.plannedPerWeek}
+              onWeek={(monday) => go({ d: monday })}
+            />
+          ) : (
+            /* What did I do? One row per session, a tap opens it. */
+            <div className="rounded-3xl bg-neutral-50 px-4 py-3">
+              <p className="text-[11px] font-bold tracking-wider text-accent-600 uppercase">{w.sessionsTitle}</p>
+              {data.sessions.length === 0 ? <p className="py-2 text-sm text-neutral-500">{w.noSessions}</p> : <SessionList sessions={data.sessions} />}
+            </div>
+          )}
 
           {/* What did I train? Sets per muscle against the usual weekly range. */}
           {muscles.length > 0 && (
             <div className="space-y-2 rounded-3xl bg-neutral-50 px-4 py-3">
-              <p className="text-[11px] font-bold tracking-wider text-accent-600 uppercase">{w.muscles}</p>
+              <p className="text-[11px] font-bold tracking-wider text-accent-600 uppercase">
+                {w.muscles}
+                {month && <span className="font-semibold text-neutral-500"> · {w.perWeek}</span>}
+              </p>
               <ul className="space-y-1.5">
                 {muscles.map(([m, n]) => (
                   <li key={m} className="flex items-center gap-2 text-sm">
@@ -115,14 +209,17 @@ function Progress() {
                   </li>
                 ))}
               </ul>
-              <p className="text-[11px] text-neutral-500">{w.musclesHint(SETS_GOAL, SETS_FULL)}</p>
+              <p className="text-[11px] text-neutral-500">{month ? w.musclesHintMonth(SETS_GOAL, SETS_FULL) : w.musclesHint(SETS_GOAL, SETS_FULL)}</p>
             </div>
           )}
 
-          {/* Did I get stronger? Only the lifts that beat every earlier best this week. */}
+          {/* Did I get stronger? Only the lifts that beat every earlier best in the period. */}
           {data.records.length > 0 && (
             <div className="rounded-3xl bg-neutral-50 px-4 py-3">
-              <p className="text-[11px] font-bold tracking-wider text-accent-600 uppercase">{w.records}</p>
+              <p className="text-[11px] font-bold tracking-wider text-accent-600 uppercase">
+                {w.records}
+                {month && <span className="font-semibold text-neutral-500"> · {w.inMonth(data.records.length)}</span>}
+              </p>
               <ul className="divide-y divide-neutral-200">
                 {data.records.map((r) => (
                   <li key={r.exerciseId} className="flex items-baseline justify-between gap-3 py-2 text-sm">
@@ -131,9 +228,11 @@ function Progress() {
                       <b className="font-semibold">
                         {r.reps} × {r.loadKg.toLocaleString(intl)} kg
                       </b>
-                      {r.previous && (
+                      {(month || r.previous) && (
                         <span className="block text-[11px] text-neutral-500">
-                          {w.before(`${r.previous.reps} × ${r.previous.loadKg.toLocaleString(intl)} kg`)}
+                          {[month ? shortDate(r.date) : null, r.previous ? w.before(`${r.previous.reps} × ${r.previous.loadKg.toLocaleString(intl)} kg`) : null]
+                            .filter(Boolean)
+                            .join(' · ')}
                         </span>
                       )}
                     </span>
@@ -147,3 +246,6 @@ function Progress() {
     </section>
   )
 }
+
+const Delta = ({ children }: { children: ReactNode }) =>
+  children ? <p className="mt-0.5 text-[11px] font-semibold whitespace-nowrap tabular-nums">{children}</p> : null
