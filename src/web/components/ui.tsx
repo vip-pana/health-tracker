@@ -99,20 +99,29 @@ export function Segmented<T extends string>({ value, options, onChange }: { valu
 }
 
 /*
-  A compact choice for a page's header: a pill with the current option and a chevron, opening the
-  app's own menu under it (not the native <select>, whose iOS wheel needs "Fine" to close). A tap on
-  an option picks it and closes; a tap outside or Escape just closes.
+  A compact choice: a pill with the current option and a chevron, opening the app's own menu (not the
+  native <select>, whose iOS wheel needs "Fine" to close). A tap on an option picks it and closes; a
+  tap outside or Escape just closes. `up`: the menu opens above, left-aligned (a pill at the bottom of
+  a card, where a menu below would cover the button or go under the bottom bar); otherwise below,
+  right-aligned (a page header). `icon` goes before the value, an option's `detail` (e.g. "~40′") at
+  its right in the menu.
 */
-export function PillSelect<T extends string>({
+export function PillSelect<T extends string | number>({
   value,
   options,
   onChange,
   label,
+  icon,
+  up,
+  size = 'md',
 }: {
   value: T
-  options: { value: T; label: string }[]
+  options: { value: T; label: string; detail?: string }[]
   onChange: (v: T) => void
   label: string
+  icon?: ReactNode
+  up?: boolean
+  size?: 'sm' | 'md'
 }) {
   const [open, setOpen] = useState(false)
   const root = useRef<HTMLDivElement>(null)
@@ -137,10 +146,12 @@ export function PillSelect<T extends string>({
         aria-label={`${label}: ${current?.label ?? ''}`}
         onClick={() => setOpen(!open)}
         className={cx(
-          'flex items-center gap-1.5 rounded-full bg-neutral-100 py-2 pr-3 pl-3.5 text-sm font-semibold transition',
+          'flex items-center rounded-full bg-neutral-100 font-semibold transition',
+          size === 'sm' ? 'gap-1 py-1.5 pr-2.5 pl-2 text-[13px]' : 'gap-1.5 py-2 pr-3 pl-3.5 text-sm',
           open && 'ring-2 ring-neutral-900 ring-inset',
         )}
       >
+        {icon && <span className="text-neutral-500 [&>svg]:size-4">{icon}</span>}
         {current?.label}
         <IconChevronDown className={cx('size-3.5 text-neutral-500 transition', open && 'rotate-180')} />
       </button>
@@ -148,7 +159,10 @@ export function PillSelect<T extends string>({
         <ul
           role="listbox"
           aria-label={label}
-          className="absolute top-full right-0 z-20 mt-2 w-44 rounded-2xl bg-neutral-50 p-1.5 shadow-xl ring-1 ring-neutral-200"
+          className={cx(
+            'absolute z-20 w-44 rounded-2xl bg-neutral-50 p-1.5 shadow-xl ring-1 ring-neutral-200',
+            up ? 'bottom-full left-0 mb-2' : 'top-full right-0 mt-2',
+          )}
         >
           {options.map((o) => (
             <li key={o.value} role="option" aria-selected={o.value === value}>
@@ -159,16 +173,15 @@ export function PillSelect<T extends string>({
                   if (o.value !== value) onChange(o.value)
                 }}
                 className={cx(
-                  'flex w-full items-center justify-between rounded-xl px-3 py-2.5 text-left text-sm font-semibold transition active:bg-neutral-100',
+                  'flex w-full items-center gap-2 rounded-xl px-3 py-2.5 text-left text-sm font-semibold transition active:bg-neutral-100',
                   o.value === value && 'bg-neutral-100',
                 )}
               >
-                {o.label}
-                {o.value === value && (
-                  <span className="font-extrabold text-accent-600" aria-hidden>
-                    ✓
-                  </span>
-                )}
+                <span className="flex-1">{o.label}</span>
+                {o.detail && <span className="text-xs font-medium text-neutral-500 tabular-nums">{o.detail}</span>}
+                <span className="w-3 font-extrabold text-accent-600" aria-hidden>
+                  {o.value === value ? '✓' : ''}
+                </span>
               </button>
             </li>
           ))}

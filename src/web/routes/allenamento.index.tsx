@@ -8,11 +8,11 @@ import { useFadeBelow } from '@/web/lib/fade'
 import { useSwipe } from '@/web/lib/swipe'
 import { buzz } from '@/web/lib/haptics'
 import { PagerSkeleton, Screen } from '@/web/components/Pager'
-import { Button, Metric } from '@/web/components/ui'
+import { Button, Metric, PillSelect } from '@/web/components/ui'
 import { Effort } from '@/web/components/Effort'
 import { LEVELS, activityOf, inLevel, type Level, type Place } from '@/shared/training'
 import { ExerciseThumb } from '@/web/components/ExerciseMedia'
-import { ActivityIcon, IconDumbbell } from '@/web/components/icons'
+import { ActivityIcon, IconClock, IconDumbbell, IconPin } from '@/web/components/icons'
 import { Sheet } from '@/web/components/Sheet'
 import { LogActivity } from '@/web/components/LogActivity'
 import { todayISO } from '@/web/lib/diary'
@@ -349,15 +349,7 @@ function Plan({ data, date }: { data: TrainingToday; date: string }) {
     const level = edit?.level ?? (fatigue ? 1 : (lastLevel ?? baseLevel))
     const lastPlace = last?.place && (places as string[]).includes(last.place) ? (last.place as Place) : null
     const place = edit?.place ?? lastPlace ?? gym
-    const why =
-      edit?.level || edit?.place
-        ? null
-        : fatigue && lastLevel && lastLevel > 1
-          ? w.shortForFatigue
-          : last
-            ? w.asLastTime(new Date(`${last.date}T12:00`).toLocaleDateString(intl, { day: 'numeric', month: 'short' }))
-            : null
-    return { level, place, why }
+    return { level, place }
   }
   const edit = (d: ProgramDay, change: { level?: Level; place?: Place }) => setEdits((e) => ({ ...e, [d.id]: { ...e[d.id], ...change } }))
   const today = weekdayOf(date)
@@ -502,6 +494,7 @@ function Plan({ data, date }: { data: TrainingToday; date: string }) {
             places={places as Place[]}
             onPlace={(place) => edit(day, { place })}
             minutes={estimates[day.id]?.[setupOf(day).level]}
+            levelMinutes={estimates[day.id]}
             startLabel={startLabel(day)}
             onStart={() => begin(day)}
             disabled={start.isPending}
@@ -602,8 +595,8 @@ function DayCard({
   place,
   places,
   onPlace,
-  why,
   minutes,
+  levelMinutes,
   startLabel,
   onStart,
   disabled,
@@ -615,9 +608,9 @@ function DayCard({
   place: Place | null
   places: Place[]
   onPlace: (place: Place) => void
-  // Where the version and place come from ("come l'ultima volta · 25 nov"), null when picked here.
-  why: string | null
   minutes?: number
+  // Estimated minutes of each version, shown in the version menu.
+  levelMinutes?: Partial<Record<Level, number>>
   startLabel: string
   onStart: () => void
   disabled?: boolean
@@ -641,7 +634,8 @@ function DayCard({
   const meta = [label, rows.length && w.exercises(kept.length), minutes && `~${minutes}′`].filter(Boolean).join(' · ')
   const routineLine = routines && w.routines(routineMinutes(routines.warmup), routineMinutes(routines.cooldown))
   const [all, setAll] = useState(false)
-  const [editing, setEditing] = useState(false)
+  // The minutes of each version in its menu, only when they tell the versions apart.
+  const showMinutes = !!levelMinutes && LEVELS.every((l) => levelMinutes[l.value]) && new Set(LEVELS.map((l) => levelMinutes[l.value])).size > 1
   const [exerciseList, exerciseFade] = useFadeBelow<HTMLDivElement>(`${day.id}-${level}-${place}`)
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-3 rounded-3xl bg-neutral-50 p-5 ring-1 ring-accent-200">
@@ -686,26 +680,33 @@ function DayCard({
       ) : (
         <p className="min-h-0 flex-1 text-sm text-neutral-500">{w.noExercises}</p>
       )}
-      {/* How long and where: as last time, so usually just one quiet line; "Modifica" opens the switches. */}
-      {editing ? (
-        <div className="-my-1 flex flex-wrap items-center gap-2">
-          <MiniSwitch value={level} options={LEVELS.map((l) => ({ value: l.value, label: t.labels.levels[l.value] }))} onChange={onLevel} />
-          {places.length > 1 && place && <MiniSwitch value={place} options={places.map((p) => ({ value: p, label: t.labels.places[p] }))} onChange={onPlace} />}
-          <button type="button" className="hit ml-auto py-1 text-xs font-semibold text-accent-700" onClick={() => setEditing(false)}>
-            {t.common.done}
-          </button>
-        </div>
-      ) : (
-        <div className="-my-1 flex items-center gap-2 text-xs">
-          <span className="shrink-0 font-semibold text-neutral-900">
-            {[t.labels.levels[level], place && places.length > 1 && t.labels.places[place]].filter(Boolean).join(' · ')}
-          </span>
-          {why && <span className="min-w-0 truncate text-neutral-500">{why}</span>}
-          <button type="button" className="hit ml-auto shrink-0 py-1 font-semibold text-neutral-600" onClick={() => setEditing(true)}>
-            {t.common.edit}
-          </button>
-        </div>
-      )}
+      {/* How long and where: as last time unless changed here; each pill opens its menu upwards. */}
+      <div className="-my-1 flex items-center gap-2">
+        <PillSelect<Level>
+          size="sm"
+          up
+          icon={<IconClock />}
+          label={w.version}
+          value={level}
+          options={LEVELS.map((l) => ({
+            value: l.value,
+            label: t.labels.levels[l.value],
+            detail: showMinutes ? `~${levelMinutes![l.value]}′` : undefined,
+          }))}
+          onChange={onLevel}
+        />
+        {places.length > 1 && place && (
+          <PillSelect<Place>
+            size="sm"
+            up
+            icon={<IconPin />}
+            label={w.place}
+            value={place}
+            options={places.map((p) => ({ value: p, label: t.labels.places[p] }))}
+            onChange={onPlace}
+          />
+        )}
+      </div>
       <Button className="w-full py-4 text-base" disabled={disabled || !rows.length} onClick={onStart}>
         {startLabel}
       </Button>
@@ -744,25 +745,6 @@ function DayCard({
           {routineLine && <p className="text-xs text-neutral-500">{routineLine}</p>}
         </Sheet>
       )}
-    </div>
-  )
-}
-
-// A small segmented switch that fits inside a card.
-function MiniSwitch<T extends string | number>({ value, options, onChange }: { value: T; options: { value: T; label: string }[]; onChange: (v: T) => void }) {
-  return (
-    <div className="flex rounded-full bg-neutral-100 p-0.5">
-      {options.map((o) => (
-        <button
-          key={o.value}
-          type="button"
-          aria-pressed={o.value === value}
-          onClick={() => onChange(o.value)}
-          className={`hit rounded-full px-2 py-1 text-[11px] font-bold uppercase ${o.value === value ? 'bg-neutral-900 text-neutral-50' : 'text-neutral-600'}`}
-        >
-          {o.label}
-        </button>
-      ))}
     </div>
   )
 }
