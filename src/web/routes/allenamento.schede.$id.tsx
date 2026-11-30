@@ -184,7 +184,8 @@ function ProgramView({ full }: { full: FullProgram }) {
       {editing?.kind === 'day' && (
         <DaySheet
           day={days[editing.day]!}
-          taken={days.flatMap((d, i) => (i !== editing.day && d.weekday ? [d.weekday] : []))}
+          letter={letter(editing.day)}
+          taken={days.flatMap((d, i) => (i !== editing.day && d.weekday ? [{ weekday: d.weekday, letter: letter(i), name: d.name }] : []))}
           canRemove={days.length > 1}
           pending={save.isPending}
           onClose={close}
@@ -741,6 +742,7 @@ function AddSheet({ day, onClose, onPick }: { day: ProgramDay; onClose: () => vo
 
 function DaySheet({
   day,
+  letter: own,
   taken,
   canRemove,
   pending,
@@ -749,8 +751,9 @@ function DaySheet({
   onRemove,
 }: {
   day: ProgramDay
-  // Weekdays other days of the program already have: still allowed, shown faded.
-  taken: number[]
+  letter: string
+  // Weekdays the other days of the program already have: still allowed, but said plainly.
+  taken: { weekday: number; letter: string; name: string }[]
   canRemove: boolean
   pending: boolean
   onClose: () => void
@@ -759,6 +762,7 @@ function DaySheet({
 }) {
   const [name, setName] = useState(day.name)
   const [weekday, setWeekday] = useState<number | null>(day.weekday)
+  const clash = taken.find((d) => d.weekday === weekday)
   return (
     <Sheet title={w.day} onClose={onClose}>
       <label className="block">
@@ -767,19 +771,49 @@ function DaySheet({
       </label>
       <div>
         <Caption>{w.suggestedDay}</Caption>
-        <div className="flex flex-wrap gap-1.5">
+        {/* The week as on top of the page: this day in the accent, the other days of the program tinted with
+            their letter, free weekdays empty; under it, which days are taken and by what. */}
+        <div className="grid grid-cols-7 gap-1">
+          {[1, 2, 3, 4, 5, 6, 7].map((n) => {
+            const other = taken.find((d) => d.weekday === n)
+            const on = weekday === n
+            return (
+              <button
+                key={n}
+                type="button"
+                aria-pressed={on}
+                aria-label={`${weekdayName(n)}: ${other ? w.takenBy(other.name) : w.free}`}
+                onClick={() => setWeekday(on ? null : n)}
+                className={`flex flex-col items-center rounded-xl pt-1.5 pb-1 text-[10px] font-bold tracking-wide uppercase transition ${
+                  on
+                    ? `bg-accent-600 text-white ${other ? 'ring-2 ring-amber-500 ring-offset-2 ring-offset-neutral-50' : ''}`
+                    : other
+                      ? 'bg-accent-100 text-accent-700'
+                      : 'bg-neutral-100 text-neutral-500'
+                }`}
+              >
+                {weekdayName(n, 'short').replace('.', '')}
+                <span className="font-display text-lg leading-tight font-extrabold">
+                  {on && other ? `${own}+${other.letter}` : on ? own : other ? other.letter : '–'}
+                </span>
+              </button>
+            )
+          })}
+        </div>
+        <div className="mt-2">
           <Choice on={weekday === null} onClick={() => setWeekday(null)}>
             {w.anyDay}
           </Choice>
-          {[1, 2, 3, 4, 5, 6, 7].map((n) => (
-            <span key={n} className={taken.includes(n) && weekday !== n ? 'opacity-50' : ''}>
-              <Choice on={weekday === n} onClick={() => setWeekday(n)}>
-                {weekdayName(n, 'short')}
-              </Choice>
-            </span>
-          ))}
         </div>
-        {weekday && taken.includes(weekday) && <p className="mt-1 text-xs text-amber-600">{w.weekdayTaken}</p>}
+        {clash ? (
+          <p className="mt-2 text-xs font-medium text-amber-600">{w.weekdayTaken(weekdayName(clash.weekday), clash.name)}</p>
+        ) : (
+          taken.length > 0 && (
+            <p className="mt-2 text-xs text-neutral-500">
+              {w.takenList(taken.map((d) => `${weekdayName(d.weekday, 'short').replace('.', '')} ${d.letter}`).join(', '))}
+            </p>
+          )
+        )}
       </div>
       <Button className="w-full" disabled={pending || !name.trim()} onClick={() => void onSave({ name: name.trim(), weekday }).catch(() => {})}>
         {t.common.save}
