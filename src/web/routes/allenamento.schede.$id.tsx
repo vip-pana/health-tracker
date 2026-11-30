@@ -498,17 +498,15 @@ function Caption({ children, aside }: { children: ReactNode; aside?: ReactNode }
   )
 }
 
-function Choice({ on, onClick, children }: { on: boolean; onClick: () => void; children: ReactNode }) {
+function Choice({ on, onClick, wide, children }: { on: boolean; onClick: () => void; wide?: boolean; children: ReactNode }) {
+  // `wide`: the chips share the whole row (one column each).
+  const size = wide ? 'px-1 py-2' : 'px-3 py-1.5'
   return (
     <button
       type="button"
       aria-pressed={on}
       onClick={onClick}
-      className={
-        on
-          ? 'rounded-full bg-accent-600 px-3 py-1.5 text-xs font-bold text-white'
-          : 'rounded-full bg-neutral-100 px-3 py-1.5 text-xs font-semibold text-neutral-600'
-      }
+      className={`rounded-full text-xs whitespace-nowrap ${size} ${on ? 'bg-accent-600 font-bold text-white' : 'bg-neutral-100 font-semibold text-neutral-600'}`}
     >
       {children}
     </button>
@@ -668,10 +666,11 @@ function ExerciseSheet({
               </div>
               <div>
                 <Caption>{w.rest}</Caption>
-                <div className="flex flex-wrap gap-1.5">
+                <div className="grid auto-cols-fr grid-flow-col gap-1.5">
                   {RESTS.map((s) => (
                     <Choice
                       key={s}
+                      wide
                       on={!customRest && n('restSec') === s}
                       onClick={() => {
                         setCustomRest(false)
@@ -681,7 +680,7 @@ function ExerciseSheet({
                       {restText(s)}
                     </Choice>
                   ))}
-                  <Choice on={customRest} onClick={() => setCustomRest(true)}>
+                  <Choice wide on={customRest} onClick={() => setCustomRest(true)}>
                     {w.restOther}
                   </Choice>
                 </div>
