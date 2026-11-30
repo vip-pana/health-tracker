@@ -86,10 +86,16 @@ function ProgramView({ full }: { full: FullProgram }) {
   const index = selected == null ? 0 : Math.min(selected, days.length - 1)
   const day = days[index]!
 
+  // While the program card is being edited its name is a field in the card: the page title would say it twice.
+  const [editingProgram, setEditingProgram] = useState(false)
+  const pick = (i: number | null) => {
+    setEditingProgram(false)
+    setSelected(i)
+  }
   const addDay = (weekday: number | null) =>
     apply(
       (p) => ({ ...p, days: [...p.days, { id: null, name: w.dayName(letter(p.days.length)), weekday, exercises: [] }] }),
-      () => setSelected(days.length),
+      () => pick(days.length),
     ).catch(() => {})
   const finishOrder = () => {
     const changed = order && order.some((n, i) => n !== i)
@@ -102,13 +108,20 @@ function ProgramView({ full }: { full: FullProgram }) {
   }
 
   return (
-    <Screen title={program.name}>
+    <Screen title={program.name} hideTitle={editingProgram}>
       <Link to="/allenamento/schede" className="hit -mt-1 self-start text-[11px] font-bold tracking-wider text-neutral-500 uppercase">
         {w.back}
       </Link>
-      <DayStrip days={days} selected={selected == null ? null : index} onSelect={setSelected} onAdd={addDay} disabled={!!order || save.isPending} />
+      <DayStrip days={days} selected={selected == null ? null : index} onSelect={pick} onAdd={addDay} disabled={!!order || save.isPending} />
       {selected == null ? (
-        <ProgramCard key={program.id} full={full} onDay={setSelected} onAskCoach={() => askCoach(w.askProgram(program.name))} />
+        <ProgramCard
+          key={program.id}
+          full={full}
+          editing={editingProgram}
+          onEditing={setEditingProgram}
+          onDay={pick}
+          onAskCoach={() => askCoach(w.askProgram(program.name))}
+        />
       ) : order ? (
         <ReorderCard day={day} order={order} onOrder={setOrder} onDone={finishOrder} pending={save.isPending} />
       ) : (
@@ -314,12 +327,24 @@ function AskCoach({ programId, text, label = w.askCoach }: { programId: number; 
   notes, which scroll inside the card. "Modifica" turns the same card into fields; at the bottom
   "Rendi attiva" and "Elimina scheda".
 */
-function ProgramCard({ full, onDay, onAskCoach }: { full: FullProgram; onDay: (i: number) => void; onAskCoach: () => void }) {
-  const [editing, setEditing] = useState(false)
+function ProgramCard({
+  full,
+  editing,
+  onEditing,
+  onDay,
+  onAskCoach,
+}: {
+  full: FullProgram
+  // Kept by the page, which hides its title meanwhile (the name is then a field here).
+  editing: boolean
+  onEditing: (editing: boolean) => void
+  onDay: (i: number) => void
+  onAskCoach: () => void
+}) {
   return editing ? (
-    <ProgramEdit full={full} onDone={() => setEditing(false)} />
+    <ProgramEdit full={full} onDone={() => onEditing(false)} />
   ) : (
-    <ProgramRead full={full} onDay={onDay} onEdit={() => setEditing(true)} onAskCoach={onAskCoach} />
+    <ProgramRead full={full} onDay={onDay} onEdit={() => onEditing(true)} onAskCoach={onAskCoach} />
   )
 }
 
