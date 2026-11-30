@@ -3,7 +3,7 @@ import { useState, type Dispatch, type PointerEvent, type ReactNode, type SetSta
 import { ask } from '@/web/components/Confirm'
 import { ExerciseThumb } from '@/web/components/ExerciseMedia'
 import { ExercisePicker } from '@/web/components/ExercisePicker'
-import { IconClock, IconDumbbell, IconList, IconPencil, IconSparkle } from '@/web/components/icons'
+import { IconClock, IconDumbbell, IconList, IconPencil, IconSparkle, IconTrash } from '@/web/components/icons'
 import { Screen } from '@/web/components/Pager'
 import { Sheet } from '@/web/components/Sheet'
 import { RangeStepper, Stepper } from '@/web/components/Stepper'
@@ -120,6 +120,14 @@ function ProgramView({ full }: { full: FullProgram }) {
           onAdd={() => setEditing({ kind: 'add', day: index })}
           onEditDay={() => setEditing({ kind: 'day', day: index })}
           onAskCoach={() => askCoach(w.askDay(program.name, day.name))}
+          onRemove={
+            days.length > 1
+              ? () =>
+                  void ask(w.deleteDay(day.name), { message: w.sessionsStay }).then(
+                    (ok) => void (ok && apply((p) => ({ ...p, days: p.days.filter((_, i) => i !== index) })).then(() => setSelected(null))),
+                  )
+              : undefined
+          }
           onReorder={() => setOrder(day.exercises.map((_, i) => i))}
         />
       )}
@@ -167,15 +175,9 @@ function ProgramView({ full }: { full: FullProgram }) {
           day={days[editing.day]!}
           letter={letter(editing.day)}
           taken={days.flatMap((d, i) => (i !== editing.day && d.weekday ? [{ weekday: d.weekday, letter: letter(i), name: d.name }] : []))}
-          canRemove={days.length > 1}
           pending={save.isPending}
           onClose={close}
           onSave={(patch) => changeDay(editing.day, (d) => ({ ...d, ...patch }))}
-          onRemove={() =>
-            ask(w.deleteDay(days[editing.day]!.name), { message: w.sessionsStay }).then(
-              (ok) => void (ok && apply((p) => ({ ...p, days: p.days.filter((_, i) => i !== editing.day) })).then(() => setSelected(null))),
-            )
-          }
         />
       )}
     </Screen>
@@ -257,7 +259,8 @@ function DayStrip({
 
 /*
   The "⋯" of the program card and of a day card: two ways to change it, side by side, so "Modifica" is
-  not taken for the only one (or for a text form): by hand, or by telling the coach in words.
+  not taken for the only one (or for a text form): by hand, or by telling the coach in words; and,
+  apart at the bottom, deleting it (asks first).
 */
 function EditMenu({
   edit,
@@ -265,12 +268,15 @@ function EditMenu({
   coachHint,
   onEdit,
   onAskCoach,
+  remove,
 }: {
   edit: string
   editHint: string
   coachHint: string
   onEdit: () => void
   onAskCoach: () => void
+  // Absent when it can't be deleted (the only day of a program).
+  remove?: { label: string; onSelect: () => void }
 }) {
   return (
     <ActionMenu
@@ -278,6 +284,7 @@ function EditMenu({
       items={[
         { label: edit, hint: editHint, icon: <IconPencil />, onSelect: onEdit },
         { label: w.editWithCoach, hint: coachHint, icon: <IconSparkle />, onSelect: onAskCoach },
+        ...(remove ? [{ ...remove, icon: <IconTrash />, danger: true }] : []),
       ]}
     />
   )
@@ -341,7 +348,23 @@ function ProgramRead({ full, onDay, onEdit, onAskCoach }: { full: FullProgram; o
           <p className="truncate text-[11px] font-bold tracking-wider text-accent-600 uppercase">{meta}</p>
           <p className="line-clamp-2 font-display text-3xl leading-none font-extrabold uppercase short:text-2xl">{program.goal || w.programCard}</p>
         </div>
-        <EditMenu edit={w.editProgram} editHint={w.editProgramHint} coachHint={w.coachProgramHint} onEdit={onEdit} onAskCoach={onAskCoach} />
+        <EditMenu
+          edit={w.editProgram}
+          editHint={w.editProgramHint}
+          coachHint={w.coachProgramHint}
+          onEdit={onEdit}
+          onAskCoach={onAskCoach}
+          remove={{
+            label: w.deleteProgramButton,
+            onSelect: () =>
+              void ask(w.deleteProgram(program.name), { message: w.sessionsDoneStay }).then((ok) => {
+                if (!ok) return
+                // Leave first: refetching a program that no longer exists would retry for seconds.
+                void navigate({ to: '/allenamento/schede', replace: true })
+                remove.mutate(program.id)
+              }),
+          }}
+        />
       </div>
       <div ref={body} className="no-scrollbar min-h-0 flex-1 space-y-4 overflow-y-auto" style={fade}>
         <ul className="divide-y divide-neutral-200">
@@ -373,33 +396,17 @@ function ProgramRead({ full, onDay, onEdit, onAskCoach }: { full: FullProgram; o
           </div>
         )}
       </div>
-      <div className="flex items-center gap-2">
-        {!program.isActive && (
-          <Button
-            variant="secondary"
-            className="flex-1 short:py-2.5"
-            disabled={activate.isPending}
-            onClick={() => void activate.mutateAsync(program.id).catch(() => {})}
-          >
-            {w.makeActive}
-          </Button>
-        )}
-        <button
-          type="button"
-          className={`py-2 text-sm text-red-600 ${program.isActive ? 'w-full text-center' : 'shrink-0 px-2'}`}
-          disabled={remove.isPending}
-          onClick={() =>
-            ask(w.deleteProgram(program.name), { message: w.sessionsDoneStay }).then((ok) => {
-              if (!ok) return
-              // Leave first: refetching a program that no longer exists would retry for seconds.
-              void navigate({ to: '/allenamento/schede', replace: true })
-              remove.mutate(program.id)
-            })
-          }
+      {/* Elimina scheda is in the ⋯; here only what a program not in use needs. */}
+      {!program.isActive && (
+        <Button
+          variant="secondary"
+          className="w-full short:py-2.5"
+          disabled={activate.isPending}
+          onClick={() => void activate.mutateAsync(program.id).catch(() => {})}
         >
-          {w.deleteProgramButton}
-        </button>
-      </div>
+          {w.makeActive}
+        </Button>
+      )}
     </div>
   )
 }
@@ -465,6 +472,7 @@ function DayCard({
   onAdd,
   onEditDay,
   onAskCoach,
+  onRemove,
   onReorder,
 }: {
   day: ProgramDay
@@ -474,6 +482,8 @@ function DayCard({
   onAdd: () => void
   onEditDay: () => void
   onAskCoach: () => void
+  // Absent for the only day of the program.
+  onRemove?: () => void
   onReorder: () => void
 }) {
   // On short screens the exercises scroll above the buttons: the bottom edge fades while some are hidden.
@@ -500,7 +510,14 @@ function DayCard({
           options={LEVELS.map((l) => ({ value: l.value, label: t.labels.levels[l.value], detail: showMinutes ? `~${minutes[l.value]}′` : undefined }))}
           onChange={onLevel}
         />
-        <EditMenu edit={w.editDay} editHint={w.editDayHint} coachHint={w.coachDayHint} onEdit={onEditDay} onAskCoach={onAskCoach} />
+        <EditMenu
+          edit={w.editDay}
+          editHint={w.editDayHint}
+          coachHint={w.coachDayHint}
+          onEdit={onEditDay}
+          onAskCoach={onAskCoach}
+          remove={onRemove && { label: w.deleteDayButton, onSelect: onRemove }}
+        />
       </div>
       <div className="min-w-0">
         <p className="truncate text-[11px] font-bold tracking-wider text-accent-600 uppercase">{meta}</p>
@@ -1031,11 +1048,9 @@ function DaySheet({
   day,
   letter: own,
   taken,
-  canRemove,
   pending,
   onClose,
   onSave,
-  onRemove,
 }: {
   // "Chiedi al coach" for which weekday to put this day on.
   askWeekday: ReactNode
@@ -1043,11 +1058,9 @@ function DaySheet({
   letter: string
   // Weekdays the other days of the program already have: still allowed, but said plainly.
   taken: { weekday: number; letter: string; name: string }[]
-  canRemove: boolean
   pending: boolean
   onClose: () => void
   onSave: (patch: { name: string; weekday: number | null }) => Promise<unknown>
-  onRemove: () => void
 }) {
   const [name, setName] = useState(day.name)
   const [weekday, setWeekday] = useState<number | null>(day.weekday)
@@ -1102,11 +1115,6 @@ function DaySheet({
       <Button className="w-full" disabled={pending || !name.trim()} onClick={() => void onSave({ name: name.trim(), weekday }).catch(() => {})}>
         {t.common.save}
       </Button>
-      {canRemove && (
-        <button type="button" className="w-full py-1 text-center text-sm text-red-600" disabled={pending} onClick={onRemove}>
-          {w.deleteDayButton}
-        </button>
-      )}
     </Sheet>
   )
 }

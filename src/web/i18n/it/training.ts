@@ -317,7 +317,7 @@ export const training = {
     name: 'Nome',
     suggestedDay: 'Giorno suggerito',
     anyDay: 'Qualsiasi (a rotazione)',
-    deleteDayButton: 'Elimina giorno',
+    deleteDayButton: 'Elimina giornata',
     goal: 'Obiettivo',
     goalPlaceholder: 'es. forza + 10 km',
     weeks: 'Settimane',

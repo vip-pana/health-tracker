@@ -197,7 +197,8 @@ export function PillSelect<T extends string | number>({
   "⋯": a round button opening the app's menu of actions for one thing (below it, right-aligned, as
   PillSelect). A tap on an action runs it and closes; a tap outside or Escape just closes. Each action
   can have an icon and a line under it that says what it does, so a choice like "Modifica" and
-  "Modifica con il coach" reads as two different ways and not as a text field to fill.
+  "Modifica con il coach" reads as two different ways and not as a text field to fill; `danger`
+  actions (Elimina) are red and set apart at the bottom.
 */
 export function ActionMenu({
   label,
@@ -240,8 +241,9 @@ export function ActionMenu({
           aria-label={label}
           className="absolute top-full right-0 z-20 mt-2 w-60 rounded-2xl bg-neutral-50 p-1.5 shadow-xl ring-1 ring-neutral-200"
         >
-          {items.map((item) => (
-            <li key={item.label} role="none">
+          {items.map((item, i) => (
+            // A destructive action comes last, under a line.
+            <li key={item.label} role="none" className={cx(item.danger && !items[i - 1]?.danger && 'mt-1 border-t border-neutral-200 pt-1')}>
               <button
                 type="button"
                 role="menuitem"
