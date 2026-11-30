@@ -108,16 +108,8 @@ function ProgramView({ full }: { full: FullProgram }) {
     <Screen
       title={program.name}
       action={
-        order ? (
-          <button
-            type="button"
-            disabled={save.isPending}
-            onClick={finishOrder}
-            className="hit shrink-0 rounded-full bg-accent-600 px-4 py-2 text-xs font-bold tracking-wide text-white uppercase"
-          >
-            {w.done}
-          </button>
-        ) : (
+        // While reordering, "Fatto" is at the bottom of the card and nothing else is up here.
+        order ? null : (
           // Name, goal, weeks and notes have a page of their own (read, then "Modifica"): in a sheet the notes were unreadable.
           <Link
             to="/allenamento/schede/$id/dettagli"
@@ -137,7 +129,7 @@ function ProgramView({ full }: { full: FullProgram }) {
       </div>
       <DayStrip days={days} selected={index} onSelect={setSelected} onAdd={addDay} disabled={!!order || save.isPending} />
       {order ? (
-        <ReorderCard day={day} order={order} onOrder={setOrder} />
+        <ReorderCard day={day} order={order} onOrder={setOrder} onDone={finishOrder} pending={save.isPending} />
       ) : (
         <DayCard
           day={day}
@@ -389,9 +381,22 @@ function entryDetail(entry: ReturnType<typeof programEntries<Entry>>[number]): R
 
 /*
   "Ordina": every row of the day (all versions: the order is one), each with a handle to drag and
-  arrows for who doesn't drag (VoiceOver). The new order is kept here and saved with "Fatto".
+  arrows for who doesn't drag (VoiceOver). The new order is kept here and saved with "Fatto", at the
+  bottom of the card where the buttons of the day are.
 */
-function ReorderCard({ day, order, onOrder }: { day: ProgramDay; order: number[]; onOrder: Dispatch<SetStateAction<number[] | null>> }) {
+function ReorderCard({
+  day,
+  order,
+  onOrder,
+  onDone,
+  pending,
+}: {
+  day: ProgramDay
+  order: number[]
+  onOrder: Dispatch<SetStateAction<number[] | null>>
+  onDone: () => void
+  pending: boolean
+}) {
   const [drag, setDrag] = useState<{ at: number; y0: number; dy: number; h: number } | null>(null)
   const move = (from: number, to: number) =>
     onOrder((prev) => {
@@ -484,6 +489,9 @@ function ReorderCard({ day, order, onOrder }: { day: ProgramDay; order: number[]
           )
         })}
       </ol>
+      <Button className="w-full short:py-2.5" disabled={pending} onClick={onDone}>
+        {w.done}
+      </Button>
     </div>
   )
 }
