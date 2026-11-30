@@ -1,5 +1,19 @@
 # Changelog
 
+## [1.41.0](https://github.com/vip-pana/health-tracker/compare/v1.40.0...v1.41.0) (2026-11-30)
+
+
+### Features
+
+* finished exercises, warm-up and cool-down turn into their result ([#121](https://github.com/vip-pana/health-tracker/issues/121)) ([7deafaa](https://github.com/vip-pana/health-tracker/commit/7deafaaf157c9ac5ffc62461e4842d0c1d92264e))
+* warm-up and cool-down look like the exercises, and show in the program ([#119](https://github.com/vip-pana/health-tracker/issues/119)) ([46f066e](https://github.com/vip-pana/health-tracker/commit/46f066eeaeba26f0cc7f7236269c54043bb97db1))
+
+
+### Bug Fixes
+
+* the program card is titled Panoramica, with the goal as a small line, instead of a big goal that read like the program's name again ([#118](https://github.com/vip-pana/health-tracker/issues/118)) ([fa31212](https://github.com/vip-pana/health-tracker/commit/fa31212f2266398862e37067e88fc25b8ca1c33e))
+* the warm-up countdown starts from 3, not 4: the clock was set when the card appeared, not when Inizia was tapped ([#120](https://github.com/vip-pana/health-tracker/issues/120)) ([9312881](https://github.com/vip-pana/health-tracker/commit/9312881cad9325c0c04956e7d11ace5502350ed2))
+
 ## [1.40.0](https://github.com/vip-pana/health-tracker/compare/v1.39.0...v1.40.0) (2026-11-30)
 
 
