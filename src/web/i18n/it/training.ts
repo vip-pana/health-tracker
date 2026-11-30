@@ -218,6 +218,7 @@ export const training = {
   programs: {
     title: 'Schede',
     new: 'Chiedi al coach',
+    askText: 'Preparami una nuova scheda di allenamento.',
     empty: 'Nessuna scheda: le prepara il coach. Tocca “Chiedi al coach”.',
     weeks: (n: number) => `${n} ${n === 1 ? 'settimana' : 'settimane'}`,
     fromCoach: 'dal Coach',
@@ -228,16 +229,6 @@ export const training = {
     others: 'Altre schede',
     all: 'Le tue schede',
     open: 'Apri la scheda',
-  },
-
-  // A new program, asked to the coach (components/AskProgram.tsx): the only way to make one.
-  askProgram: {
-    title: 'Nuova scheda',
-    intro: 'Le schede le prepara il coach, dal tuo profilo: giorni, minuti, luoghi, attrezzatura ed esperienza.',
-    wish: 'Cosa vuoi (facoltativo)',
-    wishPlaceholder: 'es. 3 giorni, solo a casa, più corsa',
-    ask: 'Chiedi la scheda',
-    after: 'Ci mette 2–3 minuti: la segui nella chat e la approvi quando è pronta.',
   },
 
   program: {

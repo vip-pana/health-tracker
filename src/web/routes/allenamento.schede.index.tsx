@@ -1,6 +1,4 @@
 import { Link, createFileRoute } from '@tanstack/react-router'
-import { useState } from 'react'
-import { AskProgramSheet } from '@/web/components/AskProgram'
 import { IconSparkle } from '@/web/components/icons'
 import { programsQuery, useActivateProgram, usePrograms, weekdayName } from '@/web/lib/training'
 import { Skeleton, SkeletonGroup } from '@/web/components/ui'
@@ -24,21 +22,20 @@ function Programs() {
   const { data, isLoading } = usePrograms()
   const active = data?.find((p) => p.isActive)
   const others = data?.filter((p) => !p.isActive) ?? []
-  const [asking, setAsking] = useState(false)
 
   return (
     <section className="space-y-3">
       <header className="flex items-center justify-between">
         <h1>{w.title}</h1>
-        {/* Programs come only from the coach: no program by hand. */}
-        <button
-          type="button"
-          onClick={() => setAsking(true)}
+        {/* Programs come only from the coach: the chat opens with the request already written. */}
+        <Link
+          to="/coach/chat"
+          search={{ testo: w.askText }}
           className="hit flex items-center gap-1.5 rounded-full bg-accent-600 px-4 py-2 text-xs font-bold tracking-wide text-white uppercase"
         >
           <IconSparkle className="size-4" />
           {w.new}
-        </button>
+        </Link>
       </header>
       {isLoading ? (
         <SkeletonGroup className="space-y-3">
@@ -53,7 +50,6 @@ function Programs() {
           {others.length > 0 && <OthersCard programs={others} title={active ? w.others : w.all} />}
         </>
       )}
-      {asking && <AskProgramSheet onClose={() => setAsking(false)} />}
     </section>
   )
 }

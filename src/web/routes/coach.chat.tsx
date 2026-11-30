@@ -26,7 +26,12 @@ import {
   type ReviewFacts,
 } from '@/web/lib/coach'
 
-export const Route = createFileRoute('/coach/chat')({ component: ChatPage })
+// `testo`: a message written for the user by the page that opened the chat (e.g. Schede → "Chiedi al
+// coach"): it waits in the box, to change or send.
+export const Route = createFileRoute('/coach/chat')({
+  validateSearch: (q: Record<string, unknown>): { testo?: string } => (typeof q.testo === 'string' && q.testo.trim() ? { testo: q.testo.slice(0, 1000) } : {}),
+  component: ChatPage,
+})
 
 // Things the coach can prepare, from the "+" menu. What is typed in the box goes along as the request.
 const ACTIONS: { action: ChatAction; label: string; hint: string }[] = (['revisione', 'piano_alimentare', 'scheda'] as const).map((action) => ({
@@ -46,7 +51,8 @@ function ChatPage() {
   const send = useSendMessage()
   const act = useChatAction()
   const clear = useClearChat()
-  const [text, setText] = useState('')
+  const { testo } = Route.useSearch()
+  const [text, setText] = useState(testo ?? '')
   const [menu, setMenu] = useState(false)
   const [history, setHistory] = useState(false)
   const list = useRef<HTMLDivElement>(null)
@@ -58,6 +64,15 @@ function ChatPage() {
   const ready = !!(status.data?.enabled && status.data.hasTargets)
   const error = send.error ?? act.error
   const voice = useVoiceTurns(send)
+
+  // A prefilled message: ready to send, caret at its end; then out of the address, so going back or reloading doesn't bring it again.
+  useEffect(() => {
+    if (!testo) return
+    const el = box.current
+    el?.focus()
+    el?.setSelectionRange(el.value.length, el.value.length)
+    void router.navigate({ to: '/coach/chat', search: {}, replace: true })
+  }, [testo, router])
 
   // Keep the newest message in view (also when the keyboard resizes the list).
   useEffect(() => {

@@ -212,6 +212,7 @@ export const training: typeof It = {
   programs: {
     title: 'Programs',
     new: 'Ask the coach',
+    askText: 'Make me a new training program.',
     empty: 'No programs: the coach makes them. Tap “Ask the coach”.',
     weeks: (n) => `${n} ${n === 1 ? 'week' : 'weeks'}`,
     fromCoach: 'by the Coach',
@@ -222,15 +223,6 @@ export const training: typeof It = {
     others: 'Other programs',
     all: 'Your programs',
     open: 'Open the program',
-  },
-
-  askProgram: {
-    title: 'New program',
-    intro: 'Programs are made by the coach, from your profile: days, minutes, places, equipment and experience.',
-    wish: 'What you want (optional)',
-    wishPlaceholder: 'e.g. 3 days, home only, more running',
-    ask: 'Ask for the program',
-    after: 'It takes 2–3 minutes: follow it in the chat and approve it when it is ready.',
   },
 
   program: {
