@@ -346,7 +346,13 @@ function ProgramRead({ full, onDay, onEdit, onAskCoach }: { full: FullProgram; o
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <p className="truncate text-[11px] font-bold tracking-wider text-accent-600 uppercase">{meta}</p>
-          <p className="line-clamp-2 font-display text-3xl leading-none font-extrabold uppercase short:text-2xl">{program.goal || w.programCard}</p>
+          {/* What this card is, not the program's name again (it is the page title right above). */}
+          <p className="font-display text-3xl leading-none font-extrabold uppercase short:text-2xl">{w.overview}</p>
+          {program.goal && (
+            <p className="mt-1 line-clamp-2 text-sm text-neutral-600">
+              <span className="font-semibold text-neutral-900">{w.goal}:</span> {program.goal}
+            </p>
+          )}
         </div>
         <EditMenu
           edit={w.editProgram}

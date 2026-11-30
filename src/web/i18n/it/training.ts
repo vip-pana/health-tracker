@@ -234,6 +234,7 @@ export const training = {
   program: {
     notFound: 'Scheda non trovata.',
     programChip: 'Scheda',
+    overview: 'Panoramica',
     programCard: 'La scheda',
     back: '← Schede',
     dayName: (letter: string) => `Giorno ${letter}`,
