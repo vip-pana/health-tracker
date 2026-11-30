@@ -160,6 +160,7 @@ function ProgramView({ full }: { full: FullProgram }) {
       {editing?.kind === 'day' && (
         <DaySheet
           ask={<AskCoach programId={program.id} text={w.askDay(program.name, days[editing.day]!.name)} wide />}
+          askWeekday={<AskCoach programId={program.id} text={w.askWeekday(program.name, days[editing.day]!.name)} label={w.askWeekdayLabel} />}
           day={days[editing.day]!}
           letter={letter(editing.day)}
           taken={days.flatMap((d, i) => (i !== editing.day && d.weekday ? [{ weekday: d.weekday, letter: letter(i), name: d.name }] : []))}
@@ -256,7 +257,7 @@ function DayStrip({
   saying what you are looking at, ready to finish ("…vorrei cambiare Military press: "), and tied to this
   program, so the change the coach offers edits it (approving the draft updates it, no copy).
 */
-function AskCoach({ programId, text, wide }: { programId: number; text: string; wide?: boolean }) {
+function AskCoach({ programId, text, wide, label = w.askCoach }: { programId: number; text: string; wide?: boolean; label?: string }) {
   return (
     <Link
       to="/coach/chat"
@@ -266,7 +267,7 @@ function AskCoach({ programId, text, wide }: { programId: number; text: string; 
       }`}
     >
       <IconSparkle className="size-4" />
-      {w.askCoach}
+      {label}
     </Link>
   )
 }
@@ -670,7 +671,7 @@ function ReorderCard({
 // Field caption: on one line, so fields side by side line up.
 function Caption({ children, aside }: { children: ReactNode; aside?: ReactNode }) {
   return (
-    <span className="mb-1 flex items-baseline justify-between gap-2">
+    <span className="mb-1 flex items-center justify-between gap-2">
       <span className="truncate text-[11px] font-semibold tracking-wider text-neutral-500 uppercase">{children}</span>
       {aside && <span className="shrink-0 text-xs text-neutral-500">{aside}</span>}
     </span>
@@ -997,6 +998,7 @@ function AddSheet({ day, onClose, onPick }: { day: ProgramDay; onClose: () => vo
 
 function DaySheet({
   ask: askCoach,
+  askWeekday,
   day,
   letter: own,
   taken,
@@ -1006,8 +1008,9 @@ function DaySheet({
   onSave,
   onRemove,
 }: {
-  // "Chiedi al coach" for this day (opens the chat about it).
+  // "Chiedi al coach" for this day (opens the chat about it), and for which weekday to put it on.
   ask: ReactNode
+  askWeekday: ReactNode
   day: ProgramDay
   letter: string
   // Weekdays the other days of the program already have: still allowed, but said plainly.
@@ -1028,7 +1031,7 @@ function DaySheet({
         <Input value={name} onChange={(e) => setName(e.target.value)} />
       </label>
       <div>
-        <Caption>{w.suggestedDay}</Caption>
+        <Caption aside={askWeekday}>{w.suggestedDay}</Caption>
         {/* The week as on top of the page: this day in the accent, the other days of the program tinted with
             their letter, free weekdays empty; under it, which days are taken and by what. */}
         <div className="grid grid-cols-7 gap-1">

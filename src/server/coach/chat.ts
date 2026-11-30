@@ -2,7 +2,7 @@ import { z } from 'zod'
 import { and, asc, desc, eq, isNull } from 'drizzle-orm'
 import { db } from '../db/client'
 import { aiProposals, coachMessages } from '../db/schema'
-import { userContext } from './context'
+import { recentSessions, userContext } from './context'
 import { chat, type ChatMessage } from './llm'
 import { startProposal } from './proposals'
 import { programToEdit } from './training'
@@ -38,7 +38,11 @@ const suggestion = action.extend({ programId: z.number().int().positive().option
 
 // Added when the chat was opened from a program to change it (its "Chiedi al coach").
 const EDITING = (name: string) =>
-  `The user opened this chat from their training program "${name}" (EDITING below) to change it. A change they ask for is a change to THAT program: offer it with the AZIONE line, kind "scheda", and a request that says only what to change (the app edits that program, keeping the rest). Do not offer a whole new program unless they ask for one.`
+  `The user opened this chat from their training program "${name}" (EDITING below, every row with its numbers) to change it. Anything in it can change:
+- exercises: swap one for another (same movement pattern when they want an alternative; explain why), add or remove one, change sets, reps or seconds, rest, load, cardio values, which versions (corto/medio/lungo) a row is in, the order;
+- days: on which weekday a day goes (weekday 1 = Monday), their order and names, adding or removing a day.
+To say on which day a workout fits best, use RECENT_SESSIONS (what they actually did in the last weeks, day by day, with the weekday, including activities logged outside the program such as runs) and the other days of EDITING: keep at least one day between sessions that load the same muscles, no hard day right after a long run, and follow the days they tend to train on. Name the weekday and say why in one or two sentences.
+A change they ask for, or agree to, is a change to THAT program: offer it with the AZIONE line, kind "scheda", and a request that says exactly what to change (exercise names, numbers, weekdays): the app edits that program and keeps the rest. Do not offer a whole new program unless they ask for one.`
 
 // The chat shows plain text: drop Markdown emphasis and headings if the model uses them anyway.
 export const plain = (t: string) =>
@@ -153,7 +157,7 @@ export async function sendMessage(
       role: 'system',
       content: [
         `${system(replyLanguage())}${voice ? `\n${VOICE}` : ''}`,
-        editing && `${EDITING(editing.name)}\n\nEDITING: ${JSON.stringify(editing)}`,
+        editing && `${EDITING(editing.name)}\n\nEDITING: ${JSON.stringify(editing)}\n\nRECENT_SESSIONS: ${JSON.stringify(recentSessions())}`,
         `CONTEXT: ${JSON.stringify(ctx)}`,
         `REVIEW_FACTS: ${JSON.stringify(reviewFacts())}`,
       ]

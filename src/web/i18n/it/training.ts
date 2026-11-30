@@ -275,6 +275,8 @@ export const training = {
     askCoach: 'Chiedi al coach',
     askExercise: (program: string, day: string, exercise: string) => `Nella scheda «${program}», giornata ${day}, vorrei cambiare ${exercise}: `,
     askDay: (program: string, day: string) => `Nella scheda «${program}», vorrei cambiare la giornata ${day}: `,
+    askWeekday: (program: string, day: string) => `In quale giorno della settimana conviene mettere la giornata ${day} della scheda «${program}»?`,
+    askWeekdayLabel: 'Quale giorno?',
     askProgram: (program: string) => `Vorrei modificare la scheda «${program}»: `,
     restShort: 'rec',
     swap: '⇄ Cambia',

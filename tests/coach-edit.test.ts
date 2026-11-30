@@ -82,6 +82,7 @@ describe('coach edits a program from its "Chiedi al coach"', () => {
     await (await post('/coach/chat', { message: 'mi fa male la spalla nei piegamenti', programId: created.id })).text()
     // The program, whole, went to the coach with the message.
     expect(JSON.stringify(fetchSpy.mock.calls[0]![1]?.body)).toContain('EDITING')
+    expect(JSON.stringify(fetchSpy.mock.calls[0]![1]?.body)).toContain('RECENT_SESSIONS')
     const suggestion = db
       .select()
       .from(coachMessages)
@@ -96,6 +97,8 @@ describe('coach edits a program from its "Chiedi al coach"', () => {
     fetchSpy.mockRestore()
     expect(p.status).toBe('bozza')
     expect(JSON.stringify(p.sent)).toContain('Change ONLY what the person asks')
+    // What the coach needs to place a day: the sessions of the last weeks, day by day.
+    expect(JSON.stringify(p.sent)).toContain('RECENT_SESSIONS')
 
     const approved = (await (await post(`/coach/proposals/${proposal.id}/approve`, {})).json()) as { appliedId: number }
     // The same program, changed: no copy, and its days keep their ids (and so their past sessions).

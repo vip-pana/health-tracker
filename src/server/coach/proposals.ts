@@ -2,7 +2,7 @@ import { and, eq, sql } from 'drizzle-orm'
 import { db } from '../db/client'
 import { aiProposals, coachMessages, userProfile, type AiProposal } from '../db/schema'
 import { profileSnapshot, serverToday } from '../profile'
-import { exercisesForCoach, userContext } from './context'
+import { exercisesForCoach, recentSessions, userContext } from './context'
 import { currentMonth, foodsForCoach, monthName, seasonOf } from './foods'
 import { CoachError, chat, coachConfig, extractJson, type ChatMessage } from './llm'
 import { applyNutrition, nutritionSystem, nutritionOutput, validateNutrition, type NutritionDraft } from './nutrition'
@@ -57,9 +57,12 @@ export function buildMessages(kind: ProposalKind, request: string | null, origin
   const targets = ctx.targets && facts?.suggestedKcalTarget ? withKcal(ctx.targets, facts.suggestedKcalTarget) : ctx.targets
   // A program to edit (asked from its own "Chiedi al coach"): the whole of it, every row with its numbers.
   const editing = kind === 'scheda' && targetId ? programToEdit(targetId) : null
-  const data = kind === 'piano_alimentare' ? { PERSON: ctx } : { PERSON: ctx, EXERCISES: exercisesForCoach(), ...(editing ? { EDITING: editing } : {}) }
+  const data =
+    kind === 'piano_alimentare'
+      ? { PERSON: ctx }
+      : { PERSON: ctx, EXERCISES: exercisesForCoach(), ...(editing ? { EDITING: editing, RECENT_SESSIONS: recentSessions() } : {}) }
   const task = editing
-    ? `Edit the training program in EDITING (the person's program "${editing.name}", given in full). Change ONLY what the person asks; keep everything else exactly as it is: the same days in the same order with the same names and weekdays, the same exercises with the same numbers (sets, reps, rest, loads, cardio values, minLevel/maxLevel, notes), the same name, goal, weeks and notes. Reply with the whole program, not only the changes, and say in "explanation" what you changed and why.`
+    ? `Edit the training program in EDITING (the person's program "${editing.name}", given in full). Change ONLY what the person asks; keep everything else exactly as it is: the same days in the same order with the same names and weekdays, the same exercises with the same numbers (sets, reps, rest, loads, cardio values, minLevel/maxLevel, notes), the same name, goal, weeks and notes. What can change, when asked: exercises (swap one for another from EXERCISES, preferring the same movement pattern; add or remove one; their numbers, versions and order) and days (weekday, order, names, adding or removing one). When a day moves, place it using RECENT_SESSIONS and the other days: at least one day between days that load the same muscles, no hard day right after a long run. Reply with the whole program, not only the changes, and say in "explanation" what you changed and why.`
     : origin === 'revisione'
       ? `Weekly review. Look at PERSON.history (weight trend vs the goal pace, adherence, sessions, RPE) and the current ${kind === 'piano_alimentare' ? 'activePlan' : 'activeProgram'}. Produce an improved version: keep what works, change only what the data says should change, and explain the changes in "explanation".`
       : `Build a new ${kind === 'piano_alimentare' ? 'weekly meal plan' : 'training program'} for PERSON.`

@@ -274,6 +274,8 @@ export const training: typeof It = {
     askCoach: 'Ask the coach',
     askExercise: (program, day, exercise) => `In the program "${program}", day ${day}, I'd like to change ${exercise}: `,
     askDay: (program, day) => `In the program "${program}", I'd like to change day ${day}: `,
+    askWeekday: (program, day) => `Which weekday is best for day ${day} of the program "${program}"?`,
+    askWeekdayLabel: 'Which day?',
     askProgram: (program) => `I'd like to change the program "${program}": `,
     restShort: 'rest',
     swap: '⇄ Swap',

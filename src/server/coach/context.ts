@@ -5,7 +5,7 @@ import { activePlan, loadPlan } from '../plans'
 import { profileSnapshot, serverToday } from '../profile'
 import { activeProgramId, loadProgram } from '../training'
 import { energyWarningIt } from '../../shared/energy'
-import { addDays, mondayOf } from '../../shared/nutrition'
+import { addDays, mondayOf, weekdayOf } from '../../shared/nutrition'
 import { doableWith, equipmentAt, levelMinutes, type Place } from '../../shared/training'
 import { uid } from '../auth/user'
 
@@ -104,6 +104,26 @@ export function recentHistory(weeks = 6, today = serverToday()) {
       avgRpe: avg(inWeek(sessions).flatMap((s) => (s.rpe ? [s.rpe] : []))),
     }
   })
+}
+
+/**
+ * The last `weeks` weeks of training day by day (program days done and activities logged outside the
+ * app, like a run), with the weekday: what the coach needs to say on which day a workout fits best.
+ */
+export function recentSessions(weeks = 4, today = serverToday()) {
+  return db
+    .select({
+      date: workoutSessions.date,
+      label: workoutSessions.label,
+      activity: workoutSessions.activity,
+      minutes: workoutSessions.durationMin,
+      rpe: workoutSessions.rpe,
+    })
+    .from(workoutSessions)
+    .where(and(eq(workoutSessions.userId, uid()), gte(workoutSessions.date, addDays(today, -7 * weeks)), isNotNull(workoutSessions.startedAt)))
+    .orderBy(asc(workoutSessions.date))
+    .all()
+    .map((x) => ({ ...x, weekday: weekdayOf(x.date) }))
 }
 
 // Last performance per exercise in the active program, so a new program can start from real loads.
