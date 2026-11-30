@@ -665,6 +665,9 @@ function Choice({ on, onClick, wide, children }: { on: boolean; onClick: () => v
 }
 
 const RESTS = [45, 60, 90, 120, 180]
+const ws = t.training.program.sentence
+// The words of the exercise sheet's sentences that are values (see `sentence` in the dictionaries).
+type Token = 'sets' | 'reps' | 'load' | 'rest' | 'duration' | 'distance' | 'zone' | 'pace' | 'type' | 'versions' | 'notes'
 const str = (v: number | null | undefined) => numText(v)
 
 function ExerciseSheet({
@@ -703,6 +706,121 @@ function ExerciseSheet({
   const n = (k: keyof typeof v) => parseDecimal(String(v[k] ?? ''))
   const cardio = exercise.kind === 'cardio'
   const timed = !!exercise.timed
+  // Which sentence: what the prescription of this kind of exercise is made of.
+  const template = cardio ? ws.cardio : timed ? ws.timed : exercise.kind === 'pesi' ? ws.strength : ws.bodyweight
+  const [focus, setFocus] = useState<Token>(cardio ? 'duration' : 'sets')
+  const range = (lo: string, hi: string) => (lo && hi && lo !== hi ? `${lo}–${hi}` : hi || lo || '–')
+  const kg = n('targetLoadKg')
+  const rest = n('restSec')
+  const values: Record<Token, string> = {
+    sets: v.sets || '–',
+    reps: range(v.repsMin || (timed ? String(DEFAULT_HOLD_SEC) : ''), v.repsMax),
+    load: kg ? `${v.targetLoadKg} kg` : ws.noLoad,
+    rest: rest != null ? restText(rest) : '–',
+    duration: v.durationMin ? ws.minutes(v.durationMin) : ws.anyDuration,
+    distance: v.distanceKm ? `${v.distanceKm} km` : ws.anyDistance,
+    zone: v.hrZone ? ws.zone(v.hrZone) : ws.anyZone,
+    pace: v.targetPace.trim() ? `${v.targetPace.trim()}/km` : ws.anyPace,
+    type: v.cardioType.trim() || ws.noType,
+    versions: ws.versionsPhrase[`${levels.minLevel}-${levels.maxLevel}` as keyof typeof ws.versionsPhrase] ?? '–',
+    notes: notes.trim() ? (notes.trim().length > 32 ? `${notes.trim().slice(0, 30)}…` : notes.trim()) : ws.noNotes,
+  }
+  // The control of the word being edited.
+  const editor = (): ReactNode => {
+    switch (focus) {
+      case 'sets':
+        return <Stepper label={w.sets} value={v.sets} onChange={set('sets')} step={1} max={20} small />
+      case 'reps':
+        return (
+          <RangeStepper
+            label={timed ? w.seconds : w.reps}
+            min={v.repsMin || (timed ? String(DEFAULT_HOLD_SEC) : '')}
+            max={v.repsMax}
+            onChange={(lo, hi) => setV((x) => ({ ...x, repsMin: lo, repsMax: hi }))}
+            step={timed ? 5 : 1}
+            limit={600}
+          />
+        )
+      case 'load':
+        return <Stepper label={w.load} value={v.targetLoadKg} onChange={set('targetLoadKg')} step={2.5} small />
+      case 'rest':
+        return (
+          <div className="space-y-2">
+            <div className="grid auto-cols-fr grid-flow-col gap-1.5">
+              {RESTS.map((sec) => (
+                <Choice
+                  key={sec}
+                  wide
+                  on={!customRest && rest === sec}
+                  onClick={() => {
+                    setCustomRest(false)
+                    set('restSec')(String(sec))
+                  }}
+                >
+                  {restText(sec)}
+                </Choice>
+              ))}
+              <Choice wide on={customRest} onClick={() => setCustomRest(true)}>
+                {w.restOther}
+              </Choice>
+            </div>
+            {customRest && <Stepper label={w.restSeconds} value={v.restSec} onChange={set('restSec')} step={15} max={900} small />}
+          </div>
+        )
+      case 'duration':
+        return <Stepper label={w.minutes} value={v.durationMin} onChange={set('durationMin')} step={5} small />
+      case 'distance':
+        return <Stepper label={w.km} value={v.distanceKm} onChange={set('distanceKm')} step={0.5} small />
+      case 'zone':
+        return (
+          <div className="grid auto-cols-fr grid-flow-col gap-1.5">
+            <Choice wide on={v.hrZone == null} onClick={() => setV((x) => ({ ...x, hrZone: null }))}>
+              –
+            </Choice>
+            {[1, 2, 3, 4, 5].map((z) => (
+              <Choice key={z} wide on={v.hrZone === z} onClick={() => setV((x) => ({ ...x, hrZone: z }))}>
+                Z{z}
+              </Choice>
+            ))}
+          </div>
+        )
+      case 'pace':
+        return (
+          <label className="block">
+            <Caption>{w.pace}</Caption>
+            <Input value={v.targetPace} placeholder="6:00" inputMode="text" onChange={(e) => set('targetPace')(e.target.value)} />
+          </label>
+        )
+      case 'type':
+        return (
+          <label className="block">
+            <Caption>{w.type}</Caption>
+            <Input value={v.cardioType} placeholder={w.typePlaceholder} onChange={(e) => set('cardioType')(e.target.value)} />
+          </label>
+        )
+      case 'versions':
+        return (
+          <div className="grid grid-cols-3 gap-1.5">
+            {LEVELS.map((l) => {
+              const on = inLevel(levels, l.value)
+              return (
+                <button
+                  key={l.value}
+                  type="button"
+                  aria-pressed={on}
+                  onClick={() => setLevels(toggleLevel(levels, l.value))}
+                  className={`rounded-xl py-2 text-xs font-bold ${on ? 'bg-accent-100 text-accent-700 ring-2 ring-accent-600 ring-inset' : 'bg-neutral-50 text-neutral-500'}`}
+                >
+                  {t.labels.levels[l.value]}
+                </button>
+              )
+            })}
+          </div>
+        )
+      case 'notes':
+        return <TextArea value={notes} placeholder={w.techPlaceholder} onChange={(e) => setNotes(e.target.value)} />
+    }
+  }
 
   const swap = (ex: Exercise) => {
     // Another kind of work (a run for a lift, a hold for reps) starts from what suits it; otherwise the numbers stay.
@@ -710,6 +828,7 @@ function ExerciseSheet({
     if (!same) {
       setV(fields(defaultPrescription(ex)))
       setCustomRest(false)
+      setFocus(ex.kind === 'cardio' ? 'duration' : 'sets')
     }
     setExercise(ex)
     setSwapping(false)
@@ -759,123 +878,77 @@ function ExerciseSheet({
         </>
       ) : (
         <>
-          <div className="flex items-center gap-3">
-            <ExerciseThumb media={exercise.media} className="size-16" fallback={<IconDumbbell className="size-6 text-neutral-400" />} />
-            <p className="min-w-0 flex-1 text-xs text-neutral-500">
+          <div className="-mt-1 flex items-center gap-3">
+            <ExerciseThumb media={exercise.media} className="size-11" fallback={<IconDumbbell className="size-5 text-neutral-400" />} />
+            <p className="min-w-0 flex-1 truncate text-xs text-neutral-500">
               {[t.labels.kinds[exercise.kind], exercise.muscles.map((m) => muscleLabel(m)).join(', ')].filter(Boolean).join(' · ')}
             </p>
-            <button
-              type="button"
-              onClick={() => setSwapping(true)}
-              className="hit shrink-0 rounded-full bg-neutral-100 px-3 py-1.5 text-xs font-bold tracking-wide text-accent-700 uppercase"
-            >
+          </div>
+          {/* The prescription as a coach would say it; each highlighted word is a value, tapped it gets its control below. */}
+          <Sentence template={template} values={values} focus={focus} onFocus={setFocus} />
+          <Sentence template={ws.versions} values={values} focus={focus} onFocus={setFocus} small />
+          <Sentence template={ws.notes} values={values} focus={focus} onFocus={setFocus} small />
+          <div>{editor()}</div>
+          <div className="flex gap-2">
+            <Button variant="secondary" className="shrink-0 px-4 text-accent-700" onClick={() => setSwapping(true)}>
               {w.swap}
-            </button>
+            </Button>
+            <Button className="flex-1" disabled={pending} onClick={submit}>
+              {t.common.save}
+            </Button>
           </div>
-          {cardio ? (
-            <>
-              <div className="grid grid-cols-2 gap-2">
-                <Stepper label={w.minutes} value={v.durationMin} onChange={set('durationMin')} step={5} small />
-                <Stepper label={w.km} value={v.distanceKm} onChange={set('distanceKm')} step={0.5} small />
-              </div>
-              <div>
-                <Caption>{w.zone}</Caption>
-                <div className="flex flex-wrap gap-1.5">
-                  <Choice on={v.hrZone == null} onClick={() => setV((x) => ({ ...x, hrZone: null }))}>
-                    –
-                  </Choice>
-                  {[1, 2, 3, 4, 5].map((z) => (
-                    <Choice key={z} on={v.hrZone === z} onClick={() => setV((x) => ({ ...x, hrZone: z }))}>
-                      Z{z}
-                    </Choice>
-                  ))}
-                </div>
-              </div>
-              <div className="grid grid-cols-[1fr_2fr] gap-2">
-                <label className="block min-w-0">
-                  <Caption>{w.pace}</Caption>
-                  <Input value={v.targetPace} placeholder="6:00" onChange={(e) => set('targetPace')(e.target.value)} className="px-3 text-center" />
-                </label>
-                <label className="block min-w-0">
-                  <Caption>{w.type}</Caption>
-                  <Input value={v.cardioType} placeholder={w.typePlaceholder} onChange={(e) => set('cardioType')(e.target.value)} />
-                </label>
-              </div>
-            </>
-          ) : (
-            <>
-              <div className="grid grid-cols-[2fr_3fr] gap-2">
-                <Stepper label={w.sets} value={v.sets} onChange={set('sets')} step={1} max={20} small />
-                <RangeStepper
-                  label={timed ? w.seconds : w.reps}
-                  min={v.repsMin || (timed ? String(DEFAULT_HOLD_SEC) : '')}
-                  max={v.repsMax}
-                  onChange={(lo, hi) => setV((x) => ({ ...x, repsMin: lo, repsMax: hi }))}
-                  step={timed ? 5 : 1}
-                  limit={600}
-                />
-              </div>
-              <div>
-                <Caption>{w.rest}</Caption>
-                <div className="grid auto-cols-fr grid-flow-col gap-1.5">
-                  {RESTS.map((s) => (
-                    <Choice
-                      key={s}
-                      wide
-                      on={!customRest && n('restSec') === s}
-                      onClick={() => {
-                        setCustomRest(false)
-                        set('restSec')(String(s))
-                      }}
-                    >
-                      {restText(s)}
-                    </Choice>
-                  ))}
-                  <Choice wide on={customRest} onClick={() => setCustomRest(true)}>
-                    {w.restOther}
-                  </Choice>
-                </div>
-                {customRest && (
-                  <div className="mt-2">
-                    <Stepper label={w.restSeconds} value={v.restSec} onChange={set('restSec')} step={15} max={900} small />
-                  </div>
-                )}
-              </div>
-              {!timed && <Stepper label={w.load} value={v.targetLoadKg} onChange={set('targetLoadKg')} step={2.5} small />}
-            </>
-          )}
-          <div>
-            <Caption aside={levelRangeLabel(levels.minLevel, levels.maxLevel) || t.labels.levelRanges['1-3']}>{w.versions}</Caption>
-            <div className="grid grid-cols-3 gap-1.5">
-              {LEVELS.map((l) => {
-                const on = inLevel(levels, l.value)
-                return (
-                  <button
-                    key={l.value}
-                    type="button"
-                    aria-pressed={on}
-                    onClick={() => setLevels(toggleLevel(levels, l.value))}
-                    className={`rounded-xl py-2 text-xs font-bold ${on ? 'bg-accent-100 text-accent-700 ring-2 ring-accent-600 ring-inset' : 'bg-neutral-100 text-neutral-500'}`}
-                  >
-                    {t.labels.levels[l.value]}
-                  </button>
-                )
-              })}
-            </div>
-          </div>
-          <label className="block">
-            <Caption>{w.techNotes}</Caption>
-            <TextArea value={notes} placeholder={w.techPlaceholder} onChange={(e) => setNotes(e.target.value)} />
-          </label>
-          <Button className="w-full" disabled={pending} onClick={submit}>
-            {t.common.save}
-          </Button>
           <button type="button" className="w-full py-1 text-center text-sm text-red-600" disabled={pending} onClick={onRemove}>
             {w.removeFromProgram}
           </button>
         </>
       )}
     </Sheet>
+  )
+}
+
+/*
+  One sentence of the exercise sheet: the template's {keys} become tappable words (the value, or what
+  an empty one means: "senza peso", "zona libera"); the one being edited is filled with the accent.
+*/
+function Sentence({
+  template,
+  values,
+  focus,
+  onFocus,
+  small,
+}: {
+  template: string
+  values: Partial<Record<Token, string>>
+  focus: Token
+  onFocus: (k: Token) => void
+  small?: boolean
+}) {
+  const parts = template.split(/\{(\w+)\}/)
+  // Punctuation right after a word stays on its line with it ("libero." never breaks before the dot).
+  const glued = (i: number) => parts[i + 1]?.match(/^[.,:;!?]+/)?.[0] ?? ''
+  return (
+    <p className={`font-display leading-[1.4] font-bold text-neutral-600 uppercase ${small ? 'text-xl' : 'text-[28px] short:text-2xl'}`}>
+      {parts.map((part, i) => {
+        if (i % 2 === 0) return i > 0 ? part.slice(glued(i - 1).length) : part
+        const key = part as Token
+        const on = key === focus
+        return (
+          <span key={i} className="whitespace-nowrap">
+            <button
+              type="button"
+              aria-pressed={on}
+              onClick={() => onFocus(key)}
+              className={`inline rounded-lg border-b-2 px-1.5 leading-tight font-extrabold uppercase transition ${
+                on ? 'border-accent-700 bg-accent-600 text-white' : 'border-accent-600 bg-accent-100 text-accent-700'
+              }`}
+            >
+              {values[key]}
+            </button>
+            {glued(i)}
+          </span>
+        )
+      })}
+    </p>
   )
 }
 
