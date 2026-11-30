@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.37.0](https://github.com/vip-pana/health-tracker/compare/v1.36.0...v1.37.0) (2026-11-30)
+
+
+### Features
+
+* program editor with the week on top, one version at a time, reorder, swap and steppers ([#106](https://github.com/vip-pana/health-tracker/issues/106)) ([09a2a77](https://github.com/vip-pana/health-tracker/commit/09a2a77f6fcd093d4d641ca70bf93188fbc11970))
+* tips for every exercise: the key cue in sight during the set, steps and mistakes to avoid in the Info sheet (PLEASE RELEASE [#1](https://github.com/vip-pana/health-tracker/issues/1)) ([#105](https://github.com/vip-pana/health-tracker/issues/105)) ([e27608b](https://github.com/vip-pana/health-tracker/commit/e27608be7ca778856d6527243be245a3401cdf00))
+
 ## [1.36.0](https://github.com/vip-pana/health-tracker/compare/v1.35.0...v1.36.0) (2026-11-30)
 
 
