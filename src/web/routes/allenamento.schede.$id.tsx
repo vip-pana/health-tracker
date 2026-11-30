@@ -800,20 +800,15 @@ function DaySheet({
             )
           })}
         </div>
-        <div className="mt-2">
-          <Choice on={weekday === null} onClick={() => setWeekday(null)}>
-            {w.anyDay}
-          </Choice>
-        </div>
-        {clash ? (
-          <p className="mt-2 text-xs font-medium text-amber-600">{w.weekdayTaken(weekdayName(clash.weekday), clash.name)}</p>
-        ) : (
-          taken.length > 0 && (
-            <p className="mt-2 text-xs text-neutral-500">
-              {w.takenList(taken.map((d) => `${weekdayName(d.weekday, 'short').replace('.', '')} ${d.letter}`).join(', '))}
-            </p>
-          )
-        )}
+        <button
+          type="button"
+          aria-pressed={weekday === null}
+          onClick={() => setWeekday(null)}
+          className={`mt-2 w-full rounded-full py-2 text-xs ${weekday === null ? 'bg-accent-600 font-bold text-white' : 'bg-neutral-100 font-semibold text-neutral-600'}`}
+        >
+          {w.anyDay}
+        </button>
+        {clash && <p className="mt-2 text-xs font-medium text-amber-600">{w.weekdayTaken(weekdayName(clash.weekday), clash.name)}</p>}
       </div>
       <Button className="w-full" disabled={pending || !name.trim()} onClick={() => void onSave({ name: name.trim(), weekday }).catch(() => {})}>
         {t.common.save}

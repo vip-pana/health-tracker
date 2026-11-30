@@ -262,7 +262,6 @@ export const training: typeof It = {
     weekdayTaken: (weekday, name) => `${name} is already on ${weekday}: both days will fall on the same day.`,
     takenBy: (name) => `${name} is already there`,
     free: 'free',
-    takenList: (days) => `Already taken by other days: ${days}. Tap a free one, or pick Any.`,
     addExerciseButton: '+ Exercise',
     minutes: 'Minutes',
     km: 'Km',

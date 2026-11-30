@@ -268,7 +268,6 @@ export const training = {
     weekdayTaken: (weekday: string, name: string) => `Di ${weekday} c'è già ${name}: le due giornate cadranno lo stesso giorno.`,
     takenBy: (name: string) => `già c'è ${name}`,
     free: 'libero',
-    takenList: (days: string) => `Già occupati da altre giornate: ${days}. Toccane uno libero, o scegli Qualsiasi.`,
     addExerciseButton: '+ Esercizio',
     minutes: 'Minuti',
     km: 'Km',
