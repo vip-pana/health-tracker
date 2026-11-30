@@ -7,19 +7,9 @@ import { EXERCISE_KINDS, TRAINING_PLACES, exercises, programDays, programExercis
 import { touchDay } from '../diary'
 import { currentWeight, getProfile, serverToday } from '../profile'
 import { kmBetween, sessionView } from '../session-view'
-import {
-  activeProgramId,
-  createProgram,
-  estimateMinutes,
-  lastPerformances,
-  loadProgram,
-  missingExercises,
-  programInput,
-  suggestedDay,
-  writeDays,
-} from '../training'
+import { activeProgramId, createProgram, lastPerformances, loadProgram, missingExercises, programInput, suggestedDay, writeDays } from '../training'
 import { addDays, daysIn, mondayOf } from '../../shared/nutrition'
-import { levelMinutes, oneRepMax, ACTIVITY_IDS, activityOf, fatigueAlert, sessionKcal, type ExerciseKind } from '../../shared/training'
+import { estimateMinutes, levelMinutes, oneRepMax, ACTIVITY_IDS, activityOf, fatigueAlert, sessionKcal, type ExerciseKind } from '../../shared/training'
 import { uid } from '../auth/user'
 
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/)

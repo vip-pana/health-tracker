@@ -4,7 +4,6 @@ import { db } from './db/client'
 import { exercises, programDays, programExercises, trainingPrograms, workoutSessions, workoutSets } from './db/schema'
 import type { Tx } from './db/client'
 import { weekdayOf } from '../shared/nutrition'
-import { inLevel, type Level } from '../shared/training'
 import { uid } from './auth/user'
 
 const posInt = z.number().int().positive()
@@ -49,30 +48,6 @@ export const programInput = z.object({
 })
 
 export type ProgramInput = z.infer<typeof programInput>
-
-type DayLike = {
-  exercises: {
-    exerciseId: number
-    sets?: number | null
-    restSec?: number | null
-    durationMin?: number | null
-    distanceKm?: number | null
-    minLevel?: number
-    maxLevel?: number
-  }[]
-}
-
-// Rough session length of one version of a day: ~45 s per set plus rest, cardio as planned, plus
-// 10 min for the warm-up and cool-down the app adds (shared/routines.ts: ~4–6 min each).
-export function estimateMinutes(day: DayLike, kinds: Map<number, string>, level: Level = 3) {
-  let sec = 600
-  for (const e of day.exercises) {
-    if (!inLevel({ minLevel: e.minLevel ?? 1, maxLevel: e.maxLevel ?? 3 }, level)) continue
-    if (kinds.get(e.exerciseId) === 'cardio') sec += (e.durationMin ?? (e.distanceKm ? e.distanceKm * 6.5 : 20)) * 60
-    else sec += (e.sets ?? 3) * (45 + (e.restSec ?? 90))
-  }
-  return Math.round(sec / 60)
-}
 
 export const missingExercises = (ids: number[]) => {
   const wanted = [...new Set(ids)]

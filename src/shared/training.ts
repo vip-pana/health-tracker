@@ -168,6 +168,74 @@ export const levelMinutes = (sessionMinutes: number): Record<Level, number> => (
 
 export const inLevel = (row: { minLevel: number; maxLevel: number }, level: Level) => row.minLevel <= level && level <= row.maxLevel
 
+// The versions a program row is in after tapping one of Corto/Medio/Lungo. A row's versions stay one
+// run (versions are nested), so a tap outside the run stretches it to that version, a tap on an end
+// drops that version, and the middle of the run (or its only version) stays as it is.
+export function toggleLevel(row: { minLevel: number; maxLevel: number }, level: Level): { minLevel: number; maxLevel: number } {
+  const { minLevel, maxLevel } = row
+  if (level < minLevel) return { minLevel: level, maxLevel }
+  if (level > maxLevel) return { minLevel, maxLevel: level }
+  if (minLevel === maxLevel) return row
+  if (level === minLevel) return { minLevel: minLevel + 1, maxLevel }
+  if (level === maxLevel) return { minLevel, maxLevel: maxLevel - 1 }
+  return row
+}
+
+// What a row starts with when an exercise is added to a program by hand: a run lasts, a hold is
+// timed, multi-joint lifts get fewer reps and longer rests than isolation work.
+export function defaultPrescription(ex: { kind: ExerciseKind; timed?: boolean | null; compound?: boolean | null }) {
+  if (ex.kind === 'cardio') return { durationMin: 30 }
+  if (ex.timed) return { sets: 3, repsMin: 30, repsMax: 45, restSec: 45 }
+  if (ex.compound) return ex.kind === 'pesi' ? { sets: 3, repsMin: 6, repsMax: 10, restSec: 120 } : { sets: 3, repsMin: 8, repsMax: 12, restSec: 90 }
+  return { sets: 3, repsMin: 12, repsMax: 15, restSec: 60 }
+}
+
+/*
+  A program day's rows as the program page lists them for one version. The same exercise repeated
+  with versions that don't overlap (a run of 15'/25'/35') is one entry; `current` is its row in this
+  version, or null when the exercise is not in it. Entries in this version come first, in the order
+  they are done; the others follow, in program order.
+*/
+export function programEntries<T extends { exerciseId: number; minLevel: number; maxLevel: number }>(rows: T[], level: Level) {
+  type Member = { row: T; index: number }
+  const entries: Member[][] = []
+  rows.forEach((row, index) => {
+    const same = entries.find((g) => g[0]!.row.exerciseId === row.exerciseId && g.every((m) => m.row.maxLevel < row.minLevel || row.maxLevel < m.row.minLevel))
+    if (same) same.push({ row, index })
+    else entries.push([{ row, index }])
+  })
+  const shaped = entries.map((members) => {
+    const current = members.find((m) => inLevel(m.row, level)) ?? null
+    return { members: [...members].sort((a, b) => a.row.minLevel - b.row.minLevel), current, at: (current ?? members[0]!).index }
+  })
+  const by = (a: { at: number }, b: { at: number }) => a.at - b.at
+  return [...shaped.filter((e) => e.current).sort(by), ...shaped.filter((e) => !e.current).sort(by)]
+}
+
+type DayLike = {
+  exercises: {
+    exerciseId: number
+    sets?: number | null
+    restSec?: number | null
+    durationMin?: number | null
+    distanceKm?: number | null
+    minLevel?: number
+    maxLevel?: number
+  }[]
+}
+
+// Rough session length of one version of a day: ~45 s per set plus rest, cardio as planned, plus
+// 10 min for the warm-up and cool-down the app adds (shared/routines.ts: ~4–6 min each).
+export function estimateMinutes(day: DayLike, kinds: Map<number, string>, level: Level = 3) {
+  let sec = 600
+  for (const e of day.exercises) {
+    if (!inLevel({ minLevel: e.minLevel ?? 1, maxLevel: e.maxLevel ?? 3 }, level)) continue
+    if (kinds.get(e.exerciseId) === 'cardio') sec += (e.durationMin ?? (e.distanceKm ? e.distanceKm * 6.5 : 20)) * 60
+    else sec += (e.sets ?? 3) * (45 + (e.restSec ?? 90))
+  }
+  return Math.round(sec / 60)
+}
+
 // --- Places and equipment
 export type Place = 'palestra' | 'casa' | 'aperto'
 
@@ -217,13 +285,3 @@ export function resolveDay<E extends Ex>(planned: E[], catalog: E[], available: 
     return r
   })
 }
-
-// Which versions a row can be in (names in the dictionaries, labels.levelRanges).
-export const LEVEL_RANGES: { min: Level; max: Level }[] = [
-  { min: 1, max: 3 },
-  { min: 2, max: 3 },
-  { min: 3, max: 3 },
-  { min: 1, max: 1 },
-  { min: 2, max: 2 },
-  { min: 1, max: 2 },
-]

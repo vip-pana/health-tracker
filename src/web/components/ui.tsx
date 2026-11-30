@@ -103,7 +103,7 @@ export function Segmented<T extends string>({ value, options, onChange }: { valu
   native <select>, whose iOS wheel needs "Fine" to close). A tap on an option picks it and closes; a
   tap outside or Escape just closes. `up`: the menu opens above, left-aligned (a pill at the bottom of
   a card, where a menu below would cover the button or go under the bottom bar); otherwise below,
-  right-aligned (a page header). `icon` goes before the value, an option's `detail` (e.g. "~40′") at
+  right-aligned (a page header), or left-aligned with `left` (a pill at the left edge of a card). `icon` goes before the value, an option's `detail` (e.g. "~40′") at
   its right in the menu.
 */
 export function PillSelect<T extends string | number>({
@@ -113,6 +113,7 @@ export function PillSelect<T extends string | number>({
   label,
   icon,
   up,
+  left,
   size = 'md',
 }: {
   value: T
@@ -121,6 +122,7 @@ export function PillSelect<T extends string | number>({
   label: string
   icon?: ReactNode
   up?: boolean
+  left?: boolean
   size?: 'sm' | 'md'
 }) {
   const [open, setOpen] = useState(false)
@@ -161,7 +163,7 @@ export function PillSelect<T extends string | number>({
           aria-label={label}
           className={cx(
             'absolute z-20 w-44 rounded-2xl bg-neutral-50 p-1.5 shadow-xl ring-1 ring-neutral-200',
-            up ? 'bottom-full left-0 mb-2' : 'top-full right-0 mt-2',
+            up ? 'bottom-full left-0 mb-2' : left ? 'top-full left-0 mt-2' : 'top-full right-0 mt-2',
           )}
         >
           {options.map((o) => (

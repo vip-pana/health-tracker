@@ -13,7 +13,8 @@ import { Sheet } from '@/web/components/Sheet'
 import { Button, Loading, Metric, Segmented } from '@/web/components/ui'
 import { DEFAULT_HOLD_SEC, pace, type Level } from '@/shared/training'
 import { formatDay } from '@/web/lib/diary'
-import { parseDecimal } from '@/web/lib/num'
+import { numText, parseDecimal } from '@/web/lib/num'
+import { Stepper } from '@/web/components/Stepper'
 import { go as goSound, isMuted, setMuted, tick, unlockAudio } from '@/web/lib/sound'
 import { buzz } from '@/web/lib/haptics'
 import { holdOverrun } from '@/web/lib/workout-prefs'
@@ -1301,73 +1302,6 @@ function Hold({
       <Button className="w-full py-4 text-base" onClick={start}>
         {w.start}
       </Button>
-    </div>
-  )
-}
-
-// A number as the user types it: the locale's decimal separator (12,5 in Italian), no thousands grouping.
-const numText = (n: number | null | undefined) => (n == null ? '' : n.toLocaleString(intl, { maximumFractionDigits: 2, useGrouping: false }))
-
-function Stepper({
-  label,
-  value,
-  onChange,
-  step,
-  first,
-  highlight,
-  small,
-}: {
-  label: string
-  value: string
-  onChange: (v: string) => void
-  step: number
-  // The value the first "+" gives an empty field (default: one step).
-  first?: number
-  // Still to fill in: ringed in the accent.
-  highlight?: boolean
-  small?: boolean
-}) {
-  const bump = (d: number) => {
-    const current = parseDecimal(value)
-    onChange(numText(!current && d > 0 && first ? first : Math.max(0, (current ?? 0) + d)))
-  }
-  return (
-    <div className={highlight ? 'rounded-2xl bg-neutral-100 p-2 ring-2 ring-accent-600' : 'rounded-2xl bg-neutral-100 p-2'}>
-      <p className="text-center text-[10px] font-bold tracking-wider text-neutral-500 uppercase">{label}</p>
-      <div className="flex items-center">
-        <button
-          type="button"
-          aria-label={w.less(label)}
-          className={`flex ${small ? 'size-8' : 'size-10'} shrink-0 items-center justify-center rounded-full bg-neutral-200 text-xl font-bold`}
-          onClick={() => bump(-step)}
-        >
-          −
-        </button>
-        <input
-          inputMode="decimal"
-          aria-label={label}
-          value={value}
-          placeholder="–"
-          onChange={(e) => onChange(e.target.value)}
-          // Select all after the tap is through: iOS drops a selection made during focus and leaves the caret instead.
-          onFocus={(e) => {
-            const el = e.currentTarget
-            setTimeout(() => el.setSelectionRange(0, el.value.length), 0)
-          }}
-          // Shrinks with the digits so a decimal load (102,5) still fits between the buttons.
-          className={`w-full min-w-0 bg-transparent text-center font-display font-extrabold tabular-nums outline-none placeholder:text-neutral-400 ${
-            small ? (value.length > 4 ? 'text-xl' : 'text-2xl') : value.length > 3 ? 'text-2xl' : 'text-4xl'
-          }`}
-        />
-        <button
-          type="button"
-          aria-label={w.more(label)}
-          className={`flex ${small ? 'size-8' : 'size-10'} shrink-0 items-center justify-center rounded-full bg-neutral-200 text-xl font-bold`}
-          onClick={() => bump(step)}
-        >
-          +
-        </button>
-      </div>
     </div>
   )
 }
