@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.39.0](https://github.com/vip-pana/health-tracker/compare/v1.38.0...v1.39.0) (2026-11-30)
+
+
+### Features
+
+* the exercise sheet as a sentence to complete ([#113](https://github.com/vip-pana/health-tracker/issues/113)) ([315be4c](https://github.com/vip-pana/health-tracker/commit/315be4ca0a9249489e00a59ee0cdd4a00926b0fb))
+
 ## [1.38.0](https://github.com/vip-pana/health-tracker/compare/v1.37.0...v1.38.0) (2026-11-30)
 
 
