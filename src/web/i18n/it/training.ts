@@ -248,7 +248,7 @@ export const training = {
     noExercises: 'Nessun esercizio: aggiungine uno.',
     addDayOn: (weekday: string) => `Nuovo giorno: ${weekday}`,
     addTo: (day: string) => `Aggiungi a ${day}`,
-    reorder: '⇅ Ordina',
+    reorderLabel: 'Ordina gli esercizi',
     reorderHint: 'Trascina per riordinare',
     dragHandle: (name: string) => `Sposta ${name}`,
     moveUp: (name: string) => `${name} più su`,

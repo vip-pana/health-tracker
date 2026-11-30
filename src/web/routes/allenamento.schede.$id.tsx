@@ -60,7 +60,7 @@ const newRow = (ex: ExerciseInfo): Row => ({ exerciseId: ex.id, minLevel: 1, max
 const letter = (i: number) => String.fromCharCode(65 + i)
 // The day's main muscle groups (or cardio), as the add sheet's chips name them.
 const groupOf = (e: Pick<Exercise, 'kind' | 'muscles'>) => (e.kind === 'cardio' ? 'cardio' : (e.muscles[0] ?? ''))
-const restText = (sec: number) => (sec >= 60 && sec % 60 === 0 ? `${sec / 60}′` : `${sec}″`)
+const restText = (sec: number) => (sec >= 120 && sec % 60 === 0 ? `${sec / 60}′` : `${sec}″`)
 
 type Editing = { kind: 'exercise'; day: number; index: number } | { kind: 'add'; day: number } | { kind: 'day'; day: number } | null
 
@@ -227,12 +227,12 @@ function DayStrip({
       aria-pressed={state === 'on'}
       disabled={disabled}
       onClick={onClick}
-      className={`flex min-w-11 flex-col items-center rounded-xl px-1 pt-1.5 pb-1 text-[10px] font-bold tracking-wide uppercase transition disabled:opacity-60 ${
+      className={`flex min-w-11 flex-col items-center rounded-xl px-1 pt-1.5 pb-1 text-[10px] font-bold tracking-wide uppercase transition disabled:opacity-60 short:pt-1 short:pb-0.5 ${
         state === 'on' ? 'bg-accent-600 text-white' : state === 'day' ? 'bg-accent-100 text-accent-700' : 'bg-neutral-50 text-neutral-400'
       }`}
     >
       {top}
-      <span className={`font-display text-lg leading-tight font-extrabold ${state === 'free' ? 'text-neutral-400' : ''}`}>{main}</span>
+      <span className={`font-display text-lg leading-tight font-extrabold short:text-base ${state === 'free' ? 'text-neutral-400' : ''}`}>{main}</span>
     </button>
   )
   if (weekly)
@@ -250,9 +250,16 @@ function DayStrip({
   return (
     <div className="-mx-4 no-scrollbar flex shrink-0 gap-1 overflow-x-auto px-4">
       {days.map((d, i) =>
-        chip(d.id, d.weekday ? weekdayName(d.weekday, 'short').replace('.', '') : '·', letter(i), i === selected ? 'on' : 'day', () => onSelect(i), d.name),
+        chip(
+          d.id,
+          d.weekday ? weekdayName(d.weekday, 'short').replace('.', '') : '\u00a0',
+          letter(i),
+          i === selected ? 'on' : 'day',
+          () => onSelect(i),
+          d.name,
+        ),
       )}
-      {chip('new', '', '+', 'free', () => onAdd(null), w.addDay)}
+      {chip('new', '\u00a0', '+', 'free', () => onAdd(null), w.addDay)}
     </div>
   )
 }
@@ -285,26 +292,15 @@ function DayCard({
   const entries = programEntries(day.exercises, level)
   let n = 0
   return (
-    <div className="flex min-h-0 flex-1 flex-col gap-3 rounded-3xl bg-neutral-50 p-5">
+    <div className="flex min-h-0 flex-1 flex-col gap-3 rounded-3xl bg-neutral-50 p-5 short:gap-2 short:p-4">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <p className="truncate text-[11px] font-bold tracking-wider text-accent-600 uppercase">{meta}</p>
-          <p className="line-clamp-2 font-display text-3xl leading-none font-extrabold uppercase">{day.name}</p>
+          <p className="line-clamp-2 font-display text-3xl leading-none font-extrabold uppercase short:line-clamp-1 short:text-2xl">{day.name}</p>
         </div>
         <button type="button" onClick={onEditDay} className="hit shrink-0 rounded-full bg-neutral-100 px-3 py-1.5 text-xs font-semibold text-neutral-600">
           {t.common.edit}
         </button>
-      </div>
-      <div className="-my-1 flex">
-        <PillSelect<Level>
-          size="sm"
-          left
-          icon={<IconClock />}
-          label={t.training.home.version}
-          value={level}
-          options={LEVELS.map((l) => ({ value: l.value, label: t.labels.levels[l.value], detail: showMinutes ? `~${minutes[l.value]}′` : undefined }))}
-          onChange={onLevel}
-        />
       </div>
       <ol ref={list} className="no-scrollbar min-h-0 flex-1 divide-y divide-neutral-200 overflow-y-auto" style={fade}>
         {entries.map((entry) => {
@@ -327,12 +323,29 @@ function DayCard({
         })}
         {!day.exercises.length && <li className="py-3 text-sm text-neutral-500">{w.noExercises}</li>}
       </ol>
-      <div className="flex gap-2">
-        <Button variant="secondary" className="flex-1" onClick={onAdd}>
+      {/* As at the bottom of Oggi's day card: the length opens its menu upwards; then add and reorder. */}
+      <div className="flex items-center gap-2">
+        <PillSelect<Level>
+          size="sm"
+          up
+          icon={<IconClock />}
+          label={t.training.home.version}
+          value={level}
+          options={LEVELS.map((l) => ({ value: l.value, label: t.labels.levels[l.value], detail: showMinutes ? `~${minutes[l.value]}′` : undefined }))}
+          onChange={onLevel}
+        />
+        <Button variant="secondary" className="min-w-0 flex-1 px-3 short:py-2.5" onClick={onAdd}>
           {w.addExerciseButton}
         </Button>
-        <Button variant="secondary" disabled={day.exercises.length < 2} onClick={onReorder}>
-          {w.reorder}
+        <Button
+          variant="secondary"
+          aria-label={w.reorderLabel}
+          title={w.reorderLabel}
+          className="shrink-0 px-4 short:py-2.5"
+          disabled={day.exercises.length < 2}
+          onClick={onReorder}
+        >
+          ⇅
         </Button>
       </div>
     </div>
@@ -386,7 +399,12 @@ function ReorderCard({ day, order, onOrder }: { day: ProgramDay; order: number[]
       return next
     })
   const down = (e: PointerEvent<HTMLButtonElement>, at: number) => {
-    e.currentTarget.setPointerCapture(e.pointerId)
+    // Keeps the moves coming to the handle while the finger leaves it.
+    try {
+      e.currentTarget.setPointerCapture(e.pointerId)
+    } catch {
+      // A pointer the browser no longer tracks: the drag still works while over the handle.
+    }
     const h = e.currentTarget.closest('li')?.getBoundingClientRect().height ?? 52
     setDrag({ at, y0: e.clientY, dy: 0, h })
   }

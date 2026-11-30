@@ -242,7 +242,7 @@ export const training: typeof It = {
     noExercises: 'No exercises: add one.',
     addDayOn: (weekday) => `New day: ${weekday}`,
     addTo: (day) => `Add to ${day}`,
-    reorder: '⇅ Reorder',
+    reorderLabel: 'Reorder the exercises',
     reorderHint: 'Drag to reorder',
     dragHandle: (name) => `Move ${name}`,
     moveUp: (name) => `${name} up`,

@@ -119,7 +119,7 @@ export function RangeStepper({
         setEnd(which)
         selectAll(e)
       }}
-      className={`w-[2.6ch] min-w-0 rounded-md bg-transparent text-center font-display text-3xl font-extrabold tabular-nums outline-none placeholder:text-neutral-400 ${
+      className={`w-[2.6ch] min-w-0 rounded-md bg-transparent text-center font-display text-2xl font-extrabold tabular-nums outline-none placeholder:text-neutral-400 ${
         end === which ? 'text-neutral-900 underline decoration-accent-600 decoration-2 underline-offset-4' : 'text-neutral-500'
       }`}
     />
@@ -128,13 +128,13 @@ export function RangeStepper({
     <div className="rounded-2xl bg-neutral-100 p-2">
       <p className="truncate text-center text-[10px] font-bold tracking-wider text-neutral-500 uppercase">{label}</p>
       <div className="flex items-center">
-        <Bump label={label} sign="−" onClick={() => bump(-step)} />
+        <Bump label={label} sign="−" small onClick={() => bump(-step)} />
         <div className="flex min-w-0 flex-1 items-baseline justify-center">
           {field('min')}
-          <span className="px-0.5 font-display text-2xl font-bold text-neutral-400">–</span>
+          <span className="px-0.5 font-display text-xl font-bold text-neutral-400">–</span>
           {field('max')}
         </div>
-        <Bump label={label} sign="+" onClick={() => bump(step)} />
+        <Bump label={label} sign="+" small onClick={() => bump(step)} />
       </div>
     </div>
   )
