@@ -48,6 +48,12 @@ export function RoutineCard({
   const [run, setRun] = useState<Run | null>(null)
   const [open, setOpen] = useState<string | null>(null)
   const [now, setNow] = useState(() => Date.now())
+  // Every new phase sets the clock too: `now` only ticks while a run is on, so it may be seconds old
+  // (since the card appeared) and the first number shown would be off (4 instead of 3, 6 instead of 5).
+  const begin = (r: Run) => {
+    setNow(Date.now())
+    setRun(r)
+  }
   useEffect(() => {
     if (!run) return
     const timer = setInterval(() => setNow(Date.now()), 200)
@@ -67,7 +73,7 @@ export function RoutineCard({
       goSound()
       buzz(300)
       // eslint-disable-next-line react-hooks/set-state-in-effect -- the timer moves on to its next phase when the clock gets there
-      setRun({ ...run, phase: 'go', endAt: Date.now() + routine.drills[run.i]!.sec * 1000 })
+      begin({ ...run, phase: 'go', endAt: Date.now() + routine.drills[run.i]!.sec * 1000 })
       return
     }
     goSound()
@@ -76,7 +82,7 @@ export function RoutineCard({
     if (next >= routine.drills.length) {
       setRun(null)
       onFinish()
-    } else setRun({ i: next, phase: 'count', endAt: Date.now() + NEXT_COUNT_MS, pausedLeft: null })
+    } else begin({ i: next, phase: 'count', endAt: Date.now() + NEXT_COUNT_MS, pausedLeft: null })
     // Only when the countdown reaches zero.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [left === 0 && !!run && run.pausedLeft === null, run?.phase])
@@ -99,11 +105,11 @@ export function RoutineCard({
   const start = (i = 0) => {
     unlockAudio()
     onStart?.()
-    setRun({ i, phase: 'count', endAt: Date.now() + FIRST_COUNT_MS, pausedLeft: null })
+    begin({ i, phase: 'count', endAt: Date.now() + FIRST_COUNT_MS, pausedLeft: null })
   }
   const pause = () =>
-    run && setRun(run.pausedLeft === null ? { ...run, pausedLeft: left } : { ...run, endAt: Date.now() + run.pausedLeft * 1000, pausedLeft: null })
-  const skipDrill = () => run && setRun({ ...run, endAt: Date.now(), pausedLeft: null })
+    run && (run.pausedLeft === null ? setRun({ ...run, pausedLeft: left }) : begin({ ...run, endAt: Date.now() + run.pausedLeft * 1000, pausedLeft: null }))
+  const skipDrill = () => run && begin({ ...run, endAt: Date.now(), pausedLeft: null })
 
   if (run && drill) {
     const next = routine.drills[run.i + 1]
