@@ -1,4 +1,4 @@
-import { Link, createFileRoute, useNavigate } from '@tanstack/react-router'
+import { Link, createFileRoute } from '@tanstack/react-router'
 import { useState, type Dispatch, type PointerEvent, type ReactNode, type SetStateAction } from 'react'
 import { ask } from '@/web/components/Confirm'
 import { ExerciseThumb } from '@/web/components/ExerciseMedia'
@@ -39,7 +39,6 @@ export const Route = createFileRoute('/allenamento/schede/$id')({ component: Pro
 */
 function ProgramPage() {
   const { id } = Route.useParams()
-  if (id === 'nuova') return <NewProgram />
   return <ExistingProgram id={Number(id)} />
 }
 
@@ -818,36 +817,5 @@ function DaySheet({
         </button>
       )}
     </Sheet>
-  )
-}
-
-// A new program starts from its name and one empty day; everything else is added in the view.
-function NewProgram() {
-  const navigate = useNavigate()
-  const save = useSaveProgram()
-  const [name, setName] = useState('')
-  const create = () =>
-    save
-      .mutateAsync({ name: name.trim(), days: [{ name: w.dayName('A'), exercises: [] }] })
-      // POST answers with the new program row.
-      .then((p) => navigate({ to: '/allenamento/schede/$id', params: { id: String((p as { id: number }).id) }, replace: true }))
-      .catch(() => {})
-  return (
-    <Screen title={w.newTitle}>
-      <div className="space-y-3 rounded-3xl bg-neutral-50 p-5">
-        <label className="block">
-          <Caption>{w.name}</Caption>
-          <Input value={name} placeholder={w.namePlaceholder} onChange={(e) => setName(e.target.value)} />
-        </label>
-        <p className="text-xs text-neutral-500">{w.newHint}</p>
-        {save.error && <p className="text-sm text-red-600">{save.error.message}</p>}
-        <Button className="w-full" disabled={!name.trim() || save.isPending} onClick={create}>
-          {w.create}
-        </Button>
-        <Link to="/allenamento/schede" className="block text-center text-sm text-neutral-500">
-          {t.common.cancel}
-        </Link>
-      </div>
-    </Screen>
   )
 }

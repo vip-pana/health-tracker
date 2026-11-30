@@ -1,4 +1,7 @@
 import { Link, createFileRoute } from '@tanstack/react-router'
+import { useState } from 'react'
+import { AskProgramSheet } from '@/web/components/AskProgram'
+import { IconSparkle } from '@/web/components/icons'
 import { programsQuery, useActivateProgram, usePrograms, weekdayName } from '@/web/lib/training'
 import { Skeleton, SkeletonGroup } from '@/web/components/ui'
 import { prefetch } from '@/web/lib/query'
@@ -21,18 +24,21 @@ function Programs() {
   const { data, isLoading } = usePrograms()
   const active = data?.find((p) => p.isActive)
   const others = data?.filter((p) => !p.isActive) ?? []
+  const [asking, setAsking] = useState(false)
 
   return (
     <section className="space-y-3">
       <header className="flex items-center justify-between">
         <h1>{w.title}</h1>
-        <Link
-          to="/allenamento/schede/$id"
-          params={{ id: 'nuova' }}
-          className="hit rounded-full bg-accent-600 px-4 py-2 text-xs font-bold tracking-wide text-white uppercase"
+        {/* Programs come only from the coach: no program by hand. */}
+        <button
+          type="button"
+          onClick={() => setAsking(true)}
+          className="hit flex items-center gap-1.5 rounded-full bg-accent-600 px-4 py-2 text-xs font-bold tracking-wide text-white uppercase"
         >
+          <IconSparkle className="size-4" />
           {w.new}
-        </Link>
+        </button>
       </header>
       {isLoading ? (
         <SkeletonGroup className="space-y-3">
@@ -47,6 +53,7 @@ function Programs() {
           {others.length > 0 && <OthersCard programs={others} title={active ? w.others : w.all} />}
         </>
       )}
+      {asking && <AskProgramSheet onClose={() => setAsking(false)} />}
     </section>
   )
 }

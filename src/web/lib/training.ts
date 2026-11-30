@@ -140,10 +140,9 @@ export const useBenchAngle = (exerciseId: number) =>
 export const useCreateExercise = () =>
   useTrainingMutation(async (json: InferRequestType<typeof t.exercises.$post>['json']) => unwrap(await t.exercises.$post({ json })))
 
-export const useSaveProgram = (programId?: number) =>
-  useTrainingMutation(async (json: ProgramInput) =>
-    programId ? unwrap(await t.programs[':id'].$put({ ...id(programId), json })) : unwrap(await t.programs.$post({ json })),
-  )
+// Programs are created only by the coach (approving a draft); here they are edited.
+export const useSaveProgram = (programId: number) =>
+  useTrainingMutation(async (json: ProgramInput) => unwrap(await t.programs[':id'].$put({ ...id(programId), json })))
 
 // The whole program as the API wants it, so one edit = one PUT of the program with that change.
 export function programToInput(full: FullProgram): ProgramInput {

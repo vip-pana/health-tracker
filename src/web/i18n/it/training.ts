@@ -107,8 +107,7 @@ export const training = {
     distance: 'Distanza',
     logActivity: 'Registra attività',
     noProgram: 'Nessuna scheda attiva.',
-    noProgramAsk: 'Chiedila al coach (bolla in basso) oppure',
-    noProgramLink: 'creane una a mano',
+    noProgramAsk: 'Chiedi una scheda al coach',
     doneOn: (weekday: string) => `Fatto ${weekday} ✓`,
     missed: (weekday: string) => `${weekday} · non fatto`,
     plannedToday: 'Previsto oggi',
@@ -218,8 +217,8 @@ export const training = {
 
   programs: {
     title: 'Schede',
-    new: '+ Nuova',
-    empty: 'Nessuna scheda. Creala a mano o fattela proporre dal Coach.',
+    new: 'Chiedi al coach',
+    empty: 'Nessuna scheda: le prepara il coach. Tocca “Chiedi al coach”.',
     weeks: (n: number) => `${n} ${n === 1 ? 'settimana' : 'settimane'}`,
     fromCoach: 'dal Coach',
     program: 'Scheda',
@@ -229,6 +228,16 @@ export const training = {
     others: 'Altre schede',
     all: 'Le tue schede',
     open: 'Apri la scheda',
+  },
+
+  // A new program, asked to the coach (components/AskProgram.tsx): the only way to make one.
+  askProgram: {
+    title: 'Nuova scheda',
+    intro: 'Le schede le prepara il coach, dal tuo profilo: giorni, minuti, luoghi, attrezzatura ed esperienza.',
+    wish: 'Cosa vuoi (facoltativo)',
+    wishPlaceholder: 'es. 3 giorni, solo a casa, più corsa',
+    ask: 'Chiedi la scheda',
+    after: 'Ci mette 2–3 minuti: la segui nella chat e la approvi quando è pronta.',
   },
 
   program: {
@@ -293,10 +302,6 @@ export const training = {
     deleteProgram: (name: string) => `Eliminare la scheda "${name}"?`,
     sessionsDoneStay: 'Le sessioni fatte restano.',
     deleteProgramButton: 'Elimina scheda',
-    newTitle: 'Nuova scheda',
-    namePlaceholder: 'es. Full body 3 giorni',
-    newHint: 'Poi aggiungi giorni ed esercizi uno alla volta. Oppure chiedila al coach dalla bolla in basso.',
-    create: 'Crea',
   },
 
   // Workouts logged with no connection (lib/offline.ts).
