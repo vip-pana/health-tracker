@@ -1,5 +1,6 @@
-import { Fragment, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type TextareaHTMLAttributes } from 'react'
+import { Fragment, useEffect, useRef, useState, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type TextareaHTMLAttributes } from 'react'
 import { t } from '@/web/lib/i18n'
+import { IconChevronDown } from '@/web/components/icons'
 
 const cx = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(' ')
 
@@ -93,6 +94,86 @@ export function Segmented<T extends string>({ value, options, onChange }: { valu
           {o.label}
         </button>
       ))}
+    </div>
+  )
+}
+
+/*
+  A compact choice for a page's header: a pill with the current option and a chevron, opening the
+  app's own menu under it (not the native <select>, whose iOS wheel needs "Fine" to close). A tap on
+  an option picks it and closes; a tap outside or Escape just closes.
+*/
+export function PillSelect<T extends string>({
+  value,
+  options,
+  onChange,
+  label,
+}: {
+  value: T
+  options: { value: T; label: string }[]
+  onChange: (v: T) => void
+  label: string
+}) {
+  const [open, setOpen] = useState(false)
+  const root = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (!open) return
+    const away = (e: PointerEvent) => !root.current?.contains(e.target as Node) && setOpen(false)
+    const esc = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false)
+    document.addEventListener('pointerdown', away)
+    document.addEventListener('keydown', esc)
+    return () => {
+      document.removeEventListener('pointerdown', away)
+      document.removeEventListener('keydown', esc)
+    }
+  }, [open])
+  const current = options.find((o) => o.value === value)
+  return (
+    <div ref={root} className="relative shrink-0">
+      <button
+        type="button"
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        aria-label={`${label}: ${current?.label ?? ''}`}
+        onClick={() => setOpen(!open)}
+        className={cx(
+          'flex items-center gap-1.5 rounded-full bg-neutral-100 py-2 pr-3 pl-3.5 text-sm font-semibold transition',
+          open && 'ring-2 ring-neutral-900 ring-inset',
+        )}
+      >
+        {current?.label}
+        <IconChevronDown className={cx('size-3.5 text-neutral-500 transition', open && 'rotate-180')} />
+      </button>
+      {open && (
+        <ul
+          role="listbox"
+          aria-label={label}
+          className="absolute top-full right-0 z-20 mt-2 w-44 rounded-2xl bg-neutral-50 p-1.5 shadow-xl ring-1 ring-neutral-200"
+        >
+          {options.map((o) => (
+            <li key={o.value} role="option" aria-selected={o.value === value}>
+              <button
+                type="button"
+                onClick={() => {
+                  setOpen(false)
+                  if (o.value !== value) onChange(o.value)
+                }}
+                className={cx(
+                  'flex w-full items-center justify-between rounded-xl px-3 py-2.5 text-left text-sm font-semibold transition active:bg-neutral-100',
+                  o.value === value && 'bg-neutral-100',
+                )}
+              >
+                {o.label}
+                {o.value === value && (
+                  <span className="font-extrabold text-accent-600" aria-hidden>
+                    ✓
+                  </span>
+                )}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
     </div>
   )
 }

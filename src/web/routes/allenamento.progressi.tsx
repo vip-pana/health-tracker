@@ -6,7 +6,7 @@ import type { ReactNode } from 'react'
 import { addDays, addMonths, daysIn, mondayOf, monthEnd, monthOf } from '@/shared/nutrition'
 import { todayISO } from '@/web/lib/diary'
 import { muscleLabel, trainingStatsQuery, useTrainingStats } from '@/web/lib/training'
-import { Ring, Segmented, Skeleton, SkeletonGroup } from '@/web/components/ui'
+import { PillSelect, Ring, Skeleton, SkeletonGroup } from '@/web/components/ui'
 import { prefetch } from '@/web/lib/query'
 
 const w = t.training.stats
@@ -125,15 +125,18 @@ function Progress() {
 
   return (
     <section className="space-y-3">
-      <h1>{w.title}</h1>
-      <Segmented<View>
-        value={view}
-        options={[
-          { value: 'settimana', label: w.week },
-          { value: 'mese', label: w.month },
-        ]}
-        onChange={(v) => go({ ...(v === 'mese' ? { v } : {}), d: from <= today && today <= to ? today : from })}
-      />
+      <div className="flex items-center justify-between gap-3">
+        <h1>{w.title}</h1>
+        <PillSelect<View>
+          label={w.period}
+          value={view}
+          options={[
+            { value: 'settimana', label: w.week },
+            { value: 'mese', label: w.month },
+          ]}
+          onChange={(v) => go({ ...(v === 'mese' ? { v } : {}), d: from <= today && today <= to ? today : from })}
+        />
+      </div>
       {month ? (
         <div className="flex items-center justify-between">
           <button

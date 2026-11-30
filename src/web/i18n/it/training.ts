@@ -194,6 +194,7 @@ export const training = {
     records: 'Nuovi record',
     before: (set: string) => `prima ${set}`,
     week: 'Settimana',
+    period: 'Periodo',
     month: 'Mese',
     prevMonth: 'Mese precedente',
     nextMonth: 'Mese successivo',

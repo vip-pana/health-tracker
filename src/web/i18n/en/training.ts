@@ -188,6 +188,7 @@ export const training: typeof It = {
     records: 'New records',
     before: (set) => `before ${set}`,
     week: 'Week',
+    period: 'Period',
     month: 'Month',
     prevMonth: 'Previous month',
     nextMonth: 'Next month',
