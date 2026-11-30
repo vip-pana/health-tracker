@@ -285,6 +285,9 @@ export const training: typeof It = {
     askWeekday: (program, day) => `Which weekday is best for day ${day} of the program "${program}"?`,
     askWeekdayLabel: 'Which day?',
     askProgram: (program) => `I'd like to change the program "${program}": `,
+    routineDrills: (n) => (n === 1 ? '1 movement' : `${n} movements`),
+    routineHint:
+      'The app makes them from this day’s exercises and the length you pick: they change by themselves when the program changes. In the session they are the first and the last card, with the guided timer.',
     restShort: 'rest',
     swap: '⇄ Swap',
     swapTitle: 'Swap exercise',
@@ -477,6 +480,7 @@ export const training: typeof It = {
   },
 
   routine: {
+    auto: 'automatic',
     perSide: (sec) => `${sec}″ per side`,
     firstSide: 'First side',
     switchSide: 'Switch sides · second side',

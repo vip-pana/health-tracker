@@ -8,15 +8,18 @@ import { Screen } from '@/web/components/Pager'
 import { Sheet } from '@/web/components/Sheet'
 import { RangeStepper, Stepper } from '@/web/components/Stepper'
 import { ActionMenu, Button, Field, Input, Loading, PillSelect, TextArea } from '@/web/components/ui'
+import { drillMedia, routinesFor, type Routine } from '@/shared/routines'
 import { DEFAULT_HOLD_SEC, LEVELS, defaultPrescription, estimateMinutes, inLevel, programEntries, toggleLevel, type Level } from '@/shared/training'
 import { t } from '@/web/lib/i18n'
 import { numText, parseDecimal } from '@/web/lib/num'
 import { useFadeBelow } from '@/web/lib/fade'
 import {
   capitalize,
+  drillText,
   levelRangeLabel,
   muscleLabel,
   programToInput,
+  routineTip,
   targetLabel,
   useActivateProgram,
   useDeleteProgram,
@@ -495,6 +498,12 @@ function DayCard({
   const showMinutes = day.exercises.length > 0 && new Set(LEVELS.map((l) => minutes[l.value])).size > 1
   const meta = [day.weekday ? weekdayName(day.weekday) : w.freeDay, t.training.exercises(inThis), inThis && `~${minutes[level]}′`].filter(Boolean).join(' · ')
   const entries = programEntries(day.exercises, level)
+  // Warm-up and cool-down of this version, as the session will have them (worked out by the app, not editable).
+  const routines = routinesFor(
+    day.exercises.filter((e) => inLevel(e, level)).map((e) => e.exercise),
+    level,
+  )
+  const [routine, setRoutine] = useState<'warmup' | 'cooldown' | null>(null)
   let n = 0
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-3 rounded-3xl bg-neutral-50 p-5 short:gap-2 short:p-4">
@@ -524,6 +533,7 @@ function DayCard({
         <p className="line-clamp-2 font-display text-3xl leading-none font-extrabold uppercase short:line-clamp-1 short:text-2xl">{day.name}</p>
       </div>
       <ol ref={list} className="no-scrollbar min-h-0 flex-1 divide-y divide-neutral-200 overflow-y-auto" style={fade}>
+        {routines && <RoutineRow part="warmup" routine={routines.warmup} onOpen={() => setRoutine('warmup')} />}
         {entries.map((entry) => {
           const shown = entry.current ?? entry.members[0]!
           const e = shown.row
@@ -543,6 +553,7 @@ function DayCard({
           )
         })}
         {!day.exercises.length && <li className="py-3 text-sm text-neutral-500">{w.noExercises}</li>}
+        {routines && <RoutineRow part="cooldown" routine={routines.cooldown} onOpen={() => setRoutine('cooldown')} />}
       </ol>
       {/* Add and reorder: two buttons of the same height. */}
       <div className="flex items-stretch gap-2">
@@ -560,7 +571,62 @@ function DayCard({
           ⇅
         </Button>
       </div>
+      {routine && routines && <RoutineSheet part={routine} routine={routines[routine]} onClose={() => setRoutine(null)} />}
     </div>
+  )
+}
+
+/*
+  Warm-up and cool-down in a day of the program: a grey row at the top and at the bottom of the list,
+  "automatico", that opens what they will be. They are not program rows: the app works them out from the
+  day's exercises and the version (shared/routines.ts), so they follow the program by themselves and are
+  not edited here; in the session they are the first and the last card.
+*/
+const ROUTINE_LABELS = { warmup: t.training.warmup, cooldown: t.training.cooldown } as const
+const drillTime = (d: Routine['drills'][number]) =>
+  d.sided ? t.training.routine.perSide(d.sec / 2) : d.sec >= 120 ? `${Math.round(d.sec / 60)}′` : `${d.sec}″`
+
+function RoutineRow({ part, routine, onOpen }: { part: 'warmup' | 'cooldown'; routine: Routine; onOpen: () => void }) {
+  return (
+    <li>
+      <button type="button" onClick={onOpen} className="flex w-full items-center gap-3 py-2 text-left opacity-70">
+        <span className="w-4 shrink-0" />
+        <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-neutral-100 text-neutral-500">
+          <IconClock className="size-5" />
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block truncate text-sm font-semibold text-neutral-900">{ROUTINE_LABELS[part]}</span>
+          <span className="block truncate text-xs text-neutral-500">
+            {t.training.routine.auto} · {w.routineDrills(routine.drills.length)}
+          </span>
+        </span>
+        <span className="shrink-0 font-display text-lg font-bold text-neutral-900 tabular-nums">~{Math.max(1, Math.round(routine.sec / 60))}′</span>
+      </button>
+    </li>
+  )
+}
+
+function RoutineSheet({ part, routine, onClose }: { part: 'warmup' | 'cooldown'; routine: Routine; onClose: () => void }) {
+  return (
+    <Sheet title={ROUTINE_LABELS[part]} onClose={onClose}>
+      <p className="-mt-1 text-xs text-neutral-500">{w.routineHint}</p>
+      <ol className="divide-y divide-neutral-200">
+        {routine.drills.map((d, i) => (
+          <li key={d.id} className="flex gap-3 py-2">
+            <span className="w-4 shrink-0 pt-3 text-center text-xs font-bold text-neutral-400 tabular-nums">{i + 1}</span>
+            <ExerciseThumb media={drillMedia(d.id)} className="size-10" fallback={<IconDumbbell className="size-5 text-neutral-400" />} />
+            <span className="min-w-0 flex-1">
+              <span className="flex items-baseline justify-between gap-2">
+                <span className="text-sm font-semibold text-neutral-900">{drillText(d).name}</span>
+                <span className="shrink-0 text-xs font-semibold text-neutral-500">{drillTime(d)}</span>
+              </span>
+              <span className="block text-xs text-neutral-500">{drillText(d).how}</span>
+            </span>
+          </li>
+        ))}
+      </ol>
+      {routine.tip && <p className="rounded-2xl bg-neutral-100 px-3 py-2 text-xs text-neutral-600">{routineTip(routine.tip)}</p>}
+    </Sheet>
   )
 }
 

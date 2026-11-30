@@ -45,6 +45,23 @@ export type Drill = {
   sided?: boolean
 }
 
+// The photos of a drill (as the exercises' media, public/exercises/<media>/0|1), where the catalog has
+// the same movement; the others are shown with their instructions only.
+const DRILL_MEDIA: Partial<Record<DrillId, string>> = {
+  camminata: 'Walking_Treadmill',
+  'camminata-lenta': 'Walking_Treadmill',
+  'squat-lenti': 'Bodyweight_Squat',
+  'squat-pausa': 'Bodyweight_Squat',
+  'affondi-dinamici': 'Bodyweight_Walking_Lunge',
+  'good-morning': 'Band_Good_Morning',
+  'ponte-glutei': 'ek-0109',
+  'piegamenti-inclinati': 'Incline_Push-Up',
+  'dead-bug-lento': 'Dead_Bug',
+}
+export const drillMedia = (id: DrillId) => DRILL_MEDIA[id] ?? null
+// All of them, for the phone to keep for a workout with no connection.
+export const allDrillMedia = () => [...new Set(Object.values(DRILL_MEDIA))]
+
 // A closing hint under the warm-up: ease into the run, or ramp-up sets of the first lift.
 export type RoutineTip = { code: 'run' } | { code: 'ramp'; exercise: string }
 

@@ -8,7 +8,7 @@ import { prefetch } from './query'
 import { anyPending, clientId, pendingFor, perform, readOffline, realId, startSync, tempId, todayFromCache } from './offline'
 import { intl, t as text } from './i18n'
 import { effortStep } from '@/shared/effort'
-import type { Drill, RoutineTip } from '@/shared/routines'
+import { allDrillMedia, type Drill, type RoutineTip } from '@/shared/routines'
 import { DEFAULT_HOLD_SEC, equipmentAt, resolveDay, type ActivityId, type Place, type ProgressionNote } from '@/shared/training'
 
 const t = api.training
@@ -116,13 +116,13 @@ export function useOfflineReady() {
 const photosAsked = new Set<string>()
 function cachePhotos(pack: OfflinePack) {
   if (!navigator.serviceWorker?.controller) return
-  for (const day of pack.program?.days ?? [])
-    for (const { exercise } of day.exercises) {
-      const media = exercise.media
-      if (!media || photosAsked.has(media)) continue
-      photosAsked.add(media)
-      for (const i of [0, 1]) void fetch(`/exercises/${media}/${i}.${media.startsWith('ek-') ? 'png' : 'jpg'}`).catch(() => {})
-    }
+  // The program's exercises, and the drills of the warm-ups and cool-downs (a few, the same for every program).
+  const all = [...(pack.program?.days ?? []).flatMap((day) => day.exercises.map(({ exercise }) => exercise.media)), ...allDrillMedia()]
+  for (const media of all) {
+    if (!media || photosAsked.has(media)) continue
+    photosAsked.add(media)
+    for (const i of [0, 1]) void fetch(`/exercises/${media}/${i}.${media.startsWith('ek-') ? 'png' : 'jpg'}`).catch(() => {})
+  }
 }
 
 export const trainingStatsQuery = (from: string, to: string) =>

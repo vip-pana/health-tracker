@@ -1,13 +1,17 @@
 import { useEffect, useState } from 'react'
+import { ExerciseMedia, ExerciseThumb } from '@/web/components/ExerciseMedia'
+import { IconDumbbell } from '@/web/components/icons'
 import { Button } from '@/web/components/ui'
 import { buzz } from '@/web/lib/haptics'
 import { go as goSound, tick, unlockAudio } from '@/web/lib/sound'
 import { t } from '@/web/lib/i18n'
 import { drillText, routineTip } from '@/web/lib/training'
-import type { Drill, Routine } from '@/shared/routines'
+import { drillMedia, type Drill, type Routine } from '@/shared/routines'
 
 /*
-  Warm-up / cool-down card of the session. Shows the drills of the day with their time; "Inizia"
+  Warm-up / cool-down card of the session, made like the exercise cards (since 2026-11-30): the same
+  header, each drill with the photos of the movement where the catalog has them (or how to do it, in
+  words), the timer where an exercise has its sets. Shows the drills of the day with their time; "Inizia"
   runs them back to back as a guided timer: a "get in position" countdown before each drill (as for
   held exercises), beeps in the last 3 seconds, a long one at each change, "cambia lato" halfway
   through sided drills. The clock follows timestamps, so it stays right when
@@ -120,14 +124,25 @@ export function RoutineCard({
         <div className="h-1.5 overflow-hidden rounded-full bg-neutral-200">
           <div className="h-full bg-accent-600 transition-[width] duration-200" style={{ width: `${Math.min(1, doneSec / routine.sec) * 100}%` }} />
         </div>
-        <p className="text-sm text-neutral-600">{drillText(drill).how}</p>
-        <div className="flex flex-1 flex-col items-center justify-center text-center">
+        {/* The movement as on the exercise cards: its photos, or how to do it in words. */}
+        {drillMedia(drill.id) ? (
+          <>
+            <p className="line-clamp-2 text-sm text-neutral-600">{drillText(drill).how}</p>
+            <ExerciseMedia media={drillMedia(drill.id)} name={drillText(drill).name} className="min-h-28 flex-1" />
+          </>
+        ) : (
+          <div className="flex flex-1 flex-col justify-center rounded-2xl bg-neutral-100 p-4">
+            <p className="text-[11px] font-bold tracking-wider text-neutral-500 uppercase">{t.training.session.howTo}</p>
+            <p className="mt-1 text-sm leading-snug text-neutral-800">{drillText(drill).how}</p>
+          </div>
+        )}
+        <div className="flex flex-col items-center justify-center py-1 text-center">
           {counting ? (
             <>
               <p className="text-[11px] font-bold tracking-wider text-neutral-500 uppercase">
                 {drill.sided ? `${t.training.session.inPosition} · ${w.firstSide}` : t.training.session.inPosition}
               </p>
-              <p key={left} className="beat font-display text-[8rem] leading-none font-extrabold text-accent-600 tabular-nums">
+              <p key={left} className="beat font-display text-7xl leading-none font-extrabold text-accent-600 tabular-nums">
                 {Math.max(1, left)}
               </p>
             </>
@@ -136,7 +151,7 @@ export function RoutineCard({
               {side && <p className="text-[11px] font-bold tracking-wider text-neutral-500 uppercase">{side === 1 ? w.firstSide : w.switchSide}</p>}
               <p
                 key={ending ? left : 'run'}
-                className={`font-display text-[7rem] leading-none font-extrabold tabular-nums ${ending ? 'beat text-accent-600' : ''}`}
+                className={`font-display text-7xl leading-none font-extrabold tabular-nums ${ending ? 'beat text-accent-600' : ''}`}
               >
                 {left >= 60 ? `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}` : left}
               </p>
@@ -164,25 +179,20 @@ export function RoutineCard({
     <div className="flex h-full flex-col gap-3">
       <div>
         <p className="text-[11px] font-bold tracking-wider text-accent-600 uppercase">
-          {done ? w.done : part === 'warmup' ? w.before : w.after} · ~{routineMinutes(routine)}′
+          {done ? w.done : part === 'warmup' ? w.before : w.after} · ~{routineMinutes(routine)}′ · {w.auto}
         </p>
-        <p className="mt-1 font-display text-4xl leading-[0.95] font-extrabold uppercase">{LABELS[part]}</p>
+        <p className="mt-0.5 font-display text-4xl leading-[0.95] font-extrabold uppercase">{LABELS[part]}</p>
       </div>
       <ol className="no-scrollbar min-h-0 flex-1 divide-y divide-neutral-200 overflow-y-auto text-sm">
         {routine.drills.map((x, i) => (
           <li key={x.id}>
-            <button
-              type="button"
-              className="flex w-full items-baseline justify-between gap-3 py-3 text-left"
-              onClick={() => setOpen(open === x.id ? null : x.id)}
-            >
-              <span className="min-w-0">
-                <span className="mr-2 text-xs font-bold text-neutral-500 tabular-nums">{i + 1}</span>
-                {drillText(x).name}
-              </span>
-              <span className="shrink-0 text-xs font-semibold text-neutral-500">{dur(x)}</span>
+            <button type="button" className="flex w-full items-center gap-3 py-2 text-left" onClick={() => setOpen(open === x.id ? null : x.id)}>
+              <span className="w-4 shrink-0 text-center text-xs font-bold text-neutral-400 tabular-nums">{i + 1}</span>
+              <ExerciseThumb media={drillMedia(x.id)} className="size-10" fallback={<IconDumbbell className="size-5 text-neutral-400" />} />
+              <span className="min-w-0 flex-1 font-semibold text-neutral-900">{drillText(x).name}</span>
+              <span className="shrink-0 font-display text-lg font-bold text-neutral-900 tabular-nums">{dur(x)}</span>
             </button>
-            {open === x.id && <p className="pb-2 pl-5 text-xs text-neutral-600">{drillText(x).how}</p>}
+            {open === x.id && <p className="pb-2 pl-[4.25rem] text-xs text-neutral-600">{drillText(x).how}</p>}
           </li>
         ))}
       </ol>

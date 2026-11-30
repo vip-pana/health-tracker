@@ -287,6 +287,9 @@ export const training = {
     askWeekday: (program: string, day: string) => `In quale giorno della settimana conviene mettere la giornata ${day} della scheda «${program}»?`,
     askWeekdayLabel: 'Quale giorno?',
     askProgram: (program: string) => `Vorrei modificare la scheda «${program}»: `,
+    routineDrills: (n: number) => (n === 1 ? '1 movimento' : `${n} movimenti`),
+    routineHint:
+      'Li prepara l’app dagli esercizi di questa giornata e dalla durata scelta: cambiano da soli quando cambi la scheda. Nella sessione sono la prima e l’ultima card, con il timer guidato.',
     restShort: 'rec',
     swap: '⇄ Cambia',
     swapTitle: 'Cambia esercizio',
@@ -478,6 +481,7 @@ export const training = {
   },
 
   routine: {
+    auto: 'automatico',
     perSide: (sec: number) => `${sec}″ per lato`,
     firstSide: 'Primo lato',
     switchSide: 'Cambia lato · secondo lato',
