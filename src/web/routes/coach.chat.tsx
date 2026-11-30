@@ -27,9 +27,14 @@ import {
 } from '@/web/lib/coach'
 
 // `testo`: a message written for the user by the page that opened the chat (e.g. Schede → "Chiedi al
-// coach"): it waits in the box, to change or send.
+// coach"): it waits in the box, to change or send. `scheda`: the chat was opened from that program to
+// change it (its "Chiedi al coach"), so a program change the coach offers edits it instead of making a new one.
+type ChatSearch = { testo?: string; scheda?: number }
 export const Route = createFileRoute('/coach/chat')({
-  validateSearch: (q: Record<string, unknown>): { testo?: string } => (typeof q.testo === 'string' && q.testo.trim() ? { testo: q.testo.slice(0, 1000) } : {}),
+  validateSearch: (q: Record<string, unknown>): ChatSearch => ({
+    ...(typeof q.testo === 'string' && q.testo.trim() ? { testo: q.testo.slice(0, 1000) } : {}),
+    ...(Number.isInteger(Number(q.scheda)) && Number(q.scheda) > 0 ? { scheda: Number(q.scheda) } : {}),
+  }),
   component: ChatPage,
 })
 
@@ -48,10 +53,10 @@ function ChatPage() {
   const { data } = useChat()
   const status = useCoachStatus()
   const coachBusy = useCoachBusy()
-  const send = useSendMessage()
+  const { testo, scheda } = Route.useSearch()
+  const send = useSendMessage(scheda)
   const act = useChatAction()
   const clear = useClearChat()
-  const { testo } = Route.useSearch()
   const [text, setText] = useState(testo ?? '')
   const [menu, setMenu] = useState(false)
   const [history, setHistory] = useState(false)

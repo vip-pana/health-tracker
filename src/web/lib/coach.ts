@@ -77,7 +77,9 @@ export const useChatAction = () =>
  * A typed message. The reply streams in (`partial` grows as the coach writes); when it is done the chat
  * is reloaded, with the saved answer and any card the coach offered.
  */
-export const useSendMessage = () => useStreamingReply((json: { message: string; voice?: boolean }) => c.chat.$post({ json }))
+// `programId`: the chat was opened from that program's "Chiedi al coach": a program change the coach offers edits it.
+export const useSendMessage = (programId?: number) =>
+  useStreamingReply((json: { message: string; voice?: boolean }) => c.chat.$post({ json: { ...json, ...(programId ? { programId } : {}) } }))
 
 // `voice`: the message was spoken, the reply will be read aloud (shorter). Resolves with the streamed reply.
 type Streamed = { ok: boolean; status: number; body: ReadableStream<Uint8Array> | null; json(): Promise<unknown> }

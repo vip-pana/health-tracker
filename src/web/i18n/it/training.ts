@@ -271,6 +271,11 @@ export const training = {
       noNotes: 'nessuna',
       versionsPhrase: { '1-3': 'tutte le versioni', '2-3': 'medio e lungo', '3-3': 'il lungo', '1-1': 'il corto', '2-2': 'il medio', '1-2': 'corto e medio' },
     },
+    // "Chiedi al coach" while editing: the chat opens with this written, about this program.
+    askCoach: 'Chiedi al coach',
+    askExercise: (program: string, day: string, exercise: string) => `Nella scheda «${program}», giornata ${day}, vorrei cambiare ${exercise}: `,
+    askDay: (program: string, day: string) => `Nella scheda «${program}», vorrei cambiare la giornata ${day}: `,
+    askProgram: (program: string) => `Vorrei modificare la scheda «${program}»: `,
     restShort: 'rec',
     swap: '⇄ Cambia',
     swapTitle: 'Cambia esercizio',

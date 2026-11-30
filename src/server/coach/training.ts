@@ -1,8 +1,8 @@
 import { z } from 'zod'
-import { eq } from 'drizzle-orm'
+import { and, eq, sql } from 'drizzle-orm'
 import { db } from '../db/client'
-import { exercises, type UserProfile } from '../db/schema'
-import { createProgram, programExerciseInput, type ProgramInput } from '../training'
+import { exercises, trainingPrograms, type UserProfile } from '../db/schema'
+import { createProgram, loadProgram, programExerciseInput, writeDays, type ProgramInput } from '../training'
 import { LEVELS, LEVEL_LABELS, alternativesFor, doableWith, estimateMinutes, levelMinutes, type Level, type Place } from '../../shared/training'
 import { placesOf } from './context'
 import { uid } from '../auth/user'
@@ -144,7 +144,61 @@ export function validateTraining(out: TrainingOutput, profile: UserProfile) {
   return { draft, problems, warnings }
 }
 
-export function applyTraining(d: TrainingDraft) {
+/**
+ * Approving a program draft. A new program is created and made active; a draft that edits a program
+ * (`targetId`, asked from that program's "Chiedi al coach") updates it in place instead: same program,
+ * same active state, and its days keep their ids (and so their past sessions) when the draft keeps
+ * them, matched by name, else by position. If that program is gone, the draft becomes a new one.
+ */
+export function applyTraining(d: TrainingDraft, targetId?: number | null) {
   const { estimatedMinutes: _, noAlternative: __, ...input } = d
-  return createProgram(input, 'ai', true).id
+  const target = targetId ? loadProgram(targetId) : null
+  if (!target) return createProgram(input, 'ai', true).id
+  const taken = new Set<number>()
+  const claim = (id: number | undefined) => (id != null && !taken.has(id) ? (taken.add(id), id) : null)
+  const byName = input.days.map((day) => claim(target.days.find((old) => old.name === day.name)?.id))
+  const days = input.days.map((day, i) => ({ ...day, id: byName[i] ?? claim(target.days[i]?.id) }))
+  const { days: _days, ...fields } = input
+  db.transaction((tx) => {
+    tx.update(trainingPrograms)
+      .set({ ...fields, updatedAt: sql`(unixepoch())` })
+      .where(and(eq(trainingPrograms.userId, uid()), eq(trainingPrograms.id, target.program.id)))
+      .run()
+    writeDays(tx, target.program.id, days)
+  })
+  return target.program.id
+}
+
+// A program as the coach gets it to edit: every row with all its numbers, so what is not asked to change can stay as it is.
+export function programToEdit(id: number) {
+  const full = loadProgram(id)
+  if (!full) return null
+  const { program, days } = full
+  return {
+    name: program.name,
+    goal: program.goal,
+    weeks: program.weeks,
+    notes: program.notes,
+    days: days.map((d) => ({
+      name: d.name,
+      weekday: d.weekday,
+      exercises: d.exercises.map((e) => ({
+        exerciseId: e.exerciseId,
+        name: e.exercise.name,
+        sets: e.sets,
+        repsMin: e.repsMin,
+        repsMax: e.repsMax,
+        targetLoadKg: e.targetLoadKg,
+        restSec: e.restSec,
+        durationMin: e.durationMin,
+        distanceKm: e.distanceKm,
+        targetPace: e.targetPace,
+        hrZone: e.hrZone,
+        cardioType: e.cardioType,
+        notes: e.notes,
+        minLevel: e.minLevel,
+        maxLevel: e.maxLevel,
+      })),
+    })),
+  }
 }

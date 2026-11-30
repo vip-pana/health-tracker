@@ -47,8 +47,13 @@ export const useExercises = (q: string) =>
 export const programsQuery = () => queryOptions({ queryKey: ['training', 'programs'], queryFn: async () => unwrap(await t.programs.$get()) })
 export const usePrograms = () => useQuery(programsQuery())
 
-export const useProgram = (programId: number) =>
-  useQuery({ queryKey: ['training', 'program', programId], queryFn: async () => unwrap(await t.programs[':id'].$get(id(programId))) })
+// `programId` null: nothing to load (e.g. a coach draft that makes a new program rather than editing one).
+export const useProgram = (programId: number | null) =>
+  useQuery({
+    queryKey: ['training', 'program', programId],
+    queryFn: async () => unwrap(await t.programs[':id'].$get(id(programId!))),
+    enabled: programId != null,
+  })
 
 // Offline: changes still to send are already in the cached copy; a day never loaded starts from the last one kept.
 export const trainingTodayQuery = (date: string) =>

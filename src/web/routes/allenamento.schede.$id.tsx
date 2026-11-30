@@ -3,7 +3,7 @@ import { useState, type Dispatch, type PointerEvent, type ReactNode, type SetSta
 import { ask } from '@/web/components/Confirm'
 import { ExerciseThumb } from '@/web/components/ExerciseMedia'
 import { ExercisePicker } from '@/web/components/ExercisePicker'
-import { IconClock, IconDumbbell, IconList } from '@/web/components/icons'
+import { IconClock, IconDumbbell, IconList, IconSparkle } from '@/web/components/icons'
 import { Screen } from '@/web/components/Pager'
 import { Sheet } from '@/web/components/Sheet'
 import { RangeStepper, Stepper } from '@/web/components/Stepper'
@@ -124,6 +124,12 @@ function ProgramView({ full }: { full: FullProgram }) {
       {editing?.kind === 'exercise' && days[editing.day]?.exercises[editing.index] && (
         <ExerciseSheet
           key={`${editing.day}-${editing.index}`}
+          ask={
+            <AskCoach
+              programId={program.id}
+              text={w.askExercise(program.name, days[editing.day]!.name, days[editing.day]!.exercises[editing.index]!.exercise.name)}
+            />
+          }
           entry={days[editing.day]!.exercises[editing.index]!}
           pending={save.isPending}
           onClose={close}
@@ -153,6 +159,7 @@ function ProgramView({ full }: { full: FullProgram }) {
       )}
       {editing?.kind === 'day' && (
         <DaySheet
+          ask={<AskCoach programId={program.id} text={w.askDay(program.name, days[editing.day]!.name)} wide />}
           day={days[editing.day]!}
           letter={letter(editing.day)}
           taken={days.flatMap((d, i) => (i !== editing.day && d.weekday ? [{ weekday: d.weekday, letter: letter(i), name: d.name }] : []))}
@@ -241,6 +248,26 @@ function DayStrip({
       )}
       {chip('new', '\u00a0', '+', 'free', () => onAdd(null), w.addDay)}
     </div>
+  )
+}
+
+/*
+  "Chiedi al coach" inside the editing of a program, a day or an exercise: opens the chat with a message
+  saying what you are looking at, ready to finish ("…vorrei cambiare Military press: "), and tied to this
+  program, so the change the coach offers edits it (approving the draft updates it, no copy).
+*/
+function AskCoach({ programId, text, wide }: { programId: number; text: string; wide?: boolean }) {
+  return (
+    <Link
+      to="/coach/chat"
+      search={{ testo: text, scheda: programId }}
+      className={`hit flex shrink-0 items-center justify-center gap-1.5 rounded-full bg-neutral-100 text-accent-700 active:bg-neutral-200 ${
+        wide ? 'w-full py-3 text-sm font-bold tracking-wide uppercase' : 'px-3 py-1.5 text-xs font-bold'
+      }`}
+    >
+      <IconSparkle className="size-4" />
+      {w.askCoach}
+    </Link>
   )
 }
 
@@ -385,6 +412,7 @@ function ProgramEdit({ full, onDone }: { full: FullProgram; onDone: () => void }
           <TextArea rows={6} className={`${grow} leading-relaxed`} value={notes} onChange={(e) => setNotes(e.target.value)} />
         </Field>
       </div>
+      <AskCoach programId={program.id} text={w.askProgram(program.name)} wide />
       {save.error && <p className="text-sm text-red-600">{save.error.message}</p>}
       <div className="flex gap-2">
         <Button variant="secondary" className="flex-1 short:py-2.5" onClick={onDone}>
@@ -671,12 +699,15 @@ type Token = 'sets' | 'reps' | 'load' | 'rest' | 'duration' | 'distance' | 'zone
 const str = (v: number | null | undefined) => numText(v)
 
 function ExerciseSheet({
+  ask: askCoach,
   entry,
   pending,
   onClose,
   onSave,
   onRemove,
 }: {
+  // "Chiedi al coach" for this exercise (opens the chat about it).
+  ask: ReactNode
   entry: Entry
   pending: boolean
   onClose: () => void
@@ -883,6 +914,7 @@ function ExerciseSheet({
             <p className="min-w-0 flex-1 truncate text-xs text-neutral-500">
               {[t.labels.kinds[exercise.kind], exercise.muscles.map((m) => muscleLabel(m)).join(', ')].filter(Boolean).join(' · ')}
             </p>
+            {askCoach}
           </div>
           {/* The prescription as a coach would say it; each highlighted word is a value, tapped it gets its control below. */}
           <Sentence template={template} values={values} focus={focus} onFocus={setFocus} />
@@ -964,6 +996,7 @@ function AddSheet({ day, onClose, onPick }: { day: ProgramDay; onClose: () => vo
 }
 
 function DaySheet({
+  ask: askCoach,
   day,
   letter: own,
   taken,
@@ -973,6 +1006,8 @@ function DaySheet({
   onSave,
   onRemove,
 }: {
+  // "Chiedi al coach" for this day (opens the chat about it).
+  ask: ReactNode
   day: ProgramDay
   letter: string
   // Weekdays the other days of the program already have: still allowed, but said plainly.
@@ -1036,6 +1071,7 @@ function DaySheet({
       <Button className="w-full" disabled={pending || !name.trim()} onClick={() => void onSave({ name: name.trim(), weekday }).catch(() => {})}>
         {t.common.save}
       </Button>
+      {askCoach}
       {canRemove && (
         <button type="button" className="w-full py-1 text-center text-sm text-red-600" disabled={pending} onClick={onRemove}>
           {w.deleteDayButton}

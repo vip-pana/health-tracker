@@ -61,6 +61,7 @@ export const coach: typeof It = {
     dayShort: (n) => `D${n}`,
     discard: 'Discard',
     approve: 'Approve and activate',
+    approveUpdate: 'Approve and update the program',
     approved: (program) => `Approved · open the ${program ? 'program' : 'plan'}`,
     discarded: 'Proposal discarded.',
     weeks: (n) => (n === 1 ? '1 week' : `${n} weeks`),

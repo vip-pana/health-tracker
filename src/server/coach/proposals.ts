@@ -9,7 +9,7 @@ import { applyNutrition, nutritionSystem, nutritionOutput, validateNutrition, ty
 import { withKcal } from '../../shared/energy'
 import { COACH_LIMITS } from './limits'
 import { reviewFacts, type ReviewFacts } from './review'
-import { applyTraining, trainingSystem, trainingOutput, validateTraining, type TrainingDraft } from './training'
+import { applyTraining, programToEdit, trainingSystem, trainingOutput, validateTraining, type TrainingDraft } from './training'
 import { uid } from '../auth/user'
 import { coachText, replyLanguage, type Problem } from './texts'
 
@@ -52,12 +52,15 @@ function compactContext() {
   }
 }
 
-export function buildMessages(kind: ProposalKind, request: string | null, origin: Origin, facts?: ReviewFacts): ChatMessage[] {
+export function buildMessages(kind: ProposalKind, request: string | null, origin: Origin, facts?: ReviewFacts, targetId?: number | null): ChatMessage[] {
   const ctx = compactContext()
   const targets = ctx.targets && facts?.suggestedKcalTarget ? withKcal(ctx.targets, facts.suggestedKcalTarget) : ctx.targets
-  const data = kind === 'piano_alimentare' ? { PERSON: ctx } : { PERSON: ctx, EXERCISES: exercisesForCoach() }
-  const task =
-    origin === 'revisione'
+  // A program to edit (asked from its own "Chiedi al coach"): the whole of it, every row with its numbers.
+  const editing = kind === 'scheda' && targetId ? programToEdit(targetId) : null
+  const data = kind === 'piano_alimentare' ? { PERSON: ctx } : { PERSON: ctx, EXERCISES: exercisesForCoach(), ...(editing ? { EDITING: editing } : {}) }
+  const task = editing
+    ? `Edit the training program in EDITING (the person's program "${editing.name}", given in full). Change ONLY what the person asks; keep everything else exactly as it is: the same days in the same order with the same names and weekdays, the same exercises with the same numbers (sets, reps, rest, loads, cardio values, minLevel/maxLevel, notes), the same name, goal, weeks and notes. Reply with the whole program, not only the changes, and say in "explanation" what you changed and why.`
+    : origin === 'revisione'
       ? `Weekly review. Look at PERSON.history (weight trend vs the goal pace, adherence, sessions, RPE) and the current ${kind === 'piano_alimentare' ? 'activePlan' : 'activeProgram'}. Produce an improved version: keep what works, change only what the data says should change, and explain the changes in "explanation".`
       : `Build a new ${kind === 'piano_alimentare' ? 'weekly meal plan' : 'training program'} for PERSON.`
   return [
@@ -156,9 +159,14 @@ export async function generate(
 }
 
 // Start a proposal in the background; the client polls it.
-export function startProposal(kind: ProposalKind, request: string | null, origin: Origin = 'generazione', facts?: ReviewFacts) {
-  const messages = buildMessages(kind, request, origin, facts)
-  const row = db.insert(aiProposals).values({ userId: uid(), kind, origin, model: coachConfig().planModel, request, sent: messages }).returning().get()
+// `targetId`: the program the draft edits (approving updates it instead of creating a new one).
+export function startProposal(kind: ProposalKind, request: string | null, origin: Origin = 'generazione', facts?: ReviewFacts, targetId?: number | null) {
+  const messages = buildMessages(kind, request, origin, facts, targetId)
+  const row = db
+    .insert(aiProposals)
+    .values({ userId: uid(), kind, origin, model: coachConfig().planModel, request, sent: messages, targetId: targetId ?? null })
+    .returning()
+    .get()
   void generate(kind, messages, { kcalTarget: facts?.suggestedKcalTarget })
     .then((r) =>
       db
@@ -192,7 +200,7 @@ export function startProposal(kind: ProposalKind, request: string | null, origin
  * discarded and the chat card that followed it now follows the new one.
  */
 export function retryProposal(p: AiProposal) {
-  const row = startProposal(p.kind, p.request, p.origin, p.origin === 'revisione' ? reviewFacts() : undefined)
+  const row = startProposal(p.kind, p.request, p.origin, p.origin === 'revisione' ? reviewFacts() : undefined, p.targetId)
   db.update(aiProposals)
     .set({ status: 'scartata', updatedAt: sql`(unixepoch())` })
     .where(and(eq(aiProposals.userId, uid()), eq(aiProposals.id, p.id)))
@@ -212,7 +220,7 @@ export const getProposal = (id: number) =>
     .get()
 
 export function approve(p: AiProposal) {
-  const appliedId = p.kind === 'piano_alimentare' ? applyNutrition(p.draft as NutritionDraft) : applyTraining(p.draft as TrainingDraft)
+  const appliedId = p.kind === 'piano_alimentare' ? applyNutrition(p.draft as NutritionDraft) : applyTraining(p.draft as TrainingDraft, p.targetId)
   // A review that moved the kcal target becomes the profile's adjustment over the computed target.
   if (p.kind === 'piano_alimentare' && p.origin === 'revisione') {
     const { base, profile } = profileSnapshot()

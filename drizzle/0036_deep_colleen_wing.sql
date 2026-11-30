@@ -1,0 +1,1 @@
+ALTER TABLE `ai_proposals` ADD `target_id` integer REFERENCES training_programs(id) ON DELETE set null;

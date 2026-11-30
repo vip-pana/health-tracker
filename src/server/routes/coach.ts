@@ -164,13 +164,18 @@ export const coachRoutes = new Hono()
     expireStale()
     return c.json(listMessages())
   })
-  .post('/chat', zValidator('json', z.object({ message: z.string().trim().min(1).max(2000), voice: z.boolean().optional() })), async (c) => {
-    if (!isCoachEnabled()) return c.json({ error: 'coach_disabled' }, 503)
-    const limit = takeQuickCall('chat')
-    if (limit) return c.json({ error: limit }, 429)
-    const { message, voice } = c.req.valid('json')
-    return replyStream(c, (onDelta) => sendMessage(message, { voice, onDelta }))
-  })
+  // `programId`: the chat was opened from that program's "Chiedi al coach", to change it.
+  .post(
+    '/chat',
+    zValidator('json', z.object({ message: z.string().trim().min(1).max(2000), voice: z.boolean().optional(), programId: idParam.shape.id.optional() })),
+    async (c) => {
+      if (!isCoachEnabled()) return c.json({ error: 'coach_disabled' }, 503)
+      const limit = takeQuickCall('chat')
+      if (limit) return c.json({ error: limit }, 429)
+      const { message, voice, programId } = c.req.valid('json')
+      return replyStream(c, (onDelta) => sendMessage(message, { voice, programId, onDelta }))
+    },
+  )
   // Quick actions from the chat: weekly review (plan + program) or a new plan/program from scratch.
   .post(
     '/chat/action',

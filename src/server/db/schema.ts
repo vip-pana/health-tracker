@@ -404,8 +404,11 @@ export const aiProposals = sqliteTable(
     warnings: text('warnings', { mode: 'json' }).$type<string[]>().notNull().default([]),
     error: text('error'),
     attempts: integer('attempts').notNull().default(0),
-    // Plan or program created on approval.
+    // Plan or program created on approval (or the one updated, see targetId).
     appliedId: integer('applied_id'),
+    // The program this draft edits (asked from its "Chiedi al coach"): approving updates it in place
+    // instead of creating a new one. Null for a new program, a meal plan or a review.
+    targetId: integer('target_id').references(() => trainingPrograms.id, { onDelete: 'set null' }),
     ...timestamps(),
   },
   (t) => [index('ai_proposals_user_created').on(t.userId, t.createdAt)],

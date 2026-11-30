@@ -60,6 +60,8 @@ export const coach = {
     dayShort: (n: number) => `G${n}`,
     discard: 'Scarta',
     approve: 'Approva e attiva',
+    // A draft asked from a program's "Chiedi al coach": approving changes that program, no new one.
+    approveUpdate: 'Approva e aggiorna la scheda',
     approved: (program: boolean) => `Approvata · apri ${program ? 'la scheda' : 'il piano'}`,
     discarded: 'Proposta scartata.',
     weeks: (n: number) => `${n} settimane`,

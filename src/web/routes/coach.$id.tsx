@@ -23,7 +23,7 @@ import { todayISO } from '@/web/lib/diary'
 import { intl, t } from '@/web/lib/i18n'
 import { useActivePlan } from '@/web/lib/plans'
 import { useProfile } from '@/web/lib/profile'
-import { targetLabel, useExercises, usePlaceResolver, useTrainingToday } from '@/web/lib/training'
+import { targetLabel, useExercises, usePlaceResolver, useProgram, useTrainingToday } from '@/web/lib/training'
 
 export const Route = createFileRoute('/coach/$id')({ component: ProposalPage })
 
@@ -120,7 +120,7 @@ function ProposalPage() {
                 })
               }
             >
-              {t.coach.proposal.approve}
+              {data.targetId ? t.coach.proposal.approveUpdate : t.coach.proposal.approve}
             </Button>
           </div>
         </div>
@@ -609,6 +609,7 @@ function useChanges(p: Proposal): Change[] | null {
   const plan = useActivePlan()
   const targets = useProfile().data?.targets
   const training = useTrainingToday(todayISO())
+  const target = useProgram(p.kind === 'scheda' ? p.targetId : null)
   const { data: catalog } = useExercises('')
   const name = (id: number) => catalog?.find((e) => e.id === id)?.name ?? `#${id}`
   const lines: Change[] = []
@@ -626,7 +627,8 @@ function useChanges(p: Proposal): Change[] | null {
     if (added.length) lines.push({ title: C.added(added.length), items: added })
     if (removed.length) lines.push({ title: C.removed(removed.length), items: removed })
   } else {
-    const cur = training.data?.program
+    // A draft that edits a program is compared with that program; a new one with the active program.
+    const cur = p.targetId ? target.data : training.data?.program
     if (!cur) return null
     const d = p.draft as TrainingDraft
     if (cur.days.length !== d.days.length) lines.push({ title: C.days(cur.days.length, d.days.length), items: [] })
