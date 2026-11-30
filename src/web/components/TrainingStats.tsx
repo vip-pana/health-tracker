@@ -35,7 +35,11 @@ export function SessionList({ sessions }: { sessions: StatsSession[] }) {
                   .join(' · ')}
               </span>
             </span>
-            {s.kcalEst ? <span className="shrink-0 text-xs text-neutral-500 tabular-nums">{Math.round(s.kcalEst)} kcal</span> : null}
+            {s.kcalEst ? (
+              <span className="shrink-0 text-xs text-neutral-500 tabular-nums">
+                {Math.round(s.kcalEst).toLocaleString(intl, { useGrouping: 'always' })} kcal
+              </span>
+            ) : null}
             <span className="text-neutral-400" aria-hidden>
               ›
             </span>
@@ -52,10 +56,11 @@ const isCardio = (s: StatsSession) => !!s.activity || (!s.sets && s.km > 0)
 const weekRange = (monday: string) => `${shortDate(monday)} – ${shortDate(addDays(monday, 6))}`
 
 /*
-  The month as a calendar, one row per week (Monday first): weight days in the area color, cardio
-  days in its dark tint, today ringed, days still to come dashed. On the right of each row, sessions
-  done of those planned (the weekly count prorated to the row's days in the month); a tap opens that
-  week. A day with sessions opens them in a sheet.
+  The month as a calendar, one row per whole week (Monday first): weight days filled with the area
+  color, cardio-only days outlined in it, today ringed, days still to come in a thin outline, the days
+  of the months around faded. On the right of each row, the week's sessions of those planned: filled
+  when the week is complete, outlined while it's under way, "–" before it starts; a tap opens that
+  week. A day of the month with sessions opens them in a sheet. `sessions` covers the whole weeks.
 */
 export function MonthCalendar({
   from,
@@ -99,24 +104,21 @@ export function MonthCalendar({
         <span />
         {rows.map((monday) => {
           const days = [0, 1, 2, 3, 4, 5, 6].map((i) => addDays(monday, i))
-          const inMonth = days.filter((d) => d >= from && d <= to)
-          const done = inMonth.reduce((n, d) => n + (byDay.get(d)?.length ?? 0), 0)
-          const planned = plannedPerWeek == null ? null : Math.round((plannedPerWeek * inMonth.length) / 7)
-          const started = inMonth[0]! <= today
+          const done = days.reduce((n, d) => n + (byDay.get(d)?.length ?? 0), 0)
+          const full = plannedPerWeek != null && done >= plannedPerWeek
+          const now = monday <= today && today <= days[6]!
           return [
             ...days.map((d) => {
               const list = byDay.get(d)
               const out = d < from || d > to
-              const tone = out
-                ? 'text-neutral-300'
-                : list
-                  ? list.some((s) => !isCardio(s))
-                    ? 'bg-accent-600 text-white'
-                    : 'bg-accent-200 text-accent-700'
-                  : d > today
-                    ? 'border border-dashed border-neutral-200 text-neutral-400'
-                    : 'bg-neutral-100 text-neutral-500'
-              const cell = `flex h-9 items-center justify-center rounded-xl text-xs font-semibold tabular-nums ${tone} ${d === today ? 'ring-2 ring-neutral-900 ring-offset-1 ring-offset-neutral-50' : ''}`
+              const tone = list
+                ? list.some((s) => !isCardio(s))
+                  ? 'bg-accent-600 text-white'
+                  : 'text-accent-700 ring-2 ring-accent-700 ring-inset'
+                : d > today
+                  ? 'text-neutral-400 ring-1 ring-neutral-200 ring-inset'
+                  : 'bg-neutral-100 text-neutral-500'
+              const cell = `flex h-9 items-center justify-center rounded-xl text-xs font-semibold tabular-nums ${tone} ${out ? 'opacity-35' : ''} ${d === today ? 'outline-2 outline-offset-2 outline-neutral-900' : ''}`
               const day = Number(d.slice(8))
               return list && !out ? (
                 <button key={d} type="button" className={`${cell} transition active:scale-95`} onClick={() => setOpen(d)} aria-label={formatDay(d)}>
@@ -128,38 +130,40 @@ export function MonthCalendar({
                 </span>
               )
             }),
-            started ? (
+            monday <= today ? (
               <button
                 key={`w${monday}`}
                 type="button"
-                className="flex h-9 flex-col items-end justify-center gap-1 rounded-lg transition active:opacity-60"
+                className={`justify-self-end rounded-full px-2 py-1 text-xs font-bold tabular-nums transition active:opacity-60 ${
+                  full ? 'bg-accent-600 text-white' : now ? 'ring-1 ring-neutral-300 ring-inset' : 'bg-neutral-100'
+                }`}
                 onClick={() => onWeek(monday)}
-                aria-label={w.weekRow(weekRange(monday), done, planned ?? done)}
+                aria-label={w.weekRow(weekRange(monday), done, plannedPerWeek ?? done)}
               >
-                <span className="text-xs leading-none font-bold tabular-nums">
-                  {done}
-                  {planned ? <span className="font-medium text-neutral-500">/{planned}</span> : null}
-                </span>
-                <Dots done={done} planned={planned ?? done} />
+                {done}
+                {plannedPerWeek ? <span className={`font-medium ${full ? 'opacity-60' : 'text-neutral-500'}`}>/{plannedPerWeek}</span> : null}
               </button>
             ) : (
-              <span key={`w${monday}`} className="text-right text-xs text-neutral-400">
+              <span key={`w${monday}`} className="pr-2 text-right text-xs text-neutral-400">
                 –
               </span>
             ),
           ]
         })}
       </div>
-      <p className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-neutral-500">
+      <p className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-neutral-500">
         <span className="flex items-center gap-1">
           <span className="size-2.5 rounded-sm bg-accent-600" />
           {w.weights}
         </span>
         <span className="flex items-center gap-1">
-          <span className="size-2.5 rounded-sm bg-accent-200" />
+          <span className="size-2.5 rounded-sm ring-2 ring-accent-700 ring-inset" />
           {w.cardio}
         </span>
-        <span>{w.weekRowHint}</span>
+        <span className="flex items-center gap-1">
+          <span className="h-2.5 w-4 rounded-full bg-accent-600" />
+          {w.fullWeek}
+        </span>
       </p>
 
       {open && (
@@ -184,18 +188,5 @@ export function MonthCalendar({
         </Sheet>
       )}
     </div>
-  )
-}
-
-// One square per planned session, filled for those done (more squares when beyond the plan, at most 7).
-function Dots({ done, planned }: { done: number; planned: number }) {
-  const n = Math.min(7, Math.max(done, planned))
-  if (!n) return null
-  return (
-    <span className="flex gap-0.5" aria-hidden>
-      {Array.from({ length: n }, (_, i) => (
-        <span key={i} className={`size-1.5 rounded-[2px] ${i < done ? 'bg-accent-600' : 'bg-neutral-200'}`} />
-      ))}
-    </span>
   )
 }

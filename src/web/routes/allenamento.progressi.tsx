@@ -6,7 +6,7 @@ import type { ReactNode } from 'react'
 import { addDays, addMonths, daysIn, mondayOf, monthEnd, monthOf } from '@/shared/nutrition'
 import { todayISO } from '@/web/lib/diary'
 import { muscleLabel, trainingStatsQuery, useTrainingStats } from '@/web/lib/training'
-import { Metric, Ring, Segmented, Skeleton, SkeletonGroup } from '@/web/components/ui'
+import { Ring, Segmented, Skeleton, SkeletonGroup } from '@/web/components/ui'
 import { prefetch } from '@/web/lib/query'
 
 const w = t.training.stats
@@ -36,6 +36,9 @@ function previousMonth(from: string, to: string, today: string) {
   return { from: prevFrom, to: prevTo, soFar: elapsed }
 }
 
+// The month's calendar shows whole weeks, so its rows count the days of the months around it too.
+const calendarRange = (from: string, to: string) => [mondayOf(from), addDays(mondayOf(to), 6)] as const
+
 export const Route = createFileRoute('/allenamento/progressi')({
   validateSearch: (q: Record<string, unknown>): Search => ({ ...(q.v === 'mese' ? { v: 'mese' as const } : {}), ...(isDate(q.d) ? { d: q.d } : {}) }),
   loaderDeps: ({ search }) => search,
@@ -44,6 +47,7 @@ export const Route = createFileRoute('/allenamento/progressi')({
     prefetch(trainingStatsQuery(from, to))
     const prev = view === 'mese' ? previousMonth(from, to, todayISO()) : null
     if (prev) prefetch(trainingStatsQuery(prev.from, prev.to))
+    if (view === 'mese') prefetch(trainingStatsQuery(...calendarRange(from, to)))
   },
   component: Progress,
 })
@@ -56,11 +60,29 @@ const monthName = new Intl.DateTimeFormat(intl, { month: 'long', year: 'numeric'
 const monthOnly = new Intl.DateTimeFormat(intl, { month: 'long', timeZone: 'UTC' })
 const atNoon = (date: string) => new Date(`${date}T12:00:00Z`)
 
-// Minutes as "580" in a week, "9:40" hours past 100 minutes (a month adds up).
-function duration(min: number) {
-  if (min < 100) return { value: String(min), unit: 'min' }
-  return { value: `${Math.floor(min / 60)}:${String(min % 60).padStart(2, '0')}`, unit: 'h' }
+// Minutes as "45 min", "18 h 48 min" from an hour up (a month adds up); `plain` for a change: "1 h 05".
+function Duration({ min }: { min: number }) {
+  const unit = 'ml-0.5 mr-1 font-sans text-xs font-semibold text-neutral-500 last:mr-0'
+  if (min < 60)
+    return (
+      <>
+        {min}
+        <span className={unit}>min</span>
+      </>
+    )
+  return (
+    <>
+      {Math.floor(min / 60)}
+      <span className={unit}>h</span>
+      {String(min % 60).padStart(2, '0')}
+      <span className={unit}>min</span>
+    </>
+  )
 }
+const durationText = (min: number) => (min < 60 ? `${min} min` : `${Math.floor(min / 60)} h ${String(min % 60).padStart(2, '0')}`)
+
+// Thousands always grouped: "8.100" (Italian leaves 4-digit numbers ungrouped by default).
+const num = (n: number) => n.toLocaleString(intl, { useGrouping: 'always' })
 
 /*
   A week or a month of training, answering three questions: did I train as planned (sessions of
@@ -79,17 +101,23 @@ function Progress() {
   const prevRange = view === 'mese' ? previousMonth(from, to, today) : null
   const prev = useTrainingStats(prevRange?.from ?? from, prevRange?.to ?? to).data
   const month = view === 'mese'
+  const calendar = useTrainingStats(...(month ? calendarRange(from, to) : ([from, to] as const))).data
 
   // A month shows sets per muscle as a weekly average over the days gone by, so the 10–20 range still applies.
   const weeks = month ? Math.max(1, daysIn(from, to < today ? to : today < from ? from : today) / 7) : 1
   const muscles = Object.entries(data?.setsPerMuscle ?? {})
     .map(([m, n]) => [m, Math.round(n / weeks)] as const)
     .sort((a, b) => b[1] - a[1])
-  const time = duration(data?.minutes ?? 0)
 
-  // A month's change on the month before: "+1:10", "−3,2 km"; nothing when equal.
+  // The month before is worth comparing only with at least a week of planned workouts in it:
+  // against an almost empty month every change is just "everything".
+  const prevName = prevRange ? monthOnly.format(atNoon(prevRange.from)) : ''
+  const prevReady = month && prevRange && prev && prev !== data
+  const compare = prevReady && prev.sessions.length >= (data?.plannedPerWeek ?? 3)
+
+  // A month's change on the month before: "+1 h 10", "−3,2 km"; nothing when equal.
   const delta = (now: number, before: number | undefined, fmt: (n: number) => string) => {
-    if (!month || !prevRange || before == null || prev === data) return null
+    if (!compare || before == null) return null
     const d = Math.round((now - before) * 10) / 10
     if (!d) return null
     return <span className={d > 0 ? 'text-accent-600' : 'text-neutral-500'}>{`${d > 0 ? '+' : '−'}${fmt(Math.abs(d))}`}</span>
@@ -131,38 +159,38 @@ function Progress() {
         </SkeletonGroup>
       ) : (
         <>
-          {/* Did I train as planned? */}
-          <div className="rounded-3xl bg-neutral-50 p-4">
-            <div className="flex items-center gap-4">
-              <Ring value={data.planned ? data.sessions.length / data.planned : data.sessions.length ? 1 : 0} size={92}>
+          {/* Did I train as planned? Time, kcal and km stacked beside the ring: a month's numbers are long. */}
+          <div>
+            <div className="flex items-center gap-4 rounded-3xl bg-neutral-50 p-4">
+              <Ring value={data.planned ? data.sessions.length / data.planned : data.sessions.length ? 1 : 0} size={92} overOk>
                 <p className="font-display text-3xl leading-none font-extrabold">
                   {data.sessions.length}
                   {data.planned ? <span className="text-xl text-neutral-500">/{data.planned}</span> : null}
                 </p>
                 <p className="mt-0.5 text-[11px] leading-tight font-semibold tracking-wider text-neutral-500 uppercase">{w.workouts}</p>
               </Ring>
-              <div className={`grid min-w-0 flex-1 gap-3 ${data.km ? 'grid-cols-3' : 'grid-cols-2'}`}>
-                <div>
-                  <Metric value={time.value} unit={time.unit} label={w.time} />
-                  <Delta>{delta(data.minutes, prev?.minutes, (n) => duration(n).value)}</Delta>
-                </div>
-                <div>
-                  <Metric value={data.kcal || '—'} label="kcal" />
-                  <Delta>{delta(data.kcal, prev?.kcal, (n) => n.toLocaleString(intl))}</Delta>
-                </div>
+              <dl className="min-w-0 flex-1 divide-y divide-neutral-200">
+                <StatRow label={w.time} delta={delta(data.minutes, prev?.minutes, durationText)}>
+                  <Duration min={data.minutes} />
+                </StatRow>
+                <StatRow label="kcal" delta={delta(data.kcal, prev?.kcal, num)}>
+                  {data.kcal ? num(data.kcal) : '—'}
+                </StatRow>
                 {data.km > 0 && (
-                  <div>
-                    <Metric value={data.km.toLocaleString(intl)} unit="km" label={w.distance} />
-                    <Delta>{delta(data.km, prev?.km, (n) => `${n.toLocaleString(intl)} km`)}</Delta>
-                  </div>
+                  <StatRow label={w.distance} delta={delta(data.km, prev?.km, (n) => `${n.toLocaleString(intl)} km`)}>
+                    {data.km.toLocaleString(intl)}
+                    <span className="ml-0.5 font-sans text-xs font-semibold text-neutral-500">km</span>
+                  </StatRow>
                 )}
-              </div>
+              </dl>
             </div>
-            {month && prevRange && prev && prev !== data && (
-              <p className="mt-2 text-right text-[11px] text-neutral-500">
-                {prevRange.soFar
-                  ? w.vsMonthSoFar(monthOnly.format(atNoon(prevRange.from)), Number(prevRange.to.slice(8)))
-                  : w.vsMonth(monthOnly.format(atNoon(prevRange.from)))}
+            {prevReady && (
+              <p className="mt-1.5 px-2 text-right text-[11px] text-neutral-500">
+                {!compare
+                  ? w.noCompare(prevName, prev.sessions.length)
+                  : prevRange.soFar
+                    ? w.vsMonthSoFar(prevName, Number(prevRange.to.slice(8)))
+                    : w.vsMonth(prevName)}
               </p>
             )}
           </div>
@@ -173,7 +201,7 @@ function Progress() {
               from={from}
               to={to}
               today={today}
-              sessions={data.sessions}
+              sessions={calendar?.sessions ?? data.sessions}
               records={data.records}
               plannedPerWeek={data.plannedPerWeek}
               onWeek={(monday) => go({ d: monday })}
@@ -247,5 +275,15 @@ function Progress() {
   )
 }
 
-const Delta = ({ children }: { children: ReactNode }) =>
-  children ? <p className="mt-0.5 text-[11px] font-semibold whitespace-nowrap tabular-nums">{children}</p> : null
+// A metric of the summary: caption (and the change on the month before) left, the number right.
+function StatRow({ label, delta, children }: { label: string; delta: ReactNode; children: ReactNode }) {
+  return (
+    <div className="flex items-center justify-between gap-2 py-1.5 first:pt-0 last:pb-0">
+      <dt>
+        <span className="block text-[11px] font-semibold tracking-wider text-neutral-500 uppercase">{label}</span>
+        {delta && <span className="block text-[11px] font-semibold whitespace-nowrap tabular-nums">{delta}</span>}
+      </dt>
+      <dd className="font-display text-3xl leading-none font-extrabold tracking-tight whitespace-nowrap tabular-nums">{children}</dd>
+    </div>
+  )
+}

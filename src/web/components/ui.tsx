@@ -198,11 +198,11 @@ export function Metric({
   )
 }
 
-// Circular progress for the day's hero (0–1+, turns amber past 100%).
-export function Ring({ value, children, size = 176 }: { value: number; children?: ReactNode; size?: number }) {
+// Circular progress for the day's hero (0–1+, turns amber past 100%; `overOk`: past 100% is fine, e.g. more workouts than planned).
+export function Ring({ value, children, size = 176, overOk }: { value: number; children?: ReactNode; size?: number; overOk?: boolean }) {
   const r = 46
   const c = 2 * Math.PI * r
-  const over = value > 1
+  const over = value > 1 && !overOk
   return (
     <div className="relative" style={{ width: size, height: size }}>
       <svg viewBox="0 0 100 100" className="size-full -rotate-90">
