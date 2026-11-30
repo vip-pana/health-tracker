@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.34.0](https://github.com/vip-pana/health-tracker/compare/v1.33.0...v1.34.0) (2026-11-30)
+
+
+### Features
+
+* training stats by month too: calendar of the month, comparison with the month before ([#98](https://github.com/vip-pana/health-tracker/issues/98)) ([6c64c8e](https://github.com/vip-pana/health-tracker/commit/6c64c8e42ab15f8b2dda354c330ac7faffc67afa))
+
 ## [1.33.0](https://github.com/vip-pana/health-tracker/compare/v1.32.0...v1.33.0) (2026-11-29)
 
 
