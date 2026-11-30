@@ -227,11 +227,9 @@ export const training: typeof It = {
 
   program: {
     notFound: 'Program not found.',
-    details: 'Details',
+    programChip: 'Program',
+    programCard: 'The program',
     back: '← Programs',
-    backToProgram: '← Program',
-    editTitle: 'Edit',
-    detailsTitle: 'Program details',
     dayName: (letter) => `Day ${letter}`,
     addDay: '+ Day',
     removeExercise: (name) => `Remove "${name}"?`,

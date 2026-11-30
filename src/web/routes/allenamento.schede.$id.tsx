@@ -1,13 +1,13 @@
-import { Link, createFileRoute } from '@tanstack/react-router'
+import { Link, createFileRoute, useNavigate } from '@tanstack/react-router'
 import { useState, type Dispatch, type PointerEvent, type ReactNode, type SetStateAction } from 'react'
 import { ask } from '@/web/components/Confirm'
 import { ExerciseThumb } from '@/web/components/ExerciseMedia'
 import { ExercisePicker } from '@/web/components/ExercisePicker'
-import { IconClock, IconDumbbell } from '@/web/components/icons'
+import { IconClock, IconDumbbell, IconList } from '@/web/components/icons'
 import { Screen } from '@/web/components/Pager'
 import { Sheet } from '@/web/components/Sheet'
 import { RangeStepper, Stepper } from '@/web/components/Stepper'
-import { Button, Input, Loading, PillSelect, TextArea } from '@/web/components/ui'
+import { Button, Field, Input, Loading, PillSelect, TextArea } from '@/web/components/ui'
 import { DEFAULT_HOLD_SEC, LEVELS, defaultPrescription, estimateMinutes, inLevel, programEntries, toggleLevel, type Level } from '@/shared/training'
 import { t } from '@/web/lib/i18n'
 import { numText, parseDecimal } from '@/web/lib/num'
@@ -18,6 +18,8 @@ import {
   muscleLabel,
   programToInput,
   targetLabel,
+  useActivateProgram,
+  useDeleteProgram,
   useProgram,
   useSaveProgram,
   type Exercise,
@@ -32,10 +34,11 @@ const w = t.training.program
 export const Route = createFileRoute('/allenamento/schede/$id')({ component: ProgramPage })
 
 /*
-  A program is read, not a form: the week on top (one chip per day of the program), the chosen day
-  as one card listing its exercises for one version (Corto/Medio/Lungo, picked as in Oggi), each a
-  tappable row. Every change happens in a sheet for that one thing (exercise, day, program details)
-  and is saved right away; removing anything asks first. "Ordina" turns the list into handles.
+  A program is read, not a form: it opens on its own card (goal, days, notes, edited in place); the
+  week on top (one chip per day of the program) opens a day as one card listing its exercises for one
+  version (Corto/Medio/Lungo, picked as in Oggi), each a tappable row. Every change to a day happens in
+  a sheet for that one thing (exercise, day) and is saved right away; removing anything asks first.
+  "Ordina" turns the list into handles.
 */
 function ProgramPage() {
   const { id } = Route.useParams()
@@ -66,7 +69,8 @@ type Editing = { kind: 'exercise'; day: number; index: number } | { kind: 'add';
 function ProgramView({ full }: { full: FullProgram }) {
   const save = useSaveProgram(full.program.id)
   const [editing, setEditing] = useState<Editing>(null)
-  const [selected, setSelected] = useState(0)
+  // null = the program's own card (goal, days, notes), the one a program opens on; a number = that day.
+  const [selected, setSelected] = useState<number | null>(null)
   const [level, setLevel] = useState<Level>(2)
   // While "Ordina" is on: the chosen day's rows by their index, in the new order (saved with "Fatto").
   const [order, setOrder] = useState<number[] | null>(null)
@@ -76,17 +80,8 @@ function ProgramView({ full }: { full: FullProgram }) {
   const changeDay = (day: number, f: (d: DayInput) => DayInput, after?: () => void) =>
     apply((p) => ({ ...p, days: p.days.map((d, i) => (i === day ? f(d) : d)) }), after)
   const { program, days } = full
-  const index = Math.min(selected, days.length - 1)
+  const index = selected == null ? 0 : Math.min(selected, days.length - 1)
   const day = days[index]!
-  // As the cards elsewhere in Allenamento say what they are: one accent line in capitals.
-  const meta = [
-    program.isActive && t.training.programs.active,
-    program.weeks && t.training.programs.weeks(program.weeks),
-    program.source === 'ai' && t.training.programs.fromCoach,
-    program.goal,
-  ]
-    .filter(Boolean)
-    .join(' · ')
 
   const addDay = (weekday: number | null) =>
     apply(
@@ -104,30 +99,14 @@ function ProgramView({ full }: { full: FullProgram }) {
   }
 
   return (
-    <Screen
-      title={program.name}
-      action={
-        // While reordering, "Fatto" is at the bottom of the card and nothing else is up here.
-        order ? null : (
-          // Name, goal, weeks and notes have a page of their own (read, then "Modifica"): in a sheet the notes were unreadable.
-          <Link
-            to="/allenamento/schede/$id/dettagli"
-            params={{ id: String(program.id) }}
-            className="hit shrink-0 rounded-full bg-neutral-100 px-4 py-2 text-xs font-bold tracking-wide uppercase"
-          >
-            {w.details}
-          </Link>
-        )
-      }
-    >
-      <div className="-mt-1 flex items-center gap-3 text-[11px] font-bold tracking-wider uppercase">
-        <Link to="/allenamento/schede" className="hit shrink-0 text-neutral-500">
-          {w.back}
-        </Link>
-        {meta && <span className="truncate text-accent-600">{meta}</span>}
-      </div>
-      <DayStrip days={days} selected={index} onSelect={setSelected} onAdd={addDay} disabled={!!order || save.isPending} />
-      {order ? (
+    <Screen title={program.name}>
+      <Link to="/allenamento/schede" className="hit -mt-1 self-start text-[11px] font-bold tracking-wider text-neutral-500 uppercase">
+        {w.back}
+      </Link>
+      <DayStrip days={days} selected={selected == null ? null : index} onSelect={setSelected} onAdd={addDay} disabled={!!order || save.isPending} />
+      {selected == null ? (
+        <ProgramCard key={program.id} full={full} onDay={setSelected} />
+      ) : order ? (
         <ReorderCard day={day} order={order} onOrder={setOrder} onDone={finishOrder} pending={save.isPending} />
       ) : (
         <DayCard
@@ -183,7 +162,7 @@ function ProgramView({ full }: { full: FullProgram }) {
           onSave={(patch) => changeDay(editing.day, (d) => ({ ...d, ...patch }))}
           onRemove={() =>
             ask(w.deleteDay(days[editing.day]!.name), { message: w.sessionsStay }).then(
-              (ok) => void (ok && apply((p) => ({ ...p, days: p.days.filter((_, i) => i !== editing.day) }))),
+              (ok) => void (ok && apply((p) => ({ ...p, days: p.days.filter((_, i) => i !== editing.day) })).then(() => setSelected(null))),
             )
           }
         />
@@ -193,9 +172,10 @@ function ProgramView({ full }: { full: FullProgram }) {
 }
 
 /*
-  The program's days on top. When every day has its own weekday it is the week, Monday to Sunday:
-  a day of the program shows its letter, a free weekday a "+" that adds a day there. Otherwise (days
-  with no weekday, or two on the same one) one chip per day, in program order, and a "+" at the end.
+  The program's days on top, after a first chip for the program itself (its card: goal, days, notes).
+  When every day has its own weekday it is the week, Monday to Sunday: a day of the program shows its
+  letter, a free weekday a "+" that adds a day there. Otherwise (days with no weekday, or two on the
+  same one) one chip per day, in program order, and a "+" at the end.
 */
 function DayStrip({
   days,
@@ -205,13 +185,13 @@ function DayStrip({
   disabled,
 }: {
   days: ProgramDay[]
-  selected: number
-  onSelect: (i: number) => void
+  selected: number | null
+  onSelect: (i: number | null) => void
   onAdd: (weekday: number | null) => void
   disabled: boolean
 }) {
   const weekly = days.every((d) => d.weekday) && new Set(days.map((d) => d.weekday)).size === days.length
-  const chip = (key: string | number, top: string, main: string, state: 'on' | 'day' | 'free', onClick: () => void, label: string) => (
+  const chip = (key: string | number, top: string, main: ReactNode, state: 'on' | 'day' | 'free', onClick: () => void, label: string) => (
     <button
       key={key}
       type="button"
@@ -219,17 +199,24 @@ function DayStrip({
       aria-pressed={state === 'on'}
       disabled={disabled}
       onClick={onClick}
-      className={`flex min-w-11 flex-col items-center rounded-xl px-1 pt-1.5 pb-1 text-[10px] font-bold tracking-wide uppercase transition disabled:opacity-60 short:pt-1 short:pb-0.5 ${
+      className={`flex min-w-11 flex-col items-center rounded-xl px-1 pt-1.5 pb-1 text-[10px] font-bold tracking-wide uppercase transition first:px-2 disabled:opacity-60 in-[.grid]:min-w-0 short:pt-1 short:pb-0.5 ${
         state === 'on' ? 'bg-accent-600 text-white' : state === 'day' ? 'bg-accent-100 text-accent-700' : 'bg-neutral-50 text-neutral-400'
       }`}
     >
       {top}
-      <span className={`font-display text-lg leading-tight font-extrabold short:text-base ${state === 'free' ? 'text-neutral-400' : ''}`}>{main}</span>
+      <span
+        className={`flex h-[1.4em] items-center font-display text-lg leading-tight font-extrabold short:text-base ${state === 'free' ? 'text-neutral-400' : ''}`}
+      >
+        {main}
+      </span>
     </button>
   )
+  // The program's own chip: as wide as its word, the seven weekdays share the rest.
+  const program = chip('program', w.programChip, <IconList className="size-5" />, selected == null ? 'on' : 'day', () => onSelect(null), w.programCard)
   if (weekly)
     return (
-      <div className="grid shrink-0 grid-cols-7 gap-1">
+      <div className="grid shrink-0 grid-cols-[auto_repeat(7,minmax(0,1fr))] gap-1">
+        {program}
         {[1, 2, 3, 4, 5, 6, 7].map((n) => {
           const i = days.findIndex((d) => d.weekday === n)
           const short = weekdayName(n, 'short').replace('.', '')
@@ -241,6 +228,7 @@ function DayStrip({
     )
   return (
     <div className="-mx-4 no-scrollbar flex shrink-0 gap-1 overflow-x-auto px-4">
+      {program}
       {days.map((d, i) =>
         chip(
           d.id,
@@ -252,6 +240,160 @@ function DayStrip({
         ),
       )}
       {chip('new', '\u00a0', '+', 'free', () => onAdd(null), w.addDay)}
+    </div>
+  )
+}
+
+/*
+  The program's own card, the one a program opens on (it used to be a separate "Dettagli" page): what
+  the program is for (goal, weeks, who made it), its days (a row each, tap to open it) and the coach's
+  notes, which scroll inside the card. "Modifica" turns the same card into fields; at the bottom
+  "Rendi attiva" and "Elimina scheda".
+*/
+function ProgramCard({ full, onDay }: { full: FullProgram; onDay: (i: number) => void }) {
+  const [editing, setEditing] = useState(false)
+  return editing ? <ProgramEdit full={full} onDone={() => setEditing(false)} /> : <ProgramRead full={full} onDay={onDay} onEdit={() => setEditing(true)} />
+}
+
+const cardClass = 'flex min-h-0 flex-1 flex-col gap-3 rounded-3xl bg-neutral-50 p-5 short:gap-2 short:p-4'
+const sectionLabel = 'text-[11px] font-bold tracking-wider text-neutral-500 uppercase'
+
+function ProgramRead({ full, onDay, onEdit }: { full: FullProgram; onDay: (i: number) => void; onEdit: () => void }) {
+  const { program, days } = full
+  const navigate = useNavigate()
+  const remove = useDeleteProgram()
+  const activate = useActivateProgram()
+  const [body, fade] = useFadeBelow<HTMLDivElement>(`program-${program.id}-${days.length}`)
+  // As the cards elsewhere in Allenamento say what they are: one accent line in capitals.
+  const meta = [
+    program.isActive && t.training.programs.active,
+    t.training.programs.days(days.length),
+    program.weeks && t.training.programs.weeks(program.weeks),
+    program.source === 'ai' && t.training.programs.fromCoach,
+  ]
+    .filter(Boolean)
+    .join(' · ')
+  return (
+    <div className={cardClass}>
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <p className="truncate text-[11px] font-bold tracking-wider text-accent-600 uppercase">{meta}</p>
+          <p className="line-clamp-2 font-display text-3xl leading-none font-extrabold uppercase short:text-2xl">{program.goal || w.programCard}</p>
+        </div>
+        <button type="button" onClick={onEdit} className="hit shrink-0 rounded-full bg-neutral-100 px-3 py-1.5 text-xs font-semibold text-neutral-600">
+          {t.common.edit}
+        </button>
+      </div>
+      <div ref={body} className="no-scrollbar min-h-0 flex-1 space-y-4 overflow-y-auto" style={fade}>
+        <ul className="divide-y divide-neutral-200">
+          {days.map((d, i) => {
+            // The middle version, as the list of programs counts it.
+            const n = d.exercises.filter((e) => inLevel(e, 2)).length
+            const kinds = new Map(d.exercises.map((e) => [e.exerciseId, e.exercise.kind]))
+            return (
+              <li key={d.id}>
+                <button type="button" onClick={() => onDay(i)} className="flex w-full items-center gap-3 py-2.5 text-left">
+                  <span className="w-11 shrink-0 rounded-full bg-accent-100 py-1 text-center text-[11px] font-bold tracking-wide text-accent-700 uppercase">
+                    {d.weekday ? weekdayName(d.weekday, 'short').replace('.', '') : letter(i)}
+                  </span>
+                  <span className="min-w-0 flex-1 truncate text-sm font-semibold text-neutral-900">{d.name}</span>
+                  <span className="shrink-0 text-xs text-neutral-500 tabular-nums">
+                    {[t.training.exercises(n), n > 0 && `~${estimateMinutes(d, kinds, 2)}′`].filter(Boolean).join(' · ')}
+                  </span>
+                  <span className="shrink-0 text-neutral-400">›</span>
+                </button>
+              </li>
+            )
+          })}
+        </ul>
+        {program.notes && (
+          <div className="space-y-1">
+            <p className={sectionLabel}>{w.notes}</p>
+            {/* The coach's notes keep their line breaks. */}
+            <p className="text-sm leading-relaxed whitespace-pre-line text-neutral-700">{program.notes}</p>
+          </div>
+        )}
+      </div>
+      <div className="flex items-center gap-2">
+        {!program.isActive && (
+          <Button
+            variant="secondary"
+            className="flex-1 short:py-2.5"
+            disabled={activate.isPending}
+            onClick={() => void activate.mutateAsync(program.id).catch(() => {})}
+          >
+            {w.makeActive}
+          </Button>
+        )}
+        <button
+          type="button"
+          className={`py-2 text-sm text-red-600 ${program.isActive ? 'w-full text-center' : 'shrink-0 px-2'}`}
+          disabled={remove.isPending}
+          onClick={() =>
+            ask(w.deleteProgram(program.name), { message: w.sessionsDoneStay }).then((ok) => {
+              if (!ok) return
+              // Leave first: refetching a program that no longer exists would retry for seconds.
+              void navigate({ to: '/allenamento/schede', replace: true })
+              remove.mutate(program.id)
+            })
+          }
+        >
+          {w.deleteProgramButton}
+        </button>
+      </div>
+    </div>
+  )
+}
+
+// Grows with its text (where the browser can), never below `rows`; no resize handle, it sizes itself.
+const grow = 'field-sizing-content resize-none'
+
+function ProgramEdit({ full, onDone }: { full: FullProgram; onDone: () => void }) {
+  const { program } = full
+  const save = useSaveProgram(program.id)
+  const [name, setName] = useState(program.name)
+  const [goal, setGoal] = useState(program.goal ?? '')
+  const [weeks, setWeeks] = useState(program.weeks == null ? '' : String(program.weeks))
+  const [notes, setNotes] = useState(program.notes ?? '')
+  const submit = () =>
+    save
+      .mutateAsync({ ...programToInput(full), name: name.trim(), goal: goal.trim() || null, weeks: parseDecimal(weeks), notes: notes.trim() || null })
+      .then(onDone)
+      .catch(() => {})
+  return (
+    <div className={cardClass}>
+      <div className="no-scrollbar min-h-0 flex-1 space-y-4 overflow-y-auto">
+        <Field label={w.name}>
+          {/* A name never has line breaks: Enter does nothing, pasted ones become spaces. */}
+          <TextArea
+            rows={1}
+            className={grow}
+            value={name}
+            onChange={(e) => setName(e.target.value.replace(/\s*\n\s*/g, ' '))}
+            onKeyDown={(e) => e.key === 'Enter' && e.preventDefault()}
+          />
+        </Field>
+        <Field label={w.goal}>
+          <TextArea rows={2} className={grow} value={goal} placeholder={w.goalPlaceholder} onChange={(e) => setGoal(e.target.value)} />
+        </Field>
+        <div className="w-32">
+          <Field label={w.weeks}>
+            <Input inputMode="numeric" value={weeks} onChange={(e) => setWeeks(e.target.value)} />
+          </Field>
+        </div>
+        <Field label={w.notes}>
+          <TextArea rows={6} className={`${grow} leading-relaxed`} value={notes} onChange={(e) => setNotes(e.target.value)} />
+        </Field>
+      </div>
+      {save.error && <p className="text-sm text-red-600">{save.error.message}</p>}
+      <div className="flex gap-2">
+        <Button variant="secondary" className="flex-1 short:py-2.5" onClick={onDone}>
+          {t.common.cancel}
+        </Button>
+        <Button className="flex-1 short:py-2.5" disabled={save.isPending || !name.trim()} onClick={submit}>
+          {t.common.save}
+        </Button>
+      </div>
     </div>
   )
 }

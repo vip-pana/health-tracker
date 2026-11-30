@@ -233,11 +233,9 @@ export const training = {
 
   program: {
     notFound: 'Scheda non trovata.',
-    details: 'Dettagli',
+    programChip: 'Scheda',
+    programCard: 'La scheda',
     back: '← Schede',
-    backToProgram: '← Scheda',
-    editTitle: 'Modifica',
-    detailsTitle: 'Dettagli scheda',
     dayName: (letter: string) => `Giorno ${letter}`,
     addDay: '+ Giorno',
     removeExercise: (name: string) => `Togliere "${name}"?`,
