@@ -1,5 +1,18 @@
 # Changelog
 
+## [1.38.0](https://github.com/vip-pana/health-tracker/compare/v1.37.0...v1.38.0) (2026-11-30)
+
+
+### Features
+
+* a program opens on its own card instead of a Dettagli page ([#110](https://github.com/vip-pana/health-tracker/issues/110)) ([9aa9ad9](https://github.com/vip-pana/health-tracker/commit/9aa9ad9d6fbc42a4a8430f5743bfda824561afb7))
+* programs come only from the coach: Chiedi al coach replaces + Nuova, no program by hand ([#109](https://github.com/vip-pana/health-tracker/issues/109)) ([578c9e6](https://github.com/vip-pana/health-tracker/commit/578c9e6cd27457934111bf4a46dac68bd5335bde))
+
+
+### Bug Fixes
+
+* Fatto of Ordina at the bottom of the day card, nothing in the header while reordering ([#108](https://github.com/vip-pana/health-tracker/issues/108)) ([e58dd40](https://github.com/vip-pana/health-tracker/commit/e58dd404446060e44957b178e5f3081b93f38e8c))
+
 ## [1.37.0](https://github.com/vip-pana/health-tracker/compare/v1.36.0...v1.37.0) (2026-11-30)
 
 
