@@ -427,14 +427,25 @@ function DayCard({
   let n = 0
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-3 rounded-3xl bg-neutral-50 p-5 short:gap-2 short:p-4">
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <p className="truncate text-[11px] font-bold tracking-wider text-accent-600 uppercase">{meta}</p>
-          <p className="line-clamp-2 font-display text-3xl leading-none font-extrabold uppercase short:line-clamp-1 short:text-2xl">{day.name}</p>
-        </div>
-        <button type="button" onClick={onEditDay} className="hit shrink-0 rounded-full bg-neutral-100 px-3 py-1.5 text-xs font-semibold text-neutral-600">
+      {/* On top, as one row of pills of one size: the length, a filter of the list below (its menu opens
+          downwards), and Modifica for the day itself. */}
+      <div className="flex items-center justify-between gap-2">
+        <PillSelect<Level>
+          size="sm"
+          left
+          icon={<IconClock />}
+          label={t.training.home.version}
+          value={level}
+          options={LEVELS.map((l) => ({ value: l.value, label: t.labels.levels[l.value], detail: showMinutes ? `~${minutes[l.value]}′` : undefined }))}
+          onChange={onLevel}
+        />
+        <button type="button" onClick={onEditDay} className="hit shrink-0 rounded-full bg-neutral-100 px-3 py-1.5 text-[13px] font-semibold text-neutral-600">
           {t.common.edit}
         </button>
+      </div>
+      <div className="min-w-0">
+        <p className="truncate text-[11px] font-bold tracking-wider text-accent-600 uppercase">{meta}</p>
+        <p className="line-clamp-2 font-display text-3xl leading-none font-extrabold uppercase short:line-clamp-1 short:text-2xl">{day.name}</p>
       </div>
       <ol ref={list} className="no-scrollbar min-h-0 flex-1 divide-y divide-neutral-200 overflow-y-auto" style={fade}>
         {entries.map((entry) => {
@@ -457,25 +468,16 @@ function DayCard({
         })}
         {!day.exercises.length && <li className="py-3 text-sm text-neutral-500">{w.noExercises}</li>}
       </ol>
-      {/* As at the bottom of Oggi's day card: the length opens its menu upwards; then add and reorder. */}
-      <div className="flex items-center gap-2">
-        <PillSelect<Level>
-          size="sm"
-          up
-          icon={<IconClock />}
-          label={t.training.home.version}
-          value={level}
-          options={LEVELS.map((l) => ({ value: l.value, label: t.labels.levels[l.value], detail: showMinutes ? `~${minutes[l.value]}′` : undefined }))}
-          onChange={onLevel}
-        />
-        <Button variant="secondary" className="min-w-0 flex-1 px-3 short:py-2.5" onClick={onAdd}>
+      {/* Add and reorder: two buttons of the same height. */}
+      <div className="flex items-stretch gap-2">
+        <Button variant="secondary" className="min-w-0 flex-1 short:py-2.5" onClick={onAdd}>
           {w.addExerciseButton}
         </Button>
         <Button
           variant="secondary"
           aria-label={w.reorderLabel}
           title={w.reorderLabel}
-          className="shrink-0 px-4 short:py-2.5"
+          className="shrink-0 px-6 short:py-2.5"
           disabled={day.exercises.length < 2}
           onClick={onReorder}
         >
