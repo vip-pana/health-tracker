@@ -1,5 +1,17 @@
 # Changelog
 
+## [1.35.0](https://github.com/vip-pana/health-tracker/compare/v1.34.0...v1.35.0) (2026-11-30)
+
+
+### Features
+
+* stats period as a select next to the title, in the app's own menu ([#102](https://github.com/vip-pana/health-tracker/issues/102)) ([37fad03](https://github.com/vip-pana/health-tracker/commit/37fad0346d1dee159973f841b9542b903f5e87a5))
+
+
+### Bug Fixes
+
+* monthly training stats readable with real numbers: stacked metrics, whole weeks in the calendar, no comparison with an almost empty month ([#100](https://github.com/vip-pana/health-tracker/issues/100)) ([7849fb0](https://github.com/vip-pana/health-tracker/commit/7849fb063d91f70ec328fd394ec062e6a310a8b3))
+
 ## [1.34.0](https://github.com/vip-pana/health-tracker/compare/v1.33.0...v1.34.0) (2026-11-30)
 
 
