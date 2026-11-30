@@ -3,11 +3,11 @@ import { useState, type Dispatch, type PointerEvent, type ReactNode, type SetSta
 import { ask } from '@/web/components/Confirm'
 import { ExerciseThumb } from '@/web/components/ExerciseMedia'
 import { ExercisePicker } from '@/web/components/ExercisePicker'
-import { IconClock, IconDumbbell, IconList, IconSparkle } from '@/web/components/icons'
+import { IconClock, IconDumbbell, IconList, IconPencil, IconSparkle } from '@/web/components/icons'
 import { Screen } from '@/web/components/Pager'
 import { Sheet } from '@/web/components/Sheet'
 import { RangeStepper, Stepper } from '@/web/components/Stepper'
-import { Button, Field, Input, Loading, PillSelect, TextArea } from '@/web/components/ui'
+import { ActionMenu, Button, Field, Input, Loading, PillSelect, TextArea } from '@/web/components/ui'
 import { DEFAULT_HOLD_SEC, LEVELS, defaultPrescription, estimateMinutes, inLevel, programEntries, toggleLevel, type Level } from '@/shared/training'
 import { t } from '@/web/lib/i18n'
 import { numText, parseDecimal } from '@/web/lib/num'
@@ -68,6 +68,9 @@ type Editing = { kind: 'exercise'; day: number; index: number } | { kind: 'add';
 
 function ProgramView({ full }: { full: FullProgram }) {
   const save = useSaveProgram(full.program.id)
+  const navigate = useNavigate()
+  // "Modifica con il coach": the chat, with a message about this program (or one of its days) ready to finish.
+  const askCoach = (testo: string) => void navigate({ to: '/coach/chat', search: { testo, scheda: full.program.id } })
   const [editing, setEditing] = useState<Editing>(null)
   // null = the program's own card (goal, days, notes), the one a program opens on; a number = that day.
   const [selected, setSelected] = useState<number | null>(null)
@@ -105,7 +108,7 @@ function ProgramView({ full }: { full: FullProgram }) {
       </Link>
       <DayStrip days={days} selected={selected == null ? null : index} onSelect={setSelected} onAdd={addDay} disabled={!!order || save.isPending} />
       {selected == null ? (
-        <ProgramCard key={program.id} full={full} onDay={setSelected} />
+        <ProgramCard key={program.id} full={full} onDay={setSelected} onAskCoach={() => askCoach(w.askProgram(program.name))} />
       ) : order ? (
         <ReorderCard day={day} order={order} onOrder={setOrder} onDone={finishOrder} pending={save.isPending} />
       ) : (
@@ -116,6 +119,7 @@ function ProgramView({ full }: { full: FullProgram }) {
           onExercise={(i) => setEditing({ kind: 'exercise', day: index, index: i })}
           onAdd={() => setEditing({ kind: 'add', day: index })}
           onEditDay={() => setEditing({ kind: 'day', day: index })}
+          onAskCoach={() => askCoach(w.askDay(program.name, day.name))}
           onReorder={() => setOrder(day.exercises.map((_, i) => i))}
         />
       )}
@@ -159,7 +163,6 @@ function ProgramView({ full }: { full: FullProgram }) {
       )}
       {editing?.kind === 'day' && (
         <DaySheet
-          ask={<AskCoach programId={program.id} text={w.askDay(program.name, days[editing.day]!.name)} wide />}
           askWeekday={<AskCoach programId={program.id} text={w.askWeekday(program.name, days[editing.day]!.name)} label={w.askWeekdayLabel} />}
           day={days[editing.day]!}
           letter={letter(editing.day)}
@@ -253,18 +256,44 @@ function DayStrip({
 }
 
 /*
-  "Chiedi al coach" inside the editing of a program, a day or an exercise: opens the chat with a message
+  The "⋯" of the program card and of a day card: two ways to change it, side by side, so "Modifica" is
+  not taken for the only one (or for a text form): by hand, or by telling the coach in words.
+*/
+function EditMenu({
+  edit,
+  editHint,
+  coachHint,
+  onEdit,
+  onAskCoach,
+}: {
+  edit: string
+  editHint: string
+  coachHint: string
+  onEdit: () => void
+  onAskCoach: () => void
+}) {
+  return (
+    <ActionMenu
+      label={w.editOptions}
+      items={[
+        { label: edit, hint: editHint, icon: <IconPencil />, onSelect: onEdit },
+        { label: w.editWithCoach, hint: coachHint, icon: <IconSparkle />, onSelect: onAskCoach },
+      ]}
+    />
+  )
+}
+
+/*
+  "Chiedi al coach" inside the exercise sheet (and "Quale giorno?" in the day sheet): opens the chat with a message
   saying what you are looking at, ready to finish ("…vorrei cambiare Military press: "), and tied to this
   program, so the change the coach offers edits it (approving the draft updates it, no copy).
 */
-function AskCoach({ programId, text, wide, label = w.askCoach }: { programId: number; text: string; wide?: boolean; label?: string }) {
+function AskCoach({ programId, text, label = w.askCoach }: { programId: number; text: string; label?: string }) {
   return (
     <Link
       to="/coach/chat"
       search={{ testo: text, scheda: programId }}
-      className={`hit flex shrink-0 items-center justify-center gap-1.5 rounded-full bg-neutral-100 text-accent-700 active:bg-neutral-200 ${
-        wide ? 'w-full py-3 text-sm font-bold tracking-wide uppercase' : 'px-3 py-1.5 text-xs font-bold'
-      }`}
+      className="hit flex shrink-0 items-center justify-center gap-1.5 rounded-full bg-neutral-100 px-3 py-1.5 text-xs font-bold text-accent-700 active:bg-neutral-200"
     >
       <IconSparkle className="size-4" />
       {label}
@@ -278,15 +307,19 @@ function AskCoach({ programId, text, wide, label = w.askCoach }: { programId: nu
   notes, which scroll inside the card. "Modifica" turns the same card into fields; at the bottom
   "Rendi attiva" and "Elimina scheda".
 */
-function ProgramCard({ full, onDay }: { full: FullProgram; onDay: (i: number) => void }) {
+function ProgramCard({ full, onDay, onAskCoach }: { full: FullProgram; onDay: (i: number) => void; onAskCoach: () => void }) {
   const [editing, setEditing] = useState(false)
-  return editing ? <ProgramEdit full={full} onDone={() => setEditing(false)} /> : <ProgramRead full={full} onDay={onDay} onEdit={() => setEditing(true)} />
+  return editing ? (
+    <ProgramEdit full={full} onDone={() => setEditing(false)} />
+  ) : (
+    <ProgramRead full={full} onDay={onDay} onEdit={() => setEditing(true)} onAskCoach={onAskCoach} />
+  )
 }
 
 const cardClass = 'flex min-h-0 flex-1 flex-col gap-3 rounded-3xl bg-neutral-50 p-5 short:gap-2 short:p-4'
 const sectionLabel = 'text-[11px] font-bold tracking-wider text-neutral-500 uppercase'
 
-function ProgramRead({ full, onDay, onEdit }: { full: FullProgram; onDay: (i: number) => void; onEdit: () => void }) {
+function ProgramRead({ full, onDay, onEdit, onAskCoach }: { full: FullProgram; onDay: (i: number) => void; onEdit: () => void; onAskCoach: () => void }) {
   const { program, days } = full
   const navigate = useNavigate()
   const remove = useDeleteProgram()
@@ -308,9 +341,7 @@ function ProgramRead({ full, onDay, onEdit }: { full: FullProgram; onDay: (i: nu
           <p className="truncate text-[11px] font-bold tracking-wider text-accent-600 uppercase">{meta}</p>
           <p className="line-clamp-2 font-display text-3xl leading-none font-extrabold uppercase short:text-2xl">{program.goal || w.programCard}</p>
         </div>
-        <button type="button" onClick={onEdit} className="hit shrink-0 rounded-full bg-neutral-100 px-3 py-1.5 text-xs font-semibold text-neutral-600">
-          {t.common.edit}
-        </button>
+        <EditMenu edit={w.editProgram} editHint={w.editProgramHint} coachHint={w.coachProgramHint} onEdit={onEdit} onAskCoach={onAskCoach} />
       </div>
       <div ref={body} className="no-scrollbar min-h-0 flex-1 space-y-4 overflow-y-auto" style={fade}>
         <ul className="divide-y divide-neutral-200">
@@ -413,7 +444,6 @@ function ProgramEdit({ full, onDone }: { full: FullProgram; onDone: () => void }
           <TextArea rows={6} className={`${grow} leading-relaxed`} value={notes} onChange={(e) => setNotes(e.target.value)} />
         </Field>
       </div>
-      <AskCoach programId={program.id} text={w.askProgram(program.name)} wide />
       {save.error && <p className="text-sm text-red-600">{save.error.message}</p>}
       <div className="flex gap-2">
         <Button variant="secondary" className="flex-1 short:py-2.5" onClick={onDone}>
@@ -434,6 +464,7 @@ function DayCard({
   onExercise,
   onAdd,
   onEditDay,
+  onAskCoach,
   onReorder,
 }: {
   day: ProgramDay
@@ -442,6 +473,7 @@ function DayCard({
   onExercise: (i: number) => void
   onAdd: () => void
   onEditDay: () => void
+  onAskCoach: () => void
   onReorder: () => void
 }) {
   // On short screens the exercises scroll above the buttons: the bottom edge fades while some are hidden.
@@ -468,9 +500,7 @@ function DayCard({
           options={LEVELS.map((l) => ({ value: l.value, label: t.labels.levels[l.value], detail: showMinutes ? `~${minutes[l.value]}′` : undefined }))}
           onChange={onLevel}
         />
-        <button type="button" onClick={onEditDay} className="hit shrink-0 rounded-full bg-neutral-100 px-3 py-1.5 text-[13px] font-semibold text-neutral-600">
-          {t.common.edit}
-        </button>
+        <EditMenu edit={w.editDay} editHint={w.editDayHint} coachHint={w.coachDayHint} onEdit={onEditDay} onAskCoach={onAskCoach} />
       </div>
       <div className="min-w-0">
         <p className="truncate text-[11px] font-bold tracking-wider text-accent-600 uppercase">{meta}</p>
@@ -997,7 +1027,6 @@ function AddSheet({ day, onClose, onPick }: { day: ProgramDay; onClose: () => vo
 }
 
 function DaySheet({
-  ask: askCoach,
   askWeekday,
   day,
   letter: own,
@@ -1008,8 +1037,7 @@ function DaySheet({
   onSave,
   onRemove,
 }: {
-  // "Chiedi al coach" for this day (opens the chat about it), and for which weekday to put it on.
-  ask: ReactNode
+  // "Chiedi al coach" for which weekday to put this day on.
   askWeekday: ReactNode
   day: ProgramDay
   letter: string
@@ -1074,7 +1102,6 @@ function DaySheet({
       <Button className="w-full" disabled={pending || !name.trim()} onClick={() => void onSave({ name: name.trim(), weekday }).catch(() => {})}>
         {t.common.save}
       </Button>
-      {askCoach}
       {canRemove && (
         <button type="button" className="w-full py-1 text-center text-sm text-red-600" disabled={pending} onClick={onRemove}>
           {w.deleteDayButton}

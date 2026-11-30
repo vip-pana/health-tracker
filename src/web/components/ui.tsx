@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useRef, useState, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type TextareaHTMLAttributes } from 'react'
 import { t } from '@/web/lib/i18n'
-import { IconChevronDown } from '@/web/components/icons'
+import { IconChevronDown, IconMenuDots } from '@/web/components/icons'
 
 const cx = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(' ')
 
@@ -183,6 +183,78 @@ export function PillSelect<T extends string | number>({
                 {o.detail && <span className="text-xs font-medium text-neutral-500 tabular-nums">{o.detail}</span>}
                 <span className="w-3 font-extrabold text-accent-600" aria-hidden>
                   {o.value === value ? '✓' : ''}
+                </span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  )
+}
+
+/*
+  "⋯": a round button opening the app's menu of actions for one thing (below it, right-aligned, as
+  PillSelect). A tap on an action runs it and closes; a tap outside or Escape just closes. Each action
+  can have an icon and a line under it that says what it does, so a choice like "Modifica" and
+  "Modifica con il coach" reads as two different ways and not as a text field to fill.
+*/
+export function ActionMenu({
+  label,
+  items,
+}: {
+  label: string
+  items: { label: string; hint?: string; icon?: ReactNode; onSelect: () => void; danger?: boolean }[]
+}) {
+  const [open, setOpen] = useState(false)
+  const root = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (!open) return
+    const away = (e: PointerEvent) => !root.current?.contains(e.target as Node) && setOpen(false)
+    const esc = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false)
+    document.addEventListener('pointerdown', away)
+    document.addEventListener('keydown', esc)
+    return () => {
+      document.removeEventListener('pointerdown', away)
+      document.removeEventListener('keydown', esc)
+    }
+  }, [open])
+  return (
+    <div ref={root} className="relative shrink-0">
+      <button
+        type="button"
+        aria-haspopup="menu"
+        aria-expanded={open}
+        aria-label={label}
+        onClick={() => setOpen(!open)}
+        className={cx(
+          'hit flex size-8 items-center justify-center rounded-full bg-neutral-100 text-neutral-600 transition',
+          open && 'ring-2 ring-neutral-900 ring-inset',
+        )}
+      >
+        <IconMenuDots className="size-4 rotate-90" />
+      </button>
+      {open && (
+        <ul
+          role="menu"
+          aria-label={label}
+          className="absolute top-full right-0 z-20 mt-2 w-60 rounded-2xl bg-neutral-50 p-1.5 shadow-xl ring-1 ring-neutral-200"
+        >
+          {items.map((item) => (
+            <li key={item.label} role="none">
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  setOpen(false)
+                  item.onSelect()
+                }}
+                className="flex w-full items-start gap-2.5 rounded-xl px-3 py-2.5 text-left transition active:bg-neutral-100"
+              >
+                {item.icon && <span className={cx('mt-0.5 shrink-0 [&>svg]:size-4', item.danger ? 'text-red-600' : 'text-accent-700')}>{item.icon}</span>}
+                <span className="min-w-0">
+                  <span className={cx('block text-sm font-semibold', item.danger ? 'text-red-600' : 'text-neutral-900')}>{item.label}</span>
+                  {item.hint && <span className="block text-xs text-neutral-500">{item.hint}</span>}
                 </span>
               </button>
             </li>

@@ -272,6 +272,15 @@ export const training = {
       versionsPhrase: { '1-3': 'tutte le versioni', '2-3': 'medio e lungo', '3-3': 'il lungo', '1-1': 'il corto', '2-2': 'il medio', '1-2': 'corto e medio' },
     },
     // "Chiedi al coach" while editing: the chat opens with this written, about this program.
+    // The "⋯" of the program and day cards: by hand or with the coach.
+    editOptions: 'Opzioni di modifica',
+    editWithCoach: 'Modifica con il coach',
+    editProgram: 'Modifica scheda',
+    editProgramHint: 'Nome, obiettivo, settimane e note',
+    coachProgramHint: 'Esercizi, giorni, tutta la scheda: diglielo a parole',
+    editDay: 'Modifica giornata',
+    editDayHint: 'Nome e giorno della settimana',
+    coachDayHint: 'Esercizi, giorno, durata: diglielo a parole',
     askCoach: 'Chiedi al coach',
     askExercise: (program: string, day: string, exercise: string) => `Nella scheda «${program}», giornata ${day}, vorrei cambiare ${exercise}: `,
     askDay: (program: string, day: string) => `Nella scheda «${program}», vorrei cambiare la giornata ${day}: `,
