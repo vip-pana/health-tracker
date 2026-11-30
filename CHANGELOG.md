@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.40.0](https://github.com/vip-pana/health-tracker/compare/v1.39.0...v1.40.0) (2026-11-30)
+
+
+### Features
+
+* edit a program with the coach from its ⋯ menu; approving updates that program in place ([#115](https://github.com/vip-pana/health-tracker/issues/115)) ([d2bedc2](https://github.com/vip-pana/health-tracker/commit/d2bedc2452cb265447997ecf5774cb68c1264724))
+
 ## [1.39.0](https://github.com/vip-pana/health-tracker/compare/v1.38.0...v1.39.0) (2026-11-30)
 
 
