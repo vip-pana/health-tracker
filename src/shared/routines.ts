@@ -45,8 +45,10 @@ export type Drill = {
   sided?: boolean
 }
 
-// The photos of a drill (as the exercises' media, public/exercises/<media>/0|1), where the catalog has
-// the same movement; the others are shown with their instructions only.
+// The photos of a drill (as the exercises' media, public/exercises/<media>/0|1): the catalog's where it
+// has the same movement, else free-exercise-db's stretches (downloaded by scripts/exercise-images.ts),
+// each checked to show the movement described in training.drills. The others (marcia, Y-T-W, cobra…:
+// no matching photo there) are shown with their instructions only.
 const DRILL_MEDIA: Partial<Record<DrillId, string>> = {
   camminata: 'Walking_Treadmill',
   'camminata-lenta': 'Walking_Treadmill',
@@ -57,6 +59,15 @@ const DRILL_MEDIA: Partial<Record<DrillId, string>> = {
   'ponte-glutei': 'ek-0109',
   'piegamenti-inclinati': 'Incline_Push-Up',
   'dead-bug-lento': 'Dead_Bug',
+  respiro: 'Walking_Treadmill',
+  'slanci-gamba': 'Front_Leg_Raises',
+  circonduzioni: 'Arm_Circles',
+  'cat-cow': 'Cat_Stretch',
+  'flessori-anca': 'Kneeling_Hip_Flexor',
+  polpacci: 'Calf_Stretch_Hands_Against_Wall',
+  bambino: 'Childs_Pose',
+  spalle: 'Shoulder_Stretch',
+  tricipiti: 'Triceps_Stretch',
 }
 export const drillMedia = (id: DrillId) => DRILL_MEDIA[id] ?? null
 // All of them, for the phone to keep for a workout with no connection.

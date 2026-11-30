@@ -1,4 +1,5 @@
-// Downloads the two images (start/end position) of every catalog exercise that has `media`, into
+// Downloads the two images (start/end position) of every catalog exercise that has `media` (and of the
+// warm-up/cool-down drills that have one), into
 // public/exercises/<media>/, shrunk to 600 px:
 // - `ek-NNNN`: Everkinetic line drawings (github.com/everkinetic/data, CC BY-SA 4.0) → 0.png, 1.png
 // - anything else: free-exercise-db photos (github.com/yuhonas/free-exercise-db, public domain) → 0.jpg, 1.jpg
@@ -11,7 +12,10 @@ const FEDB = 'https://raw.githubusercontent.com/yuhonas/free-exercise-db/main/ex
 const EK = 'https://raw.githubusercontent.com/everkinetic/data/main/dist/png'
 const root = new URL('../public/exercises/', import.meta.url).pathname
 const seed = readFileSync(new URL('../src/server/exercise-seed.ts', import.meta.url), 'utf8')
-const ids = [...new Set([...seed.matchAll(/media: '([^']+)'/g)].map((m) => m[1]!))]
+// The warm-up and cool-down drills' photos too (DRILL_MEDIA in shared/routines.ts).
+const routines = readFileSync(new URL('../src/shared/routines.ts', import.meta.url), 'utf8')
+const drills = routines.slice(routines.indexOf('const DRILL_MEDIA'), routines.indexOf('export const drillMedia'))
+const ids = [...new Set([...seed.matchAll(/media: '([^']+)'/g), ...drills.matchAll(/: '([^']+)',/g)].map((m) => m[1]!))]
 
 for (const id of ids) {
   const dir = `${root}${id}/`
