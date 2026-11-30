@@ -382,6 +382,8 @@ export const training: typeof It = {
       load: (kg) => `${kg > 0 ? '↑ +' : '↓ '}${kg} kg since last time`,
       moreReps: (n) => `${n > 0 ? '↑ +' : '↓ '}${n} reps since last time`,
       moreSecs: (n) => `${n > 0 ? '↑ +' : '↓ '}${n} seconds since last time`,
+      firstExercise: 'First exercise ›',
+      routineTotal: (min, n) => `~${min}′ · ${n === 1 ? '1 movement' : `${n} movements`}`,
       next: 'Next exercise ›',
       finish: 'To the end ›',
       more: '+ Extra set',

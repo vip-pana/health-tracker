@@ -6,7 +6,8 @@ import { ask } from '@/web/components/Confirm'
 import { Effort } from '@/web/components/Effort'
 import { ExerciseMedia } from '@/web/components/ExerciseMedia'
 import { ExercisePicker } from '@/web/components/ExercisePicker'
-import { RoutineCard } from '@/web/components/RoutineCard'
+import { RoutineCard, routineMinutes } from '@/web/components/RoutineCard'
+import type { Routine } from '@/shared/routines'
 import { SessionCoach } from '@/web/components/SessionCoach'
 import { IconChat } from '@/web/components/icons'
 import { Sheet } from '@/web/components/Sheet'
@@ -23,6 +24,7 @@ import { cancelTimerPush, enablePush, pushEnabled, pushSupported, scheduleTimerP
 import { useOutbox, useRealId } from '@/web/lib/offline'
 import { PendingSync } from '@/web/components/PendingSync'
 import {
+  drillText,
   progressionNote,
   sessionLabel,
   muscleLabel,
@@ -279,20 +281,18 @@ function Story({ view }: { view: SessionView }) {
       >
         {routines && (
           <div className="h-full w-full shrink-0 snap-center snap-always px-4">
-            <Card>
-              <RoutineCard
-                part="warmup"
-                routine={routines.warmup}
-                done={session.warmupDone}
-                readOnly={finished}
-                onStart={startClock}
-                onFinish={() => {
-                  routineDone.mutate({ part: 'warmup', done: true })
-                  go(1)
-                }}
-                onSkip={() => go(1)}
-              />
-            </Card>
+            <RoutineSlide
+              part="warmup"
+              routine={routines.warmup}
+              done={session.warmupDone}
+              readOnly={finished}
+              onStart={startClock}
+              onFinish={() => {
+                routineDone.mutate({ part: 'warmup', done: true })
+                go(1)
+              }}
+              onSkip={() => go(1)}
+            />
           </div>
         )}
         {cards.map((item, i) => (
@@ -323,19 +323,17 @@ function Story({ view }: { view: SessionView }) {
         ))}
         {routines && (
           <div className="h-full w-full shrink-0 snap-center snap-always px-4">
-            <Card>
-              <RoutineCard
-                part="cooldown"
-                routine={routines.cooldown}
-                done={session.cooldownDone}
-                readOnly={finished}
-                onFinish={() => {
-                  routineDone.mutate({ part: 'cooldown', done: true })
-                  go(last)
-                }}
-                onSkip={() => go(last)}
-              />
-            </Card>
+            <RoutineSlide
+              part="cooldown"
+              routine={routines.cooldown}
+              done={session.cooldownDone}
+              readOnly={finished}
+              onFinish={() => {
+                routineDone.mutate({ part: 'cooldown', done: true })
+                go(last)
+              }}
+              onSkip={() => go(last)}
+            />
           </div>
         )}
         <div className="h-full w-full shrink-0 snap-center snap-always px-4">
@@ -364,6 +362,82 @@ function Story({ view }: { view: SessionView }) {
             }}
           />
         </Sheet>
+      )}
+    </div>
+  )
+}
+
+/*
+  The warm-up / cool-down slide: once done it looks like a finished exercise (DoneCard: the area's colour,
+  a ticked row per drill, the way on); "▶ Rifai" brings back the card with its timer.
+*/
+function RoutineSlide(props: Parameters<typeof RoutineCard>[0]) {
+  const [redo, setRedo] = useState(false)
+  if (props.done && !redo)
+    return <RoutineDone part={props.part} routine={props.routine} readOnly={props.readOnly} onNext={props.onSkip} onRedo={() => setRedo(true)} />
+  return (
+    <Card>
+      <RoutineCard
+        {...props}
+        onFinish={() => {
+          setRedo(false)
+          props.onFinish()
+        }}
+      />
+    </Card>
+  )
+}
+
+const drillTime = (d: Routine['drills'][number]) =>
+  d.sided ? t.training.routine.perSide(d.sec / 2) : d.sec >= 120 ? `${Math.round(d.sec / 60)}′` : `${d.sec}″`
+
+function RoutineDone({
+  part,
+  routine,
+  readOnly,
+  onNext,
+  onRedo,
+}: {
+  part: 'warmup' | 'cooldown'
+  routine: Routine
+  readOnly: boolean
+  onNext: () => void
+  onRedo: () => void
+}) {
+  return (
+    <div className="no-scrollbar flex h-full flex-col gap-3 overflow-y-auto rounded-3xl bg-accent-500 p-5 text-white [@media(max-height:720px)]:gap-2 [@media(max-height:720px)]:p-4">
+      <div>
+        <div className="flex items-center justify-between gap-2">
+          <p className="truncate text-[11px] font-bold tracking-wider text-black/65 uppercase">
+            {part === 'warmup' ? t.training.routine.before : t.training.routine.after} · {w.done.label}
+          </p>
+          <span aria-hidden className="flex size-9 shrink-0 items-center justify-center rounded-full bg-black text-lg font-black text-accent-500">
+            ✓
+          </span>
+        </div>
+        <p className="mt-0.5 font-display text-4xl leading-[0.95] font-extrabold uppercase">{part === 'warmup' ? t.training.warmup : t.training.cooldown}</p>
+      </div>
+      <div className="flex min-h-0 flex-1 flex-col justify-center gap-1.5">
+        <ol className="no-scrollbar min-h-0 space-y-1.5 overflow-y-auto">
+          {routine.drills.map((d) => (
+            <li key={d.id} className="flex items-center gap-3 rounded-2xl bg-black/10 px-3 py-2">
+              <span aria-hidden className="flex size-6 shrink-0 items-center justify-center rounded-full bg-black text-xs font-black text-accent-500">
+                ✓
+              </span>
+              <span className="min-w-0 flex-1 truncate text-sm font-semibold">{drillText(d).name}</span>
+              <span className="shrink-0 font-display text-xl leading-none font-extrabold tabular-nums">{drillTime(d)}</span>
+            </li>
+          ))}
+        </ol>
+        <p className="px-1 pt-1 text-xs font-semibold text-black/65">{w.done.routineTotal(routineMinutes(routine), routine.drills.length)}</p>
+      </div>
+      <button type="button" onClick={onNext} className="w-full rounded-full bg-black py-4 text-base font-bold tracking-wide text-accent-500 uppercase">
+        {part === 'warmup' ? w.done.firstExercise : w.done.finish}
+      </button>
+      {!readOnly && (
+        <button type="button" onClick={onRedo} className="hit w-full py-1 text-center text-sm font-semibold text-black/65">
+          {t.training.routine.redo}
+        </button>
       )}
     </div>
   )

@@ -385,6 +385,8 @@ export const training = {
       load: (kg: number) => `${kg > 0 ? '↑ +' : '↓ '}${String(kg).replace('.', ',')} kg dall’ultima volta`,
       moreReps: (n: number) => `${n > 0 ? '↑ +' : '↓ '}${n} ripetizioni dall’ultima volta`,
       moreSecs: (n: number) => `${n > 0 ? '↑ +' : '↓ '}${n} secondi dall’ultima volta`,
+      firstExercise: 'Primo esercizio ›',
+      routineTotal: (min: number, n: number) => `~${min}′ · ${n === 1 ? '1 movimento' : `${n} movimenti`}`,
       next: 'Prossimo esercizio ›',
       finish: 'Alla fine ›',
       more: '+ Serie extra',
