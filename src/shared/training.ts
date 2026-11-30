@@ -285,3 +285,43 @@ export function resolveDay<E extends Ex>(planned: E[], catalog: E[], available: 
     return r
   })
 }
+
+/*
+  What a finished exercise came to, for its "done" card: the sets in short and, against the last time
+  the same exercise was done, what moved (the heaviest load first, else the reps or seconds in total).
+  Codes and numbers only: the page writes the words.
+*/
+type DoneSetLike = { reps: number | null; loadKg: number | null; durationMin?: number | null; distanceKm?: number | null; avgHr?: number | null }
+export type DoneResult =
+  | { kind: 'reps'; reps: number[]; loads: number[]; total: number; volume: number; delta: { load: number } | { reps: number } | null }
+  | { kind: 'hold'; secs: number[]; total: number; delta: { secs: number } | null }
+  | { kind: 'cardio'; minutes: number; km: number | null; avgHr: number | null }
+
+export function doneResult(kind: ExerciseKind, timed: boolean, sets: DoneSetLike[], last: DoneSetLike[] = []): DoneResult {
+  const sum = (xs: number[]) => xs.reduce((a, b) => a + b, 0)
+  if (kind === 'cardio') {
+    const km = sum(sets.map((x) => x.distanceKm ?? 0))
+    const hrs = sets.flatMap((x) => (x.avgHr ? [x.avgHr] : []))
+    return {
+      kind: 'cardio',
+      minutes: sum(sets.map((x) => x.durationMin ?? 0)),
+      km: km || null,
+      avgHr: hrs.length ? Math.round(sum(hrs) / hrs.length) : null,
+    }
+  }
+  const reps = sets.map((x) => x.reps ?? 0)
+  const before = last.map((x) => x.reps ?? 0)
+  if (timed) {
+    const total = sum(reps)
+    return { kind: 'hold', secs: reps, total, delta: before.length && total !== sum(before) ? { secs: total - sum(before) } : null }
+  }
+  const loads = [...new Set(sets.flatMap((x) => (x.loadKg ? [x.loadKg] : [])))]
+  const top = Math.max(0, ...loads)
+  const lastTop = Math.max(0, ...last.map((x) => x.loadKg ?? 0))
+  const total = sum(reps)
+  let delta: { load: number } | { reps: number } | null = null
+  if (last.length && top !== lastTop) delta = { load: Math.round((top - lastTop) * 100) / 100 }
+  else if (last.length && total !== sum(before)) delta = { reps: total - sum(before) }
+  const volume = Math.round(sum(sets.map((x) => (x.reps ?? 0) * (x.loadKg ?? 0))) * 10) / 10
+  return { kind: 'reps', reps, loads: loads.sort((a, b) => a - b), total, volume, delta }
+}

@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import { defaultPrescription, programEntries, toggleLevel } from '@/shared/training'
+import { defaultPrescription, doneResult, programEntries, toggleLevel } from '@/shared/training'
 
 describe('editing a program by hand', () => {
   test('a row stays in one run of versions', () => {
@@ -52,5 +52,35 @@ describe('editing a program by hand', () => {
         2,
       ),
     ).toHaveLength(2)
+  })
+})
+
+describe('a finished exercise in short', () => {
+  test('sets, loads and what moved since the last time', () => {
+    const s = (reps: number, loadKg: number | null) => ({ reps, loadKg })
+    expect(doneResult('pesi', false, [s(10, 40), s(10, 40), s(9, 40)], [s(10, 37.5), s(10, 37.5), s(10, 37.5)])).toEqual({
+      kind: 'reps',
+      reps: [10, 10, 9],
+      loads: [40],
+      total: 29,
+      volume: 1160,
+      delta: { load: 2.5 },
+    })
+    // Same load: the reps in total.
+    expect(doneResult('pesi', false, [s(10, 40), s(10, 40)], [s(8, 40), s(9, 40)]).delta).toEqual({ reps: 3 })
+    expect(doneResult('pesi', false, [s(10, 40)], [s(10, 40)]).delta).toBeNull()
+    expect(doneResult('corpo_libero', false, [s(12, null), s(12, null)]).delta).toBeNull()
+    expect(doneResult('corpo_libero', true, [s(45, null), s(40, null)], [s(40, null), s(40, null)])).toEqual({
+      kind: 'hold',
+      secs: [45, 40],
+      total: 85,
+      delta: { secs: 5 },
+    })
+    expect(doneResult('cardio', false, [{ reps: null, loadKg: null, durationMin: 25, distanceKm: 4.2, avgHr: 152 }])).toEqual({
+      kind: 'cardio',
+      minutes: 25,
+      km: 4.2,
+      avgHr: 152,
+    })
   })
 })

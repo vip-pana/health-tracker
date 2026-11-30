@@ -11,7 +11,7 @@ import { SessionCoach } from '@/web/components/SessionCoach'
 import { IconChat } from '@/web/components/icons'
 import { Sheet } from '@/web/components/Sheet'
 import { Button, Loading, Metric, Segmented } from '@/web/components/ui'
-import { DEFAULT_HOLD_SEC, pace, type Level } from '@/shared/training'
+import { DEFAULT_HOLD_SEC, doneResult, pace, type ExerciseKind, type Level } from '@/shared/training'
 import { exerciseTips, type ExerciseTips } from '@/shared/exercise-tips'
 import { formatDay } from '@/web/lib/diary'
 import { numText, parseDecimal } from '@/web/lib/num'
@@ -563,6 +563,10 @@ function ExerciseCard({
   const setLabel = isCardio ? t.common.save : planned && n <= planned ? w.setOfDone(n, planned) : w.setDone(n)
   const showInputs = !readOnly && !rest && (!done || more)
 
+  // Done (and not reopened for an extra set): the card turns into its result.
+  if (done && !more && !rest && sets.length)
+    return <DoneCard item={item} index={index} count={count} readOnly={readOnly} onNext={onNext} onMore={() => setMore(true)} />
+
   return (
     <Card>
       {/* Compact header: every line it saves goes to the photos. */}
@@ -651,8 +655,6 @@ function ExerciseCard({
       <div className="space-y-3">
         {rest ? (
           <RestTimer until={rest.until} total={rest.total} next={planned ? w.setOf(n, planned) : w.set(n)} onDone={onRestEnd} onExtend={onRestExtend} />
-        ) : done && !more ? (
-          <Completed sets={sets.length} planned={isCardio ? null : planned} readOnly={readOnly} cardio={isCardio} />
         ) : null}
 
         {showInputs && timed && (
@@ -894,15 +896,98 @@ function SetTrack({ item, onDelete }: { item: SessionItem; onDelete?: (setId: nu
 }
 
 // Cardio is one continuous effort: no set count to report.
-function Completed({ sets, planned, readOnly, cardio }: { sets: number; planned: number | null; readOnly: boolean; cardio: boolean }) {
-  const hint = readOnly ? (cardio ? null : t.training.sets(sets)) : planned ? w.completedHint(sets, planned) : w.completedFree
+/*
+  A finished exercise (since 2026-11-30): the whole card in the area's colour and, where the photos were,
+  one row per set with its tick (10 × 40 kg; 45 s; 25′ · 4,2 km · 5:57/km), then the total (volume, reps or
+  seconds) and what moved since the last time. "+ Serie extra" turns it back into the exercise for one
+  more set (there the sets can also be deleted).
+*/
+function DoneCard({
+  item,
+  index,
+  count,
+  readOnly,
+  onNext,
+  onMore,
+}: {
+  item: SessionItem
+  index: number
+  count: number
+  readOnly: boolean
+  onNext: () => void
+  onMore: () => void
+}) {
+  const { exercise, sets } = item
+  const r = doneResult(exercise.kind as ExerciseKind, !!exercise.timed, sets, item.last?.sets ?? [])
+  const row = (x: SessionItem['sets'][number]) =>
+    r.kind === 'cardio'
+      ? [
+          x.durationMin && `${numText(x.durationMin)}′`,
+          x.distanceKm && `${numText(x.distanceKm)} km`,
+          x.distanceKm && x.durationMin && pace(x.distanceKm, x.durationMin),
+          x.avgHr && `${x.avgHr} bpm`,
+        ]
+          .filter(Boolean)
+          .join(' · ')
+      : r.kind === 'hold'
+        ? `${x.reps ?? '–'} s`
+        : `${x.reps ?? '–'}${x.loadKg ? ` × ${numText(x.loadKg)} kg` : ` ${w.repsShort}`}`
+  const total =
+    r.kind === 'cardio'
+      ? null
+      : r.kind === 'hold'
+        ? w.done.held(r.total)
+        : r.volume
+          ? w.done.volume(Math.round(r.volume).toLocaleString(intl))
+          : w.done.reps(r.total)
+  const delta =
+    r.kind === 'cardio' || !r.delta
+      ? null
+      : 'load' in r.delta
+        ? w.done.load(r.delta.load)
+        : 'reps' in r.delta
+          ? w.done.moreReps(r.delta.reps)
+          : w.done.moreSecs(r.delta.secs)
   return (
-    <div className="flex items-center gap-4 rounded-2xl bg-accent-600/10 p-4">
-      <span className="flex size-12 shrink-0 items-center justify-center rounded-full bg-accent-600 text-2xl font-bold text-white">✓</span>
+    <div className="no-scrollbar flex h-full flex-col gap-3 overflow-y-auto rounded-3xl bg-accent-500 p-5 text-white [@media(max-height:720px)]:gap-2 [@media(max-height:720px)]:p-4">
       <div>
-        <p className="font-display text-2xl leading-none font-extrabold uppercase">{w.completed}</p>
-        {hint && <p className="mt-1 text-xs text-neutral-600">{hint}</p>}
+        <div className="flex items-center justify-between gap-2">
+          <p className="truncate text-[11px] font-bold tracking-wider text-black/65 uppercase">
+            {w.exerciseOf(index + 1, count)} · {w.done.label}
+          </p>
+          <span aria-hidden className="flex size-9 shrink-0 items-center justify-center rounded-full bg-black text-lg font-black text-accent-500">
+            ✓
+          </span>
+        </div>
+        <p className="mt-0.5 line-clamp-2 font-display text-4xl leading-[0.95] font-extrabold uppercase">{exercise.name}</p>
       </div>
+      <div className="flex min-h-0 flex-1 flex-col justify-center gap-1.5">
+        <ol className="space-y-1.5">
+          {sets.map((x, i) => (
+            <li key={x.id} className="flex items-center gap-3 rounded-2xl bg-black/10 px-3 py-2.5">
+              <span aria-hidden className="flex size-6 shrink-0 items-center justify-center rounded-full bg-black text-xs font-black text-accent-500">
+                ✓
+              </span>
+              <span className="flex-1 text-sm font-semibold">{r.kind === 'cardio' ? w.done.done : w.set(i + 1)}</span>
+              <span className="font-display text-2xl leading-none font-extrabold tabular-nums">{row(x)}</span>
+            </li>
+          ))}
+        </ol>
+        {(total || delta) && (
+          <p className="flex flex-wrap justify-between gap-x-3 px-1 pt-1 text-xs font-semibold">
+            {total && <span className="text-black/65">{total}</span>}
+            {delta && <span>{delta}</span>}
+          </p>
+        )}
+      </div>
+      <button type="button" onClick={onNext} className="w-full rounded-full bg-black py-4 text-base font-bold tracking-wide text-accent-500 uppercase">
+        {index + 1 < count ? w.done.next : w.done.finish}
+      </button>
+      {!readOnly && (
+        <button type="button" onClick={onMore} className="hit w-full py-1 text-center text-sm font-semibold text-black/65">
+          {w.done.more}
+        </button>
+      )}
     </div>
   )
 }
