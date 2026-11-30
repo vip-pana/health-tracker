@@ -65,14 +65,14 @@ function ChatPage() {
   const error = send.error ?? act.error
   const voice = useVoiceTurns(send)
 
-  // A prefilled message: ready to send, caret at its end; then out of the address, so going back or reloading doesn't bring it again.
+  // A prefilled message: ready to send, caret at its end. It stays in the address (replacing the entry
+  // while the link's navigation is still settling replaced the page before it, and Indietro skipped it).
   useEffect(() => {
     if (!testo) return
     const el = box.current
     el?.focus()
     el?.setSelectionRange(el.value.length, el.value.length)
-    void router.navigate({ to: '/coach/chat', search: {}, replace: true })
-  }, [testo, router])
+  }, [testo])
 
   // Keep the newest message in view (also when the keyboard resizes the list).
   useEffect(() => {
