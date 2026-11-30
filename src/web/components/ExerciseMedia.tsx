@@ -65,3 +65,33 @@ export function ExerciseMedia({ media, name, className = '' }: { media: string |
     </button>
   )
 }
+
+/*
+  How to do a movement in words, where there are no photos: in the room the photos would take, as
+  numbered steps (the text is split at its sentences and colons: "A quattro zampe: inarca la schiena…"
+  becomes 1 A quattro zampe, 2 Inarca la schiena…), big enough to read from the floor or mid-set.
+*/
+export function HowTo({ text, className = '' }: { text: string; className?: string }) {
+  const steps = text
+    .split(/(?<=[.:;])\s+/)
+    .map((x) => x.replace(/[.:;]$/, '').trim())
+    .filter(Boolean)
+    .map((x) => x.charAt(0).toLocaleUpperCase() + x.slice(1))
+  return (
+    <div className={`flex flex-col justify-center gap-3 rounded-2xl bg-accent-50 p-4 ring-1 ring-accent-200 ring-inset ${className}`}>
+      <p className="text-[11px] font-bold tracking-wider text-accent-700 uppercase">{t.training.session.howTo}</p>
+      <ol className="space-y-2.5">
+        {steps.map((step, i) => (
+          <li key={i} className="flex items-start gap-3">
+            {steps.length > 1 && (
+              <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-accent-600 font-display text-sm font-extrabold text-white">
+                {i + 1}
+              </span>
+            )}
+            <span className="text-base leading-snug font-medium text-neutral-900">{step}</span>
+          </li>
+        ))}
+      </ol>
+    </div>
+  )
+}

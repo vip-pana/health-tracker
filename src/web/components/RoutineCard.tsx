@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { ExerciseMedia, ExerciseThumb } from '@/web/components/ExerciseMedia'
+import { ExerciseMedia, ExerciseThumb, HowTo } from '@/web/components/ExerciseMedia'
 import { IconDumbbell } from '@/web/components/icons'
 import { Button } from '@/web/components/ui'
 import { buzz } from '@/web/lib/haptics'
@@ -131,10 +131,7 @@ export function RoutineCard({
             <ExerciseMedia media={drillMedia(drill.id)} name={drillText(drill).name} className="min-h-28 flex-1" />
           </>
         ) : (
-          <div className="flex flex-1 flex-col justify-center rounded-2xl bg-neutral-100 p-4">
-            <p className="text-[11px] font-bold tracking-wider text-neutral-500 uppercase">{t.training.session.howTo}</p>
-            <p className="mt-1 text-sm leading-snug text-neutral-800">{drillText(drill).how}</p>
-          </div>
+          <HowTo text={drillText(drill).how} className="flex-1" />
         )}
         <div className="flex flex-col items-center justify-center py-1 text-center">
           {counting ? (

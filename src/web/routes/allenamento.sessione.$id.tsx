@@ -4,7 +4,7 @@ import { keepAwake } from '@/web/lib/wake-lock'
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { ask } from '@/web/components/Confirm'
 import { Effort } from '@/web/components/Effort'
-import { ExerciseMedia } from '@/web/components/ExerciseMedia'
+import { ExerciseMedia, HowTo } from '@/web/components/ExerciseMedia'
 import { ExercisePicker } from '@/web/components/ExercisePicker'
 import { RoutineCard } from '@/web/components/RoutineCard'
 import { SessionCoach } from '@/web/components/SessionCoach'
@@ -640,10 +640,7 @@ function ExerciseCard({
         <ExerciseMedia media={exercise.media} name={exercise.name} className="min-h-32 flex-1" />
       ) : exercise.notes ? (
         // No photos for this one: how to do it, in words.
-        <div className="flex flex-1 flex-col justify-center rounded-2xl bg-neutral-100 p-4">
-          <p className="text-[11px] font-bold tracking-wider text-neutral-500 uppercase">{w.howTo}</p>
-          <p className="mt-1 text-sm leading-snug text-neutral-800">{exercise.notes}</p>
-        </div>
+        <HowTo text={exercise.notes} className="flex-1" />
       ) : (
         <div className="flex-1" />
       )}
