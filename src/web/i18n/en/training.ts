@@ -462,6 +462,17 @@ export const training: typeof It = {
     soFar: 'So far',
     left: (n) => (n === 1 ? 'One exercise left' : `${n} exercises left`),
     leftHint: 'you can go back or finish here.',
+    skippedLeft: (n) =>
+      n === 1
+        ? 'You skipped one: you can still do it, tap it in the bar at the top.'
+        : `You skipped ${n}: you can still do them, tap them in the bar at the top.`,
+    skippedCard: {
+      label: 'Skipped',
+      hint: 'It doesn’t count in today’s workout. Changed your mind? You can still do it.',
+      notDone: 'Not done in this workout.',
+      planned: (target) => `Planned: ${target}`,
+      undo: '↺ Do it now',
+    },
     finishWorkout: 'Finish workout',
     addOffPlan: '+ Off-program exercise',
     completedOn: 'Completed ✓',

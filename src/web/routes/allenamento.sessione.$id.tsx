@@ -37,6 +37,7 @@ import {
   useFinishSession,
   useRoutineDone,
   useSession,
+  useSkip,
   useSwap,
   type Exercise,
   type SessionItem,
@@ -49,10 +50,10 @@ export const Route = createFileRoute('/allenamento/sessione/$id')({ component: S
 
 /*
   The live session, full screen and story-like: one card per exercise, one thing to do at a time.
-  Each card says which set you're on out of how many, logs a set with one big button and then
-  runs the rest timer in place. After the last planned set the story moves on by itself to the next
-  exercise, with the rest before it running there; going back to a finished card still allows an
-  extra set. A last card closes it.
+  Each card says which set you're on out of how many and logs a set with one big button; the rest
+  timer then runs docked under the cards, whichever one is on screen. After the last planned set the
+  story moves on by itself to the next exercise, with that exercise's rest still running; going back
+  to a finished card still allows an extra set. A last card closes it.
 */
 
 type Rest = { key: string; until: number; total: number }
@@ -79,6 +80,10 @@ function saveRest(sessionId: number, r: Rest | null) {
 // Planned sets reached (cardio: one entry logged). Off-plan strength work has no "done".
 const isDone = (item: SessionItem) => (item.target?.sets ? item.sets.length >= item.target.sets : item.exercise.kind === 'cardio' && item.sets.length > 0)
 const itemKey = (item: SessionItem) => `${item.target?.id ?? 'extra'}-${item.exercise.id}`
+// "Salta esercizio" tapped and nothing logged since: a set brings it back to a normal exercise.
+// (`skipped` is missing in sessions cached on the phone before it existed.)
+const isSkipped = (item: SessionItem, session: { skipped?: number[] }) =>
+  !!item.target && !item.sets.length && (session.skipped ?? []).includes(item.target.exerciseId)
 
 function SessionPage() {
   const id = Number(Route.useParams().id)
@@ -158,9 +163,15 @@ function Story({ view }: { view: SessionView }) {
   const remove = useDeleteSession()
   const navigate = useNavigate()
   const { pending } = useOutbox()
-  // The card the running rest belongs to (story index), -1 when none.
-  const restCard = rest ? cards.findIndex((c) => itemKey(c) === rest.key) : -1
+  // The card the next set after the rest is on (story index), -1 when none. Found by its program slot
+  // too, so swapping that exercise keeps the rest.
+  const restCard = rest ? cards.findIndex((c) => itemKey(c) === rest.key || (c.target && rest.key.startsWith(`${c.target.id}-`))) : -1
   const restAt = restCard >= 0 ? pre + restCard : -1
+  const restItem = restCard >= 0 ? cards[restCard]! : null
+  // What comes after the rest: "Panca piana · Serie 2 di 3".
+  const restNext = restItem
+    ? `${restItem.exercise.name} · ${restItem.target?.sets ? w.setOf(restItem.sets.length + 1, restItem.target.sets) : w.set(restItem.sets.length + 1)}`
+    : ''
   // A program day opens as a preview, clock still: "Inizia" on the warm-up starts both.
   const begin = useBeginSession(session.id)
   const startClock = () => {
@@ -171,7 +182,7 @@ function Story({ view }: { view: SessionView }) {
   // Open on the warm-up of a fresh session, else on the first exercise still to do, then the
   // cool-down, else the closing card.
   const [start] = useState(() => {
-    const todo = cards.findIndex((c) => !isDone(c) && !c.missing)
+    const todo = cards.findIndex((c) => !isDone(c) && !c.missing && !isSkipped(c, session))
     const fresh = !cards.some((c) => c.sets.length)
     if (finished) return last
     if (routines && fresh && !session.warmupDone) return 0
@@ -182,7 +193,7 @@ function Story({ view }: { view: SessionView }) {
   // Where "Prossimo esercizio ›" on a finished card leads: the next exercise still to do after
   // this one (wrapping round to any left earlier), then the cool-down if not done, else the end.
   const ahead = (from: number) => {
-    const open = cards.map((c, i) => i).filter((i) => !isDone(cards[i]!) && !cards[i]!.missing)
+    const open = cards.map((c, i) => i).filter((i) => !isDone(cards[i]!) && !cards[i]!.missing && !isSkipped(cards[i]!, session))
     const i = open.find((i) => i > from) ?? open.find((i) => i < from)
     if (i !== undefined) return { slide: pre + i, exercise: true }
     return { slide: routines && !session.cooldownDone ? cool : last, exercise: false }
@@ -222,16 +233,11 @@ function Story({ view }: { view: SessionView }) {
           >
             ✕
           </Link>
-          {/* Resting while looking at another card: the rest stays in sight here, a tap goes back to it. */}
-          {rest && restAt >= 0 && restAt !== active ? (
-            <RestPill until={rest.until} name={cards[restAt - pre]!.exercise.name} onClick={() => go(restAt)} />
-          ) : (
-            <p className="flex min-w-0 flex-1 items-center gap-1.5 text-xs font-bold tracking-wider uppercase">
-              {/* Changes kept on the phone, not sent yet (no connection): the closing card says it in words. */}
-              {pending > 0 && <span role="img" aria-label={t.training.offline.pendingShort} className="size-2 shrink-0 rounded-full bg-amber-500" />}
-              <span className="truncate">{sessionLabel(session)}</span>
-            </p>
-          )}
+          <p className="flex min-w-0 flex-1 items-center gap-1.5 text-xs font-bold tracking-wider uppercase">
+            {/* Changes kept on the phone, not sent yet (no connection): the closing card says it in words. */}
+            {pending > 0 && <span role="img" aria-label={t.training.offline.pendingShort} className="size-2 shrink-0 rounded-full bg-amber-500" />}
+            <span className="truncate">{sessionLabel(session)}</span>
+          </p>
           {finished ? (
             <span className="text-xs font-semibold text-neutral-500 capitalize">{formatDay(session.date)}</span>
           ) : (
@@ -266,10 +272,15 @@ function Story({ view }: { view: SessionView }) {
                   pre + i === active ? 'block h-1.5 overflow-hidden rounded-full bg-neutral-300' : 'block h-1 overflow-hidden rounded-full bg-neutral-200'
                 }
               >
-                <span
-                  className={c.missing ? 'block h-full bg-neutral-400' : 'block h-full bg-accent-600'}
-                  style={{ width: `${c.missing ? 100 : Math.min(1, c.sets.length / (c.target?.sets || (isDone(c) ? 1 : Infinity))) * 100}%` }}
-                />
+                {isSkipped(c, session) ? (
+                  // Skipped: striped, neither empty (still to do) nor filled (done).
+                  <span className="block h-full stripes" />
+                ) : (
+                  <span
+                    className={c.missing ? 'block h-full bg-neutral-400' : 'block h-full bg-accent-600'}
+                    style={{ width: `${c.missing ? 100 : Math.min(1, c.sets.length / (c.target?.sets || (isDone(c) ? 1 : Infinity))) * 100}%` }}
+                  />
+                )}
               </span>
             </button>
           ))}
@@ -314,18 +325,18 @@ function Story({ view }: { view: SessionView }) {
               count={cards.length}
               cardio={view.cardio}
               readOnly={finished}
-              rest={rest?.key === itemKey(item) ? rest : null}
+              skipped={isSkipped(item, session)}
+              resting={!!rest}
               onRest={(sec) => setRest({ key: itemKey(item), until: Date.now() + sec * 1000, total: sec })}
-              onRestEnd={() => setRest(null)}
-              onRestExtend={() => rest && setRest({ ...rest, until: rest.until + 15000, total: rest.total + 15 })}
               onNext={() => go(pre + i + 1)}
               onDoneNext={() => go(ahead(i).slide)}
               doneNextLast={!ahead(i).exercise}
               // Last planned set done: on to the next exercise, resting there before its first set.
               onComplete={(sec) => {
-                const next = cards[i + 1]
-                if (next && sec > 0 && !isDone(next)) setRest({ key: itemKey(next), until: Date.now() + sec * 1000, total: sec })
-                else setRest(null)
+                // The rest is this exercise's, whatever comes next (the next exercise still to do, if any).
+                const next = ahead(i)
+                const key = next.exercise ? itemKey(cards[next.slide - pre]!) : ''
+                setRest(sec > 0 ? { key, until: Date.now() + sec * 1000, total: sec } : null)
                 go(pre + i + 1)
               }}
               startedAt={session.startedAt}
@@ -354,6 +365,21 @@ function Story({ view }: { view: SessionView }) {
           <FinishCard view={view} cards={cards} onAdd={() => setAdding(true)} />
         </div>
       </div>
+
+      {/* The rest belongs to the session, not to a card: it stays under every card you look at, and a tap
+          on what comes next goes back to it. */}
+      {rest && !finished && (
+        <div className="px-4 pt-3">
+          <RestTimer
+            until={rest.until}
+            total={rest.total}
+            next={restNext}
+            onOpen={restAt >= 0 && restAt !== active ? () => go(restAt) : undefined}
+            onDone={() => setRest(null)}
+            onExtend={() => setRest({ ...rest, until: rest.until + 15000, total: rest.total + 15 })}
+          />
+        </div>
+      )}
 
       {coach &&
         (session.id > 0 ? (
@@ -472,27 +498,6 @@ function RoutineSegment({ label, done, active, onClick }: { label: string; done:
   )
 }
 
-function RestPill({ until, name, onClick }: { until: number; name: string; onClick: () => void }) {
-  const now = useNow(250)
-  const left = Math.max(0, Math.ceil((until - now) / 1000))
-  const ending = left > 0 && left <= 3
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      className="flex min-w-0 flex-1 items-center gap-2 rounded-full bg-accent-600 py-1.5 pr-3 pl-1.5 text-left text-white"
-    >
-      <span
-        key={ending ? left : 'run'}
-        className={`rounded-full bg-black/15 px-2 py-0.5 font-display text-lg leading-none font-extrabold tabular-nums ${ending ? 'beat' : ''}`}
-      >
-        {left > 0 ? `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}` : w.go}
-      </span>
-      <span className="min-w-0 truncate text-xs font-bold tracking-wider uppercase">{name}</span>
-    </button>
-  )
-}
-
 function SoundToggle() {
   const [muted, setState] = useState(isMuted)
   return (
@@ -567,10 +572,9 @@ function ExerciseCard({
   count,
   cardio,
   readOnly,
-  rest,
+  skipped,
+  resting,
   onRest,
-  onRestEnd,
-  onRestExtend,
   onNext,
   onDoneNext,
   doneNextLast,
@@ -586,10 +590,10 @@ function ExerciseCard({
   count: number
   cardio: SessionView['cardio']
   readOnly: boolean
-  rest: Rest | null
+  skipped: boolean
+  // A rest is running (shown under the cards): no set can start until it ends or is skipped.
+  resting: boolean
   onRest: (sec: number) => void
-  onRestEnd: () => void
-  onRestExtend: () => void
   onNext: () => void
   onDoneNext: () => void
   doneNextLast: boolean
@@ -598,6 +602,7 @@ function ExerciseCard({
   const { exercise, target, suggestion, sets, original, missing } = item
   const add = useAddSet(sessionId)
   const remove = useDeleteSet(sessionId)
+  const skip = useSkip(sessionId)
   const [swapping, setSwapping] = useState(false)
   const [explain, setExplain] = useState(false)
   const [infoOpen, setInfoOpen] = useState(false)
@@ -657,11 +662,24 @@ function ExerciseCard({
 
   const n = sets.length + 1
   const setLabel = isCardio ? t.common.save : planned && n <= planned ? w.setOfDone(n, planned) : w.setDone(n)
-  const showInputs = !readOnly && !rest && (!done || more)
+  const showInputs = !readOnly && (!done || more)
 
   // Done (and not reopened for an extra set): the card turns into its result.
-  if (done && !more && !rest && sets.length)
+  if (done && !more && sets.length)
     return <DoneCard item={item} index={index} count={count} readOnly={readOnly} last={doneNextLast} onNext={onDoneNext} onMore={() => setMore(true)} />
+  // Skipped: the card says so, and can still be done.
+  if (skipped && target)
+    return (
+      <SkippedCard
+        item={item}
+        index={index}
+        count={count}
+        readOnly={readOnly}
+        last={doneNextLast}
+        onNext={onDoneNext}
+        onUndo={() => skip.mutate({ plannedExerciseId: target.exerciseId, skipped: false })}
+      />
+    )
 
   return (
     <Card>
@@ -746,11 +764,7 @@ function ExerciseCard({
       )}
 
       <div className="space-y-3">
-        {rest ? (
-          <RestTimer until={rest.until} total={rest.total} next={planned ? w.setOf(n, planned) : w.set(n)} onDone={onRestEnd} onExtend={onRestExtend} />
-        ) : null}
-
-        {showInputs && timed && (
+        {showInputs && timed && !resting && (
           <Hold
             seconds={parseDecimal(reps) ?? DEFAULT_HOLD_SEC}
             onSeconds={(s) => setReps(String(s))}
@@ -765,7 +779,9 @@ function ExerciseCard({
           !timed &&
           (isCardio ? (
             <>
-              <RunTimer storageKey={runKey} goalMin={target?.durationMin ?? null} onRunning={setRunning} onStop={(min) => setMinutes(String(min))} />
+              {(!resting || running) && (
+                <RunTimer storageKey={runKey} goalMin={target?.durationMin ?? null} onRunning={setRunning} onStop={(min) => setMinutes(String(min))} />
+              )}
               {!running && (
                 <div className="grid grid-cols-3 gap-2">
                   <NumberField label={w.minutes} value={minutes} onChange={setMinutes} placeholder={String(elapsedSince(startedAt))} />
@@ -819,7 +835,9 @@ function ExerciseCard({
           ))}
         {add.error && <p className="text-sm text-red-600">{add.error.message}</p>}
 
-        {!readOnly && !rest && (
+        {/* Resting: the rest timer under the cards takes the place of these buttons, so the sets can't be
+            tapped one after another; "Salta" on the timer ends it. */}
+        {!readOnly && !resting && (
           <>
             {showInputs ? (
               !timed &&
@@ -839,7 +857,16 @@ function ExerciseCard({
               </button>
             ) : (
               (!done || more) && (
-                <button type="button" className="hit w-full py-1 text-center text-sm text-neutral-600" onClick={more ? () => setMore(false) : onNext}>
+                <button
+                  type="button"
+                  className="hit w-full py-1 text-center text-sm text-neutral-600"
+                  onClick={() => {
+                    if (more) return setMore(false)
+                    // Skipped before a single set: the card stays marked as skipped (a set later undoes it).
+                    if (target && planned && !missing && !sets.length) skip.mutate({ plannedExerciseId: target.exerciseId, skipped: true })
+                    onNext()
+                  }}
+                >
                   {more ? w.enough : missing || !planned ? w.nextExercise : w.skipExercise}
                 </button>
               )
@@ -1087,8 +1114,71 @@ function DoneCard({
   )
 }
 
-// The rest lives in the story (`until`), so "+15″" moves it there too: the header pill shows the same time.
-function RestTimer({ until: end, total, next, onDone, onExtend }: { until: number; total: number; next: string; onDone: () => void; onExtend: () => void }) {
+// A skipped exercise: the done card's negative (grey, striped, dashed), with what was planned and a way to do it after all.
+function SkippedCard({
+  item,
+  index,
+  count,
+  readOnly,
+  last,
+  onNext,
+  onUndo,
+}: {
+  item: SessionItem
+  index: number
+  count: number
+  readOnly: boolean
+  last: boolean
+  onNext: () => void
+  onUndo: () => void
+}) {
+  const { exercise, target } = item
+  return (
+    <div className="no-scrollbar flex h-full flex-col gap-3 overflow-y-auto rounded-3xl border-2 border-dashed border-neutral-300 bg-neutral-50 stripes-soft p-5 [@media(max-height:720px)]:gap-2 [@media(max-height:720px)]:p-4">
+      <div>
+        <div className="flex items-center justify-between gap-2">
+          <p className="truncate text-[11px] font-bold tracking-wider text-neutral-500 uppercase">
+            {w.exerciseOf(index + 1, count)} · {w.skippedCard.label}
+          </p>
+          <span aria-hidden className="flex size-9 shrink-0 items-center justify-center rounded-full bg-neutral-200 text-lg font-black text-neutral-600">
+            ↷
+          </span>
+        </div>
+        <p className="mt-0.5 line-clamp-2 font-display text-4xl leading-[0.95] font-extrabold text-neutral-500 uppercase">{exercise.name}</p>
+      </div>
+      <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-1.5 text-center">
+        <p className="text-sm text-neutral-500">{readOnly ? w.skippedCard.notDone : w.skippedCard.hint}</p>
+        {target && <p className="text-xs text-neutral-400">{w.skippedCard.planned(targetLabel({ ...target, exercise }, { long: true }))}</p>}
+      </div>
+      <Button className="w-full py-4 text-base" onClick={onNext}>
+        {last ? w.done.finish : w.done.next}
+      </Button>
+      {!readOnly && (
+        <Button variant="secondary" className="w-full py-3.5 text-base" onClick={onUndo}>
+          {w.skippedCard.undo}
+        </Button>
+      )}
+    </div>
+  )
+}
+
+// The rest, docked under the cards: it runs whatever card is on screen. `next` = what comes after it
+// ("Panca piana · Serie 2 di 3"); `onOpen` goes back to that card when another one is on screen.
+function RestTimer({
+  until: end,
+  total,
+  next,
+  onOpen,
+  onDone,
+  onExtend,
+}: {
+  until: number
+  total: number
+  next: string
+  onOpen?: () => void
+  onDone: () => void
+  onExtend: () => void
+}) {
   const [now, setNow] = useState(() => Date.now())
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), 250)
@@ -1096,13 +1186,19 @@ function RestTimer({ until: end, total, next, onDone, onExtend }: { until: numbe
   }, [])
   const left = Math.max(0, Math.ceil((end - now) / 1000))
   const ending = left > 0 && left <= 3
+  const over = left === 0
+  // The story re-renders while swiping: the end must not fire again for a new onDone.
+  const doneRef = useRef(onDone)
+  useEffect(() => {
+    doneRef.current = onDone
+  })
 
   // In another app the page sleeps: the server sends the "rest over" notification at the end
   // instead, cancelled when the app comes back (or the rest ends or is skipped here).
   const [notify, setNotify] = useState(pushEnabled)
   useEffect(() => {
     if (!notify) return
-    const onVisibility = () => (document.hidden ? scheduleTimerPush('rest', end, w.restDone, w.yourTurn(next)) : cancelTimerPush('rest'))
+    const onVisibility = () => (document.hidden ? scheduleTimerPush('rest', end, w.restDone, next ? w.yourTurn(next) : w.restDone) : cancelTimerPush('rest'))
     document.addEventListener('visibilitychange', onVisibility)
     return () => {
       document.removeEventListener('visibilitychange', onVisibility)
@@ -1114,39 +1210,37 @@ function RestTimer({ until: end, total, next, onDone, onExtend }: { until: numbe
     if (left > 0 && left <= 3) tick()
   }, [left])
   useEffect(() => {
-    if (left > 0) return
+    if (!over) return
     goSound()
     buzz([200, 100, 200])
-    const timer = setTimeout(onDone, 1200)
+    const timer = setTimeout(() => doneRef.current(), 1200)
     return () => clearTimeout(timer)
-  }, [left, onDone])
+  }, [over])
 
   return (
-    <div className="space-y-3 rounded-2xl bg-accent-600 p-4 text-white">
-      <div className="flex items-end justify-between">
-        <div>
-          <p className="text-[11px] font-bold tracking-wider uppercase">{left > 0 ? w.rest : w.go}</p>
-          <p className="text-xs font-semibold opacity-70">{w.then(next)}</p>
-        </div>
-        <p
-          key={ending ? left : 'run'}
-          className={
-            ending ? 'beat font-display text-6xl leading-none font-extrabold tabular-nums' : 'font-display text-6xl leading-none font-extrabold tabular-nums'
-          }
-        >
+    <div className="space-y-2 rounded-2xl bg-accent-600 px-4 py-3 text-white">
+      <div className="flex items-center gap-3">
+        <p key={ending ? left : 'run'} className={`font-display text-5xl leading-none font-extrabold tabular-nums ${ending ? 'beat' : ''}`}>
           {Math.floor(left / 60)}:{String(left % 60).padStart(2, '0')}
         </p>
+        <button type="button" disabled={!onOpen} onClick={onOpen} className="min-w-0 flex-1 text-left">
+          <span className="block text-[11px] font-bold tracking-wider uppercase">{over ? w.go : w.rest}</span>
+          {next && (
+            <span className="block truncate text-xs font-semibold opacity-70">
+              {w.then(next)}
+              {onOpen ? ' ›' : ''}
+            </span>
+          )}
+        </button>
+        <button type="button" className="hit shrink-0 rounded-full bg-black/15 px-3 py-2 text-xs font-bold uppercase" onClick={onExtend}>
+          +15″
+        </button>
+        <button type="button" className="hit shrink-0 rounded-full bg-black px-3 py-2 text-xs font-bold text-accent-500 uppercase" onClick={onDone}>
+          {w.skip}
+        </button>
       </div>
       <div className="h-1.5 overflow-hidden rounded-full bg-black/20">
         <div className="h-full bg-black transition-[width] duration-200" style={{ width: `${Math.min(1, left / total) * 100}%` }} />
-      </div>
-      <div className="flex gap-2">
-        <button type="button" className="flex-1 rounded-full bg-black/15 py-2.5 text-xs font-bold uppercase" onClick={onExtend}>
-          +15″
-        </button>
-        <button type="button" className="flex-1 rounded-full bg-black py-2.5 text-xs font-bold text-accent-500 uppercase" onClick={onDone}>
-          {w.skip}
-        </button>
       </div>
       {!notify && pushSupported() && Notification.permission !== 'denied' && (
         <button
@@ -1584,6 +1678,8 @@ function FinishCard({ view, cards, onAdd }: { view: SessionView; cards: SessionI
   useNow(15_000)
   const elapsed = elapsedSince(session.startedAt)
   const doneCount = cards.filter(isDone).length
+  const skippedCount = cards.filter((c) => isSkipped(c, session)).length
+  const left = cards.length - doneCount - skippedCount
   // Strength sets only: cardio is one continuous effort.
   const setCount = cards.reduce((s, c) => s + (c.exercise.kind === 'cardio' ? 0 : c.sets.length), 0)
   const toEffort = () => navigate({ to: '/allenamento/fatica/$id', params: { id: String(session.id) }, replace: true })
@@ -1601,11 +1697,12 @@ function FinishCard({ view, cards, onAdd }: { view: SessionView; cards: SessionI
         {setCount > 0 && <Metric value={setCount} label={t.training.setsLabel} />}
         <Metric value={elapsed} unit="min" label={w.soFar} />
       </div>
-      {doneCount < cards.length && (
+      {left > 0 && (
         <p className="text-sm text-neutral-500">
-          {w.left(cards.length - doneCount)}: {w.leftHint}
+          {w.left(left)}: {w.leftHint}
         </p>
       )}
+      {skippedCount > 0 && <p className="text-sm text-neutral-500">{w.skippedLeft(skippedCount)}</p>}
       <PendingSync />
       {finish.error && <p className="text-sm text-red-600">{finish.error.message}</p>}
 
@@ -1653,10 +1750,11 @@ function SessionSummary({ view, cards, onEditEffort }: { view: SessionView; card
   const navigate = useNavigate()
   const remove = useDeleteSession()
   const worked = cards.filter((c) => c.sets.length > 0)
+  const notDone = cards.filter((c) => !c.sets.length)
   const sets = worked.reduce((n, c) => n + (c.exercise.kind === 'cardio' ? 0 : c.sets.length), 0)
   const tonnage = Math.round(worked.reduce((t, c) => t + c.sets.reduce((u, x) => u + (c.exercise.timed ? 0 : (x.reps ?? 0) * (x.loadKg ?? 0)), 0), 0))
   const km = Math.round(worked.reduce((t, c) => t + c.sets.reduce((u, x) => u + (x.distanceKm ?? 0), 0), 0) * 10) / 10
-  const skipped = cards.length - worked.length
+  const skipped = notDone.length
 
   return (
     <Card>
@@ -1702,6 +1800,13 @@ function SessionSummary({ view, cards, onEditEffort }: { view: SessionView; card
             <li key={itemKey(c)} className="flex items-baseline justify-between gap-3 py-1.5">
               <span className="min-w-0 truncate">{c.exercise.name}</span>
               <span className="shrink-0 text-xs font-semibold text-neutral-600 tabular-nums">{setsSummary(c)}</span>
+            </li>
+          ))}
+          {/* What was left out stays in the list, crossed out. */}
+          {notDone.map((c) => (
+            <li key={itemKey(c)} className="flex items-baseline justify-between gap-3 py-1.5 text-neutral-500">
+              <span className="min-w-0 truncate line-through decoration-neutral-400">{c.exercise.name}</span>
+              <span className="shrink-0 text-xs font-semibold">↷ {w.skippedCard.label}</span>
             </li>
           ))}
         </ul>

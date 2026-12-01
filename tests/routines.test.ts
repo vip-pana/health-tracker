@@ -56,6 +56,15 @@ describe('warm-up and cool-down', () => {
     expect((await json<View>(req('GET', `/training/sessions/${s.id}`))).session).toMatchObject({ warmupDone: true, cooldownDone: false })
     expect((await req('PUT', `/training/sessions/999999/routine`, { part: 'cooldown', done: true })).status).toBe(404)
 
+    // "Salta esercizio" and back ("Fallo ora"): the slot is kept once, then dropped.
+    type Skip = { session: { skipped: number[] } }
+    expect((await req('PUT', `/training/sessions/${s.id}/skip`, { plannedExerciseId: squat, skipped: true })).status).toBe(200)
+    await req('PUT', `/training/sessions/${s.id}/skip`, { plannedExerciseId: squat, skipped: true })
+    expect((await json<Skip>(req('GET', `/training/sessions/${s.id}`))).session.skipped).toEqual([squat])
+    await req('PUT', `/training/sessions/${s.id}/skip`, { plannedExerciseId: squat, skipped: false })
+    expect((await json<Skip>(req('GET', `/training/sessions/${s.id}`))).session.skipped).toEqual([])
+    expect((await req('PUT', `/training/sessions/999999/skip`, { plannedExerciseId: squat, skipped: true })).status).toBe(404)
+
     // A logged activity has none.
     const walk = await json<{ id: number }>(req('POST', '/training/sessions/log', { date: '2026-11-02', activity: 'camminata', durationMin: 60 }))
     expect((await json<View>(req('GET', `/training/sessions/${walk.id}`))).routines).toBeNull()

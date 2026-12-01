@@ -246,6 +246,15 @@
   }
 }
 
+/* Skipped (a workout exercise): diagonal stripes, so it never reads as "still to do" (empty) or done (filled).
+   `stripes` for the progress segment, `stripes-soft` for a whole card. */
+@utility stripes {
+  background-image: repeating-linear-gradient(135deg, var(--color-neutral-400) 0 3px, transparent 3px 6px);
+}
+@utility stripes-soft {
+  background-image: repeating-linear-gradient(135deg, var(--color-neutral-100) 0 12px, transparent 12px 24px);
+}
+
 /* Loading spinner: appears after a short delay so fast loads never flash it. */
 @keyframes loading-in {
   from {

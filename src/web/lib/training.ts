@@ -314,6 +314,9 @@ export const capitalize = (s: string) => s.charAt(0).toLocaleUpperCase(intl) + s
 export const useSwap = (sessionId: number) =>
   useSessionChange((json: { plannedExerciseId: number; exerciseId: number | null }) => perform({ kind: 'swap', sessionId, ...json }))
 
+export const useSkip = (sessionId: number) =>
+  useSessionChange((json: { plannedExerciseId: number; skipped: boolean }) => perform({ kind: 'skip', sessionId, ...json }))
+
 export const useRoutineDone = (sessionId: number) =>
   useSessionChange((json: { part: 'warmup' | 'cooldown'; done: boolean }) => perform({ kind: 'routine', sessionId, ...json }))
 

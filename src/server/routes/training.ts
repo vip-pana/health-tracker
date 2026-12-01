@@ -495,6 +495,24 @@ export const trainingRoutes = new Hono()
       return c.json({ ok: true }, 200)
     },
   )
+  // "Salta esercizio" on a planned exercise (false = "Fallo ora", back to do).
+  .put(
+    '/sessions/:id/skip',
+    zValidator('param', idParam),
+    zValidator('json', z.object({ plannedExerciseId: z.number().int().positive(), skipped: z.boolean() })),
+    (c) => {
+      const { id } = c.req.valid('param')
+      const { plannedExerciseId, skipped } = c.req.valid('json')
+      const session = db.select().from(workoutSessions).where(mineSession(id)).get()
+      if (!session) return c.json({ error: 'not_found' }, 404)
+      const others = session.skipped.filter((x) => x !== plannedExerciseId)
+      db.update(workoutSessions)
+        .set({ skipped: skipped ? [...others, plannedExerciseId] : others, updatedAt: sql`(unixepoch())` })
+        .where(mineSession(id))
+        .run()
+      return c.json({ ok: true }, 200)
+    },
+  )
   // Warm-up or cool-down done to the end (false = skipped or undone).
   .put(
     '/sessions/:id/routine',

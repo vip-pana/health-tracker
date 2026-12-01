@@ -29,6 +29,7 @@ export type Op =
   | (Ids & { kind: 'begin'; at: number })
   | (Ids & { kind: 'routine'; part: 'warmup' | 'cooldown'; done: boolean })
   | (Ids & { kind: 'swap'; plannedExerciseId: number; exerciseId: number | null })
+  | (Ids & { kind: 'skip'; plannedExerciseId: number; skipped: boolean })
   | (Ids & { kind: 'addSet'; setId: number; json: SetInput })
   | (Ids & { kind: 'deleteSet'; setId: number })
   | (Ids & { kind: 'finish'; json: FinishInput })
@@ -240,6 +241,7 @@ function createView(id: number, json: StartInput): SessionView {
     place: json.place ?? null,
     swaps: {},
     targets: {},
+    skipped: [],
     durationMin: null,
     rpe: null,
     notes: null,
@@ -322,6 +324,12 @@ function applyLocal(op: Op) {
         // As on the server: a target the coach set for today goes with the exercise it chose.
         const { [String(op.plannedExerciseId)]: _, ...targets } = v.session.targets ?? {}
         return rebuild(v, { ...v.session, swaps, targets })
+      })
+      break
+    case 'skip':
+      editViews(id, (v) => {
+        const others = (v.session.skipped ?? []).filter((x) => x !== op.plannedExerciseId)
+        return { ...v, session: { ...v.session, skipped: op.skipped ? [...others, op.plannedExerciseId] : others } }
       })
       break
     case 'addSet':
@@ -462,6 +470,9 @@ async function send(op: Queued) {
       return
     case 'swap':
       await call((init) => tr.sessions[':id'].swap.$put({ ...param, json: { plannedExerciseId: op.plannedExerciseId, exerciseId: op.exerciseId } }, { init }))
+      return
+    case 'skip':
+      await call((init) => tr.sessions[':id'].skip.$put({ ...param, json: { plannedExerciseId: op.plannedExerciseId, skipped: op.skipped } }, { init }))
       return
     case 'addSet': {
       const row = await call((init) => tr.sessions[':id'].sets.$post({ ...param, json: op.json }, { init }))

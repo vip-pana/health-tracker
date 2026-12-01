@@ -118,6 +118,7 @@ describe('per-user isolation', () => {
     expect((await as2('GET', `/training/sessions/${session.id}`)).status).toBe(404)
     expect((await as2('PUT', `/training/sessions/${session.id}/swap`, { plannedExerciseId: squat, exerciseId: null })).status).toBe(404)
     expect((await as2('PUT', `/training/sessions/${session.id}/routine`, { part: 'warmup', done: true })).status).toBe(404)
+    expect((await as2('PUT', `/training/sessions/${session.id}/skip`, { plannedExerciseId: squat, skipped: true })).status).toBe(404)
     expect((await as2('POST', `/training/sessions/${session.id}/sets`, { exerciseId: squat, reps: 1 })).status).toBe(404)
     expect((await as2('POST', `/training/sessions/${session.id}/finish`, { durationMin: 10 })).status).toBe(404)
     expect((await as2('DELETE', `/training/sets/${set.id}`)).status).toBe(404)

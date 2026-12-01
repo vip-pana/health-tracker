@@ -1,0 +1,1 @@
+ALTER TABLE `workout_sessions` ADD `skipped` text DEFAULT '[]' NOT NULL;

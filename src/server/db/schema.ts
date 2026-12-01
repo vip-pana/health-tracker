@@ -324,6 +324,8 @@ export const workoutSessions = sqliteTable(
     swaps: text('swaps', { mode: 'json' }).$type<Record<string, number>>().notNull().default({}),
     // Planned exercise id → today's target in place of the program's (sets, reps…: the session coach's "Applica").
     targets: text('targets', { mode: 'json' }).$type<Record<string, TargetChange>>().notNull().default({}),
+    // Planned exercise ids the user skipped ("Salta esercizio"); a slot with sets logged counts as done anyway.
+    skipped: text('skipped', { mode: 'json' }).$type<number[]>().notNull().default([]),
     durationMin: real('duration_min'),
     rpe: real('rpe'),
     notes: text('notes'),

@@ -464,6 +464,15 @@ export const training = {
     soFar: 'Finora',
     left: (n: number) => (n === 1 ? 'Manca un esercizio' : `Mancano ${n} esercizi`),
     leftHint: 'puoi tornare indietro o chiudere qui.',
+    skippedLeft: (n: number) =>
+      n === 1 ? 'Uno l’hai saltato: puoi ancora farlo, toccalo nella barra in alto.' : `${n} li hai saltati: puoi ancora farli, toccali nella barra in alto.`,
+    skippedCard: {
+      label: 'Saltato',
+      hint: 'Non conta nell’allenamento di oggi. Se cambi idea, puoi ancora farlo.',
+      notDone: 'Non fatto in questo allenamento.',
+      planned: (target: string) => `In scheda: ${target}`,
+      undo: '↺ Fallo ora',
+    },
     finishWorkout: 'Termina allenamento',
     addOffPlan: '+ Esercizio fuori scheda',
     completedOn: 'Completata ✓',
