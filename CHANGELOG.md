@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.42.0](https://github.com/vip-pana/health-tracker/compare/v1.41.0...v1.42.0) (2026-12-01)
+
+
+### Features
+
+* skipped exercises read as skipped, and the rest timer stays under every card until it ends ([#125](https://github.com/vip-pana/health-tracker/issues/125)) ([e066317](https://github.com/vip-pana/health-tracker/commit/e0663172412d08575a061e21b86c970ec03c25ca))
+
 ## [1.41.0](https://github.com/vip-pana/health-tracker/compare/v1.40.0...v1.41.0) (2026-11-30)
 
 
