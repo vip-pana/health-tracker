@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.43.0](https://github.com/vip-pana/health-tracker/compare/v1.42.0...v1.43.0) (2026-12-01)
+
+
+### Features
+
+* import the trainer's program from a PDF, photos or pasted text, checked with "L'ho capita bene?"; coach drafts on qwen3.5-122b without thinking (PLEASE RELEASE [#2](https://github.com/vip-pana/health-tracker/issues/2)) ([#123](https://github.com/vip-pana/health-tracker/issues/123)) ([b8f1e6b](https://github.com/vip-pana/health-tracker/commit/b8f1e6b5f71d82cdb37a153d8b7173561a83ff76))
+
 ## [1.42.0](https://github.com/vip-pana/health-tracker/compare/v1.41.0...v1.42.0) (2026-12-01)
 
 
