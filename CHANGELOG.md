@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.46.0](https://github.com/vip-pana/health-tracker/compare/v1.45.0...v1.46.0) (2026-12-02)
+
+
+### Features
+
+* Alimentazione redone like Allenamento (Oggi, meal sheet, plans) ([#137](https://github.com/vip-pana/health-tracker/issues/137)) ([dfecf55](https://github.com/vip-pana/health-tracker/commit/dfecf55d36c273435d0276f9083648a1a41c4ca6))
+
 ## [1.45.0](https://github.com/vip-pana/health-tracker/compare/v1.44.1...v1.45.0) (2026-12-02)
 
 
