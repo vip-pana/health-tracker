@@ -288,6 +288,13 @@
       "when": 1796213064569,
       "tag": "0040_material_gabe_jones",
       "breakpoints": true
+    },
+    {
+      "idx": 41,
+      "version": "6",
+      "when": 1796250648182,
+      "tag": "0041_amusing_lizard",
+      "breakpoints": true
     }
   ]
 }

@@ -5,6 +5,7 @@ import { ExerciseThumb } from '@/web/components/ExerciseMedia'
 import { ExercisePicker } from '@/web/components/ExercisePicker'
 import { IconClock, IconDumbbell, IconList, IconPencil, IconSparkle, IconTrash } from '@/web/components/icons'
 import { Screen } from '@/web/components/Pager'
+import { ActiveDuration, WeeksSheet } from '@/web/components/ActiveDuration'
 import { Sheet } from '@/web/components/Sheet'
 import { RangeStepper, Stepper } from '@/web/components/Stepper'
 import { ActionMenu, Button, Field, Input, Loading, PillSelect, TextArea } from '@/web/components/ui'
@@ -32,6 +33,7 @@ import {
   routineTip,
   targetLabel,
   useActivateProgram,
+  useSetProgramWeeks,
   useDeleteProgram,
   useProgram,
   useSaveProgram,
@@ -344,6 +346,9 @@ function ProgramRead({ full, onDay, onEdit, onAskCoach }: { full: FullProgram; o
   const navigate = useNavigate()
   const remove = useDeleteProgram()
   const activate = useActivateProgram()
+  const setWeeks = useSetProgramWeeks(program.id)
+  const [settingWeeks, setSettingWeeks] = useState(false)
+  const pickWeeks = (weeks: number) => setWeeks.mutate(weeks, { onSuccess: () => setSettingWeeks(false) })
   const [body, fade] = useFadeBelow<HTMLDivElement>(`program-${program.id}-${days.length}`)
   // As the cards elsewhere in Allenamento say what they are: one accent line in capitals.
   const meta = [
@@ -386,6 +391,22 @@ function ProgramRead({ full, onDay, onEdit, onAskCoach }: { full: FullProgram; o
           }}
         />
       </div>
+      {program.isActive && (
+        <div className="shrink-0">
+          <ActiveDuration
+            since={program.activeSince}
+            weeks={program.weeks}
+            feminine
+            actions={{
+              onExtend: () => pickWeeks((program.weeks ?? 0) + 2),
+              onSetWeeks: () => setSettingWeeks(true),
+              coachText: t.duration.askProgram,
+              busy: setWeeks.isPending,
+            }}
+          />
+        </div>
+      )}
+      {settingWeeks && <WeeksSheet current={program.weeks} feminine onPick={pickWeeks} onClose={() => setSettingWeeks(false)} />}
       <div ref={body} className="no-scrollbar min-h-0 flex-1 space-y-4 overflow-y-auto" style={fade}>
         <ul className="divide-y divide-neutral-200">
           {days.map((d, i) => {

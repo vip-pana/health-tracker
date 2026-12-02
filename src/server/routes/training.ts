@@ -7,7 +7,17 @@ import { EXERCISE_KINDS, TRAINING_PLACES, exercises, programDays, programExercis
 import { touchDay } from '../diary'
 import { currentWeight, getProfile, serverToday } from '../profile'
 import { kmBetween, sessionView } from '../session-view'
-import { activeProgramId, createProgram, lastPerformances, loadProgram, missingExercises, programInput, suggestedDay, writeDays } from '../training'
+import {
+  activateProgram,
+  activeProgramId,
+  createProgram,
+  lastPerformances,
+  loadProgram,
+  missingExercises,
+  programInput,
+  suggestedDay,
+  writeDays,
+} from '../training'
 import { addDays, daysIn, mondayOf } from '../../shared/nutrition'
 import { estimateMinutes, levelMinutes, oneRepMax, ACTIVITY_IDS, activityOf, fatigueAlert, sessionKcal, type ExerciseKind } from '../../shared/training'
 import { uid } from '../auth/user'
@@ -64,12 +74,7 @@ function startSession(id: number, at?: number | null) {
   })
 }
 
-function activate(id: number) {
-  db.transaction((tx) => {
-    tx.update(trainingPrograms).set({ isActive: false }).where(eq(trainingPrograms.userId, uid())).run()
-    tx.update(trainingPrograms).set({ isActive: true }).where(mineProgram(id)).run()
-  })
-}
+const activate = (id: number) => db.transaction((tx) => activateProgram(tx, id))
 
 // Estimated kcal of a session from its sets: the dominant kind, km for runs; activities without
 // precise data (a walk without km, an old padel match) use the activity's own MET. Null without a weight.
@@ -189,6 +194,16 @@ export const trainingRoutes = new Hono()
       writeDays(tx, id, days)
     })
     return c.json(loadProgram(id), 200)
+  })
+  // Only how many weeks it lasts ("+2 settimane" when it has ended), without sending the whole program.
+  .put('/programs/:id/weeks', zValidator('param', idParam), zValidator('json', z.object({ weeks: z.number().int().min(1).max(52).nullable() })), (c) => {
+    const row = db
+      .update(trainingPrograms)
+      .set({ weeks: c.req.valid('json').weeks, updatedAt: sql`(unixepoch())` })
+      .where(mineProgram(c.req.valid('param').id))
+      .returning({ id: trainingPrograms.id })
+      .get()
+    return row ? c.json({ ok: true }, 200) : c.json({ error: 'not_found' }, 404)
   })
   .post('/programs/:id/activate', zValidator('param', idParam), (c) => {
     const { id } = c.req.valid('param')

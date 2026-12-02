@@ -1,6 +1,7 @@
 import { Link, createFileRoute } from '@tanstack/react-router'
 import { useState } from 'react'
 import { IconPlus, IconSparkle } from '@/web/components/icons'
+import { ActiveDuration, usedRange } from '@/web/components/ActiveDuration'
 import { Sheet } from '@/web/components/Sheet'
 import { programsQuery, useActivateProgram, usePrograms, weekdayName } from '@/web/lib/training'
 import { Skeleton, SkeletonGroup } from '@/web/components/ui'
@@ -105,6 +106,7 @@ function ActiveCard({ program: p }: { program: Program }) {
         <p className="font-display text-3xl leading-none font-extrabold uppercase">{p.name}</p>
         {p.goal && <p className="mt-1 text-xs text-neutral-500 first-letter:uppercase">{p.goal}</p>}
       </div>
+      <ActiveDuration since={p.activeSince} weeks={p.weeks} feminine />
       {p.days.length > 0 && (
         <ul className="divide-y divide-neutral-200">
           {p.days.map((d, i) => (
@@ -137,7 +139,9 @@ function OthersCard({ programs, title }: { programs: Program[]; title: string })
             {/* The whole row opens the program, not only its text. */}
             <Link to="/allenamento/schede/$id" params={{ id: String(p.id) }} className="min-w-0 flex-1 py-2.5 transition active:opacity-60">
               <span className="block truncate text-sm font-semibold text-neutral-900">{p.name}</span>
-              <span className="block truncate text-xs text-neutral-500">{facts(p).join(' · ') || w.program}</span>
+              <span className="block text-xs text-neutral-500">
+                {[usedRange(p.activeSince, p.activeUntil), ...facts(p)].filter(Boolean).join(' · ') || w.program}
+              </span>
             </Link>
             <button
               type="button"

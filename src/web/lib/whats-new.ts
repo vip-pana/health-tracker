@@ -21,6 +21,7 @@ export const NEWS: {
   { id: 'cleanerSession', to: '/allenamento' },
   { id: 'cleanerToday', to: '/alimentazione' },
   { id: 'plansList', to: '/piano' },
+  { id: 'whenToChange', to: '/allenamento/schede' },
 ]
 
 const KEY = 'ht.news-seen'

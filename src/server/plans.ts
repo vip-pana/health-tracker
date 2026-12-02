@@ -1,8 +1,24 @@
-import { and, asc, eq, inArray } from 'drizzle-orm'
-import { db } from './db/client'
+import { and, asc, eq, inArray, ne } from 'drizzle-orm'
+import { db, type Tx } from './db/client'
 import { mealOptionItems, mealOptions, planSchedule, plans, products } from './db/schema'
 import { MEAL_SLOTS, macrosFor, sumMacros } from '../shared/nutrition'
 import { uid } from './auth/user'
+import { serverToday } from './profile'
+
+/*
+  Makes a plan the active one: the one active until now ends today (activeUntil), the new one starts
+  today (activeSince). Activating the plan already active changes nothing, so its weeks keep counting.
+*/
+export function activatePlan(tx: Tx, id: number, today = serverToday()) {
+  tx.update(plans)
+    .set({ isActive: false, activeUntil: today })
+    .where(and(eq(plans.userId, uid()), eq(plans.isActive, true), ne(plans.id, id)))
+    .run()
+  tx.update(plans)
+    .set({ isActive: true, activeSince: today, activeUntil: null })
+    .where(and(eq(plans.userId, uid()), eq(plans.id, id), eq(plans.isActive, false)))
+    .run()
+}
 
 export const activePlan = () =>
   db

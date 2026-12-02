@@ -414,6 +414,7 @@ function Summary({ p, open }: { p: Proposal; open: (s: { title: string; body: Re
                 <>
                   {n.kcalTarget} kcal · <MacroLine protein={n.protein} carbs={n.carbs} fat={n.fat} unit=" g" />
                   {seasonLabel(n) && ` · ${t.coach.proposal.inSeason(seasonLabel(n)!)}`}
+                  {n.weeks && ` · ${t.coach.proposal.weeks(n.weeks)}`}
                 </>
               )}
         </p>

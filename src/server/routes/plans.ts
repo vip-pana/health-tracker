@@ -6,13 +6,15 @@ import { db } from '../db/client'
 import { mealOptionItems, mealOptions, planSchedule, plans, products } from '../db/schema'
 import { FOOD_BY_NAME, byAisle } from '../coach/foods'
 import { shoppingList } from '../../shared/shopping'
-import { loadPlan } from '../plans'
+import { activatePlan, loadPlan } from '../plans'
 import { MEAL_SLOTS, dailyRange } from '../../shared/nutrition'
 import { uid } from '../auth/user'
+import { serverToday } from '../profile'
 import { locale } from '../i18n'
 
 // A plan is the menu (options and weekly suggestions); the targets come from the profile.
-const planInput = z.object({ name: z.string().trim().min(1) })
+// `weeks`: how long to follow it (null = no end); left out, it stays as it is.
+const planInput = z.object({ name: z.string().trim().min(1), weeks: z.number().int().min(1).max(52).nullish() })
 
 const optionInput = z.object({ mealSlot: z.enum(MEAL_SLOTS), name: z.string().trim().min(1) })
 const itemsInput = z.object({
@@ -44,15 +46,7 @@ const ownPlan = (id: number) =>
     .where(and(mine(), eq(plans.id, id)))
     .get()
 
-function activate(id: number) {
-  db.transaction((tx) => {
-    tx.update(plans).set({ isActive: false }).where(mine()).run()
-    tx.update(plans)
-      .set({ isActive: true })
-      .where(and(mine(), eq(plans.id, id)))
-      .run()
-  })
-}
+const activate = (id: number) => db.transaction((tx) => activatePlan(tx, id))
 
 function replaceItems(optionId: number, items: { productId: number; quantity: number }[]) {
   db.transaction((tx) => {
@@ -147,7 +141,7 @@ export const planRoutes = new Hono()
       .get()
     const row = db
       .insert(plans)
-      .values({ ...c.req.valid('json'), userId: uid(), isActive: !hasActive })
+      .values({ ...c.req.valid('json'), userId: uid(), isActive: !hasActive, activeSince: hasActive ? null : serverToday() })
       .returning()
       .get()
     return c.json(row, 201)
