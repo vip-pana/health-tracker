@@ -4,7 +4,7 @@ import { IconPlus, IconSparkle } from '@/web/components/icons'
 import { ActiveDuration, usedRange } from '@/web/components/ActiveDuration'
 import { PlanForm } from '@/web/components/PlanForm'
 import { Sheet } from '@/web/components/Sheet'
-import { Skeleton, SkeletonGroup } from '@/web/components/ui'
+import { ShowMore, Skeleton, SkeletonGroup, useShowMore } from '@/web/components/ui'
 import { activePlanQuery, plansQuery, useActivatePlan, useActivePlan, usePlans, useSavePlan, type FullPlan, type PlanSummary } from '@/web/lib/plans'
 import { prefetch } from '@/web/lib/query'
 import { t } from '@/web/lib/i18n'
@@ -147,11 +147,12 @@ function ActiveCard({ full, summary }: { full: FullPlan; summary?: PlanSummary }
 
 function OthersCard({ plans, title }: { plans: PlanSummary[]; title: string }) {
   const activate = useActivatePlan()
+  const more = useShowMore(plans)
   return (
     <div className="rounded-3xl bg-neutral-50 px-4 py-3">
       <p className="text-[11px] font-bold tracking-wider text-accent-600 uppercase">{title}</p>
       <ul className="divide-y divide-neutral-200">
-        {plans.map((p) => (
+        {more.shown.map((p) => (
           <li key={p.id} className="flex items-center gap-3">
             {/* The whole row opens the plan, not only its text. */}
             <Link to="/piano/$planId" params={{ planId: String(p.id) }} className="min-w-0 flex-1 py-2.5 transition active:opacity-60">
@@ -169,6 +170,7 @@ function OthersCard({ plans, title }: { plans: PlanSummary[]; title: string }) {
           </li>
         ))}
       </ul>
+      <ShowMore hidden={more.hidden} all={more.all} onToggle={more.toggle} />
     </div>
   )
 }

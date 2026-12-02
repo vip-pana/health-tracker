@@ -154,7 +154,8 @@ export const trainingRoutes = new Hono()
       .select()
       .from(trainingPrograms)
       .where(eq(trainingPrograms.userId, uid()))
-      .orderBy(desc(trainingPrograms.isActive), desc(trainingPrograms.updatedAt))
+      // The active one, then the most recently used (never-used ones last, newest first).
+      .orderBy(desc(trainingPrograms.isActive), desc(trainingPrograms.activeUntil), desc(trainingPrograms.updatedAt))
       .all()
     const days = db
       .select({

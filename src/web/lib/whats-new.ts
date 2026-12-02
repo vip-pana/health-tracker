@@ -3,26 +3,24 @@ import { t } from './i18n'
 /*
   "Novità": the sheet shown once when the app opens after a release with a new feature
   (components/WhatsNew.tsx). Add an entry at the end and its texts under whatsNew.items in both
-  dictionaries. What was last seen is a device preference, like the theme: a second phone shows it again.
+  dictionaries: a title and one or two lines (no wall of text), an action only with `to`. What was last seen is a device preference, like the theme: a second phone shows it again.
   A device that never saw any (new install, first run after this shipped) gets only the newest entry.
 */
 export type NewsId = keyof typeof t.whatsNew.items
 
-// Oldest first. `to`: the page its button opens.
-export const NEWS: {
-  id: NewsId
-  to: '/impostazioni' | '/allenamento/schede/importa' | '/allenamento/schede' | '/allenamento' | '/alimentazione' | '/piano' | '/storico'
-}[] = [
+// Oldest first. `to`: only for a feature that needs you to do something (turn reminders on); the rest you
+// meet by using the app, so the entry is just two lines with no button.
+export const NEWS: { id: NewsId; to?: '/impostazioni' }[] = [
   { id: 'reminders', to: '/impostazioni' },
-  { id: 'trainerProgram', to: '/allenamento/schede/importa' },
-  { id: 'moreExercises', to: '/allenamento/schede' },
-  { id: 'pyramids', to: '/allenamento/schede' },
-  { id: 'supersets', to: '/allenamento/schede' },
-  { id: 'cleanerSession', to: '/allenamento' },
-  { id: 'cleanerToday', to: '/alimentazione' },
-  { id: 'plansList', to: '/piano' },
-  { id: 'whenToChange', to: '/allenamento/schede' },
-  { id: 'nutritionInsights', to: '/storico' },
+  { id: 'trainerProgram' },
+  { id: 'moreExercises' },
+  { id: 'pyramids' },
+  { id: 'supersets' },
+  { id: 'cleanerSession' },
+  { id: 'cleanerToday' },
+  { id: 'plansList' },
+  { id: 'whenToChange' },
+  { id: 'nutritionInsights' },
 ]
 
 const KEY = 'ht.news-seen'

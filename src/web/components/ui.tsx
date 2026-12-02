@@ -461,3 +461,27 @@ export function Loading({ size = 'md', className }: { size?: 'sm' | 'md'; classN
     </div>
   )
 }
+
+// A long list in a card: its first `limit` rows, then one row to open the rest in place (and close them
+// again), so a card of many plans or programs never makes the page scroll through all of them.
+// Hiding a single row saves nothing: the list folds only when at least two would go.
+export function useShowMore<T>(rows: T[], limit = 3) {
+  const [all, setAll] = useState(false)
+  const folds = rows.length > limit + 1
+  return { shown: all || !folds ? rows : rows.slice(0, limit), hidden: folds ? rows.length - limit : 0, all, toggle: () => setAll(!all) }
+}
+
+export function ShowMore({ hidden, all, feminine = false, onToggle }: { hidden: number; all: boolean; feminine?: boolean; onToggle: () => void }) {
+  if (hidden <= 0) return null
+  return (
+    <button
+      type="button"
+      onClick={onToggle}
+      aria-expanded={all}
+      className="hit flex w-full items-center justify-center gap-1 pt-2.5 text-xs font-semibold text-neutral-600"
+    >
+      {all ? t.common.showLess : t.common.showMore(hidden, feminine)}
+      <IconChevronDown className={`size-3.5 transition-transform ${all ? 'rotate-180' : ''}`} />
+    </button>
+  )
+}

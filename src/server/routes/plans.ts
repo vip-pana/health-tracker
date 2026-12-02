@@ -77,7 +77,8 @@ export const planRoutes = new Hono()
         .select()
         .from(plans)
         .where(mine())
-        .orderBy(desc(plans.isActive), desc(plans.updatedAt), asc(plans.name))
+        // The active one, then the most recently used (never-used ones last, newest first).
+        .orderBy(desc(plans.isActive), desc(plans.activeUntil), desc(plans.updatedAt), asc(plans.name))
         .all()
         .map((p) => {
           const slots = loadPlan(p.id)?.slots ?? []

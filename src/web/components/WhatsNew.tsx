@@ -4,8 +4,11 @@ import { Sheet } from '@/web/components/Sheet'
 import { markNewsSeen, unseenNews } from '@/web/lib/whats-new'
 import { t } from '@/web/lib/i18n'
 
-// The features added since this device last opened the app, once (lib/whats-new.ts). Closing it or
-// following its button both count as seen.
+/*
+  The features added since this device last opened the app, once (lib/whats-new.ts): a row each, its
+  title and one or two lines; a small button on the right only when the feature needs you to do
+  something. Closing the sheet or following a button both count as seen.
+*/
 export function WhatsNew() {
   const [news, setNews] = useState(unseenNews)
   if (!news.length) return null
@@ -15,22 +18,28 @@ export function WhatsNew() {
   }
   return (
     <Sheet title={t.whatsNew.title} onClose={close}>
-      {news.map(({ id, to }) => {
-        const item = t.whatsNew.items[id]
-        return (
-          <div key={id} className="space-y-3">
-            <h3 className="text-base font-bold text-neutral-900">{item.title}</h3>
-            <p>{item.body}</p>
-            <Link
-              to={to}
-              onClick={close}
-              className="block rounded-full bg-accent-600 px-5 py-3 text-center text-sm font-bold tracking-wide text-white uppercase transition active:scale-[0.98] active:bg-accent-500"
-            >
-              {item.action}
-            </Link>
-          </div>
-        )
-      })}
+      <ul className="divide-y divide-neutral-200">
+        {news.map(({ id, to }) => {
+          const item: { title: string; body: string; action?: string } = t.whatsNew.items[id]
+          return (
+            <li key={id} className="flex items-center gap-3 py-3 first:pt-0 last:pb-0">
+              <div className="min-w-0 flex-1">
+                <p className="text-sm font-semibold text-neutral-900">{item.title}</p>
+                <p className="text-sm leading-snug text-neutral-600">{item.body}</p>
+              </div>
+              {to && item.action && (
+                <Link
+                  to={to}
+                  onClick={close}
+                  className="hit shrink-0 rounded-full bg-accent-600 px-3.5 py-2 text-[11px] font-bold tracking-wide text-white uppercase transition active:scale-[0.98]"
+                >
+                  {item.action}
+                </Link>
+              )}
+            </li>
+          )
+        })}
+      </ul>
     </Sheet>
   )
 }
