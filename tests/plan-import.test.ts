@@ -108,8 +108,8 @@ describe('importing the nutritionist’s meal plan', () => {
     const d = r.draft as NutritionDraft
     expect(d).toMatchObject({ imported: true, name: 'Piano del nutrizionista', weeks: 6, dietitianKcal: 1500, slots: ['colazione', 'pranzo', 'cena'] })
     expect(d.newFoods).toEqual([{ key: 'pane di kamut', name: 'Pane di kamut', unit: 'g', kcal: 260, protein: 11, carbs: 50, fat: 2 }])
-    // The estimated food says so where the person checks it.
-    expect(d.options[3]!.items[1]).toMatchObject({ newFood: 'pane di kamut', quantity: 50, doubt: expect.stringContaining('stimati') })
+    // The estimated food is marked by the page ("Stimato"), with no note of its own.
+    expect(d.options[3]!.items[1]).toMatchObject({ newFood: 'pane di kamut', quantity: 50, doubt: null })
     expect(d.options[3]!.totals.kcal).toBeCloseTo(150 + 130, 0)
     // No days in the plan: the two breakfasts take turns, the single lunch and dinner every day.
     const breakfast = d.schedule.filter((c) => c.mealSlot === 'colazione').map((c) => c.option)

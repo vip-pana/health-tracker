@@ -67,7 +67,10 @@ export async function askForDraft<D>(messages: ChatMessage[], check: (raw: unkno
     if (attempt === MAX_RETRIES) return keepLast(attempt + 1)
     convo.push(
       { role: 'assistant', content: reply },
-      { role: 'user', content: `Fix these problems and reply with the full corrected JSON:\n- ${problems.map((p) => p.fix).join('\n- ')}` },
+      {
+        role: 'user',
+        content: `Fix these problems and reply with the full corrected JSON:\n- ${problems.map((p) => p.fix).join('\n- ')}\nThe person never sees this exchange: write every text for them as before, never about these fixes, ids or field names.`,
+      },
     )
   }
   throw new CoachError('unreachable')

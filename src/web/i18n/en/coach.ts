@@ -87,6 +87,8 @@ export const coach: typeof It = {
       planKcal: (kcal: number) => `The plan is ${kcal} kcal a day`,
       yourTarget: (kcal: number) => `your target is ${kcal}`,
       inLine: 'In line with your target.',
+      intro: 'I copied your diet as it is written. Go through the meals: if it looks right, I create it and you find it in Plans.',
+      estimatedHint: 'Foods marked “Estimated” were new to me: I estimated their values.',
       useDietitian: (kcal: number) => `Use your nutritionist’s target (${kcal} kcal)`,
       useDietitianHint: 'It changes the app’s target: you see it and undo it in Edit profile.',
       question: 'Did I get it right?',

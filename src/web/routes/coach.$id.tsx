@@ -418,7 +418,8 @@ function PlanImportReview({ p }: { p: Proposal }) {
                 )}
               </div>
             )}
-            {p.explanation && <p className="whitespace-pre-line text-neutral-700">{p.explanation}</p>}
+            <p className="text-neutral-700">{ip.intro}</p>
+            {(d.newFoods ?? []).length > 0 && <p className="text-neutral-700">{ip.estimatedHint}</p>}
             {p.warnings.length > 0 && (
               <ul className="space-y-1 text-amber-600">
                 {p.warnings.map((w) => (
@@ -461,7 +462,7 @@ function PlanImportReview({ p }: { p: Proposal }) {
                         )}
                       </p>
                       {it.doubt && <p className="text-amber-600">{it.doubt}</p>}
-                      {it.source && <p className="truncate text-[11px] text-neutral-400">{im.inPdf(it.source)}</p>}
+                      {it.source && (it.doubt || it.newFood) && <p className="truncate text-[11px] text-neutral-400">{im.inPdf(it.source)}</p>}
                     </li>
                   ))}
                 </ul>

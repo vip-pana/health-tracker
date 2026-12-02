@@ -90,6 +90,8 @@ export const coach = {
       planKcal: (kcal: number) => `Il piano vale ${kcal} kcal al giorno`,
       yourTarget: (kcal: number) => `il tuo obiettivo è ${kcal}`,
       inLine: 'In linea con il tuo obiettivo.',
+      intro: 'Ho copiato la tua dieta così com’è scritta. Scorri i pasti: se va bene, la creo e la trovi in Piani.',
+      estimatedHint: 'Gli alimenti segnati «Stimato» non li conoscevo: i loro valori li ho stimati io.',
       useDietitian: (kcal: number) => `Usa l’obiettivo del nutrizionista (${kcal} kcal)`,
       useDietitianHint: 'Cambia l’obiettivo dell’app: lo vedi e lo annulli da Modifica profilo.',
       question: 'L’ho capito bene?',

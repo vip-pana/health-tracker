@@ -29,7 +29,6 @@ const it = {
   planImportAction: 'Importa il piano del nutrizionista',
   planImportStarted: 'Copio il piano del tuo nutrizionista: quando è pronto controlla che l’abbia capito bene.',
   planImportCorrection: (text: string) => `Correggi il piano: ${text}`,
-  estimatedFood: 'Non è tra gli alimenti che conosco: i valori sono stimati.',
   dietitianNote: (date: string, kcal: number) => `Piano del nutrizionista importato il ${date}: ${sign(kcal)} kcal`,
   // In an imported row's notes: the reps are one side's, on an exercise the app does not count per side.
   importPerSide: 'per lato',
@@ -116,7 +115,6 @@ const en: typeof it = {
   planImportAction: 'Import my nutritionist’s meal plan',
   planImportStarted: 'I am copying your nutritionist’s meal plan: when it is ready, check that I got it right.',
   planImportCorrection: (text) => `Fix the meal plan: ${text}`,
-  estimatedFood: 'Not one of the foods I know: its values are estimated.',
   dietitianNote: (date, kcal) => `Nutritionist’s plan imported on ${date}: ${sign(kcal)} kcal`,
   importPerSide: 'per side',
   suggestion: (kind, request) => `Suggestion: ${kind} (${request}).`,
