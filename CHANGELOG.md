@@ -1,5 +1,15 @@
 # Changelog
 
+## [1.44.0](https://github.com/vip-pana/health-tracker/compare/v1.43.0...v1.44.0) (2026-12-02)
+
+
+### Features
+
+* 22 more exercises trainers use (catalog 100 → 122) ([#130](https://github.com/vip-pana/health-tracker/issues/130)) ([6427f2b](https://github.com/vip-pana/health-tracker/commit/6427f2b48c11b5f1f152ec5c99c9837602d92a55))
+* imports recognise trainers' exercises (other names, shorthand, 38 more exercises) ([#128](https://github.com/vip-pana/health-tracker/issues/128)) ([a8eb311](https://github.com/vip-pana/health-tracker/commit/a8eb3113d8d72f94e72baebd10405884a8aa666f))
+* pyramids (reps set by set) and the trainer's warm-up sets ([#131](https://github.com/vip-pana/health-tracker/issues/131)) ([cc647b4](https://github.com/vip-pana/health-tracker/commit/cc647b479f03fedf4c7f8efeefcae91139626787))
+* supersets (also tri-sets and circuits) done alternating, rest after the round ([#132](https://github.com/vip-pana/health-tracker/issues/132)) ([96fc3a1](https://github.com/vip-pana/health-tracker/commit/96fc3a13efac5770f53420f77c99a45ed279ffd7))
+
 ## [1.43.0](https://github.com/vip-pana/health-tracker/compare/v1.42.0...v1.43.0) (2026-12-01)
 
 
