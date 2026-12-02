@@ -11,7 +11,7 @@ export type NewsId = keyof typeof t.whatsNew.items
 // Oldest first. `to`: the page its button opens.
 export const NEWS: {
   id: NewsId
-  to: '/impostazioni' | '/allenamento/schede/importa' | '/allenamento/schede' | '/allenamento' | '/alimentazione' | '/piano'
+  to: '/impostazioni' | '/allenamento/schede/importa' | '/allenamento/schede' | '/allenamento' | '/alimentazione' | '/piano' | '/storico'
 }[] = [
   { id: 'reminders', to: '/impostazioni' },
   { id: 'trainerProgram', to: '/allenamento/schede/importa' },
@@ -22,6 +22,7 @@ export const NEWS: {
   { id: 'cleanerToday', to: '/alimentazione' },
   { id: 'plansList', to: '/piano' },
   { id: 'whenToChange', to: '/allenamento/schede' },
+  { id: 'nutritionInsights', to: '/storico' },
 ]
 
 const KEY = 'ht.news-seen'

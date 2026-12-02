@@ -1,6 +1,7 @@
 import { and, eq, gte, isNotNull, lte, sql } from 'drizzle-orm'
 import { db } from '../db/client'
 import { bodyWeights, diaryDays, diaryEntries, workoutSessions, workoutSets } from '../db/schema'
+import { realExpenditure } from '../insights'
 import { profileSnapshot, serverToday } from '../profile'
 import { activeProgramId, loadProgram } from '../training'
 import { addDays, type MealSlot } from '../../shared/nutrition'
@@ -113,6 +114,9 @@ export function reviewFacts(today = serverToday()) {
   if (weeklyChangeKg !== null && intake !== null && last.loggedDays >= 5 && prev.loggedDays >= 5) {
     observedTdee = Math.round(intake - (weeklyChangeKg * KCAL_PER_KG) / 7)
   }
+  // With 3 weeks of complete days and regular weigh-ins, the 4-week estimate the person sees in Andamento wins.
+  const real = realExpenditure(today)
+  if (real.ready) observedTdee = real.kcal
 
   if (targets && expected !== null && weeklyChangeKg !== null) {
     const gap = weeklyChangeKg - expected // >0: gaining more / losing less than planned

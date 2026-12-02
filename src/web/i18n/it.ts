@@ -237,6 +237,11 @@ export const it = {
         body: 'La scheda e il piano alimentare attivi dicono a che settimana sei e fino a quando seguirli; nell’ultima settimana te lo ricorda anche Oggi. Quando finiscono puoi allungarli di 2 settimane o chiederne uno nuovo al coach, che ora dice lui per quante settimane seguire un piano. Nelle schede e nei piani di prima vedi da quando a quando li hai usati.',
         action: 'Vai alle schede',
       },
+      nutritionInsights: {
+        title: 'Cosa dice il tuo diario',
+        body: 'Lo Storico ora si sfoglia: oltre alla settimana, le ultime 4 settimane ti dicono quanto mangi in più nel weekend, quale pasto esce più spesso dal piano e quanti giorni raggiungi le proteine. In Andamento, con 3 settimane di diario e 2 pesate a settimana, vedi quanto consumi davvero.',
+        action: 'Vai allo Storico',
+      },
     },
   },
   reminders: {

@@ -51,6 +51,11 @@ function Progress() {
             ),
           },
           {
+            key: 'burn',
+            label: t.progress.tabs.burn,
+            content: <Burn p={data} />,
+          },
+          {
             key: 'consistency',
             label: t.progress.tabs.consistency,
             content: (
@@ -202,6 +207,54 @@ function Strength({ p }: { p: ProgressSummary }) {
           </li>
         ))}
       </ul>
+    </div>
+  )
+}
+
+/*
+  What you really burn: average intake on complete days plus the energy of the weight lost, over the
+  last 4 weeks, against the formula's estimate. Until there are 3 weeks of diary and 2 weigh-ins a
+  week, what is still missing.
+*/
+function Burn({ p }: { p: ProgressSummary }) {
+  const b = t.progress.burn
+  const e = p.expenditure
+  if (!e.ready) {
+    const missing = [e.missing.days > 0 && b.missingDays(e.missing.days), e.missing.weighIns > 0 && b.missingWeighIns(e.missing.weighIns)].filter(Boolean)
+    return (
+      <div className="space-y-3 rounded-3xl bg-neutral-50 p-5">
+        <p className="text-[11px] font-bold tracking-wider text-accent-600 uppercase">{b.kicker}</p>
+        <p className="text-sm text-neutral-700">{b.waiting}</p>
+        {missing.length > 0 && <p className="text-sm font-semibold text-neutral-900">{b.stillNeeded(missing.join(b.and))}</p>}
+      </div>
+    )
+  }
+  const diff = e.formula === null ? null : e.kcal - e.formula
+  return (
+    <div className="space-y-4 rounded-3xl bg-neutral-50 p-5 [@media(max-height:700px)]:space-y-3 [@media(max-height:700px)]:p-4">
+      <p className="text-[11px] font-bold tracking-wider text-accent-600 uppercase">{b.kicker}</p>
+      <Metric value={e.kcal} unit="kcal" label={b.perDay} />
+      {e.formula !== null && diff !== null && (
+        <p className="text-sm text-neutral-700">
+          {b.formula(e.formula)}
+          {Math.abs(diff) < 50 ? b.same : diff > 0 ? b.more(diff) : b.less(-diff)}
+        </p>
+      )}
+      <div className="grid grid-cols-2 gap-3 text-sm">
+        <div className="rounded-2xl bg-neutral-100 p-3">
+          <p className="font-display text-2xl leading-none font-extrabold">{e.intake}</p>
+          <p className="mt-1 text-[11px] text-neutral-500">
+            {b.eaten} · {b.eatenUnit}
+          </p>
+        </div>
+        <div className="rounded-2xl bg-neutral-100 p-3">
+          <p className="font-display text-2xl leading-none font-extrabold">{signed(e.weightChangeKg)}</p>
+          <p className="mt-1 text-[11px] text-neutral-500">
+            {b.weight} · {b.weightUnit}
+          </p>
+        </div>
+      </div>
+      <p className="text-xs text-neutral-500">{b.how}</p>
     </div>
   )
 }

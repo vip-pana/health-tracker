@@ -227,6 +227,11 @@ export const en: Messages = {
         body: 'Your active program and meal plan show which week you are in and how long to follow them; in their last week Today reminds you too. When they end you can extend them by 2 weeks or ask the coach for a new one, who now says how many weeks to follow a plan. Earlier programs and plans show when you used them.',
         action: 'Go to programs',
       },
+      nutritionInsights: {
+        title: 'What your diary says',
+        body: 'History now swipes: besides the week, the last 4 weeks tell you how much more you eat on weekends, which meal leaves the plan most often and on how many days you reach your protein. In Progress, with 3 weeks of diary and 2 weigh-ins a week, you see how much you really burn.',
+        action: 'Go to History',
+      },
     },
   },
   reminders: {

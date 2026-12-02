@@ -6,6 +6,7 @@ import { db } from '../db/client'
 import { bodyMeasurements, bodyWeights, diaryDays, diaryEntries, exercises, workoutSessions, workoutSets } from '../db/schema'
 import { currentWeight, profileSnapshot, serverToday } from '../profile'
 import { activeProgramId, loadProgram } from '../training'
+import { realExpenditure } from '../insights'
 import { addDays } from '../../shared/nutrition'
 import { onTarget, slopePerDay, towardTarget } from '../../shared/stats'
 import { oneRepMax } from '../../shared/training'
@@ -136,6 +137,7 @@ export function progressSummary(today = serverToday()) {
     measures,
     consistency: { loggedDays: days.length, onTargetDays, sessions, plannedSessions: plannedPerWeek * 4 },
     strength,
+    expenditure: realExpenditure(today),
   }
 }
 
