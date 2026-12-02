@@ -127,6 +127,7 @@ export const FOODS: Food[] = [
     f('trota', 'Trota', 119, 20, 0, 3.5),
     f('polpo', 'Polpo', 57, 10.6, 1.4, 1),
     f('calamari', 'Calamari', 68, 12.6, 0.6, 1.7),
+    f('seppie', 'Seppie', 72, 14, 0.7, 1.5),
     f('cozze', 'Cozze (sgusciate)', 84, 11.7, 3.4, 2.7),
     f('sardine', 'Sardine e alici', 129, 20, 1.5, 4.5),
     f('pesce-spada', 'Pesce spada', 109, 17, 1, 4.2),
@@ -226,6 +227,8 @@ export const FOODS: Food[] = [
     f('minestrone', 'Minestrone di verdure (surgelato)', 35, 2, 6, 0.3),
     f('cavoletti', 'Cavoletti di Bruxelles', 43, 3.4, 9, 0.3, { months: m(10, 3) }),
     f('cicoria', 'Cicoria', 23, 1.7, 4.7, 0.3, { months: m(10, 4) }),
+    f('cime-di-rapa', 'Cime di rapa (broccoletti)', 22, 2.9, 2, 0.3, { months: m(10, 4) }),
+    f('rape', 'Rape', 18, 1, 3.8, 0.1, { months: m(10, 3) }),
     f('ravanelli', 'Ravanelli', 16, 0.7, 3.4, 0.1, { months: m(4, 9) }),
     f('cavolo-cappuccio', 'Cavolo cappuccio', 25, 1.3, 6, 0.1),
     f('bietole', 'Bietole', 19, 1.8, 3.7, 0.2),
@@ -233,6 +236,10 @@ export const FOODS: Food[] = [
     f('barbabietole', 'Barbabietole (cotte)', 44, 1.7, 10, 0.2),
     f('mais', 'Mais dolce in scatola', 86, 3, 16, 1.2),
     f('verdura-stagione', 'Verdura di stagione', 25, 1.6, 4.5, 0.3, { generic: true }),
+    // Written in nutritionists' plans, never put in a plan by the coach.
+    f('caffe', 'Caffè (senza zucchero)', 2, 0.1, 0.3, 0, { generic: true }),
+    f('te', 'Tè o tisana (senza zucchero)', 1, 0, 0.2, 0, { generic: true }),
+    f('sale', 'Sale', 0, 0, 0, 0, { generic: true }),
   ]),
   // Extras
   ...aisle('Altro', [
