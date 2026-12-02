@@ -67,6 +67,30 @@ describe('exercise names', () => {
     ['Step-up monopodalico 3x10', 'Step-up'],
     ['RDL 3x10', 'Stacco rumeno'],
     ['Pressa 45° 4x12', 'Leg press'],
+    ['Front squat 4x5', 'Front squat'],
+    ['Hack squat 4x10', 'Hack squat'],
+    ['Stacco sumo 3x5', 'Stacco sumo'],
+    ['Good morning 3x10', 'Good morning con bilanciere'],
+    ['Hyperextension 3x15', 'Iperestensioni'],
+    ['Panca declinata 3x10', 'Panca declinata con bilanciere'],
+    ['Panca presa stretta 3x8', 'Panca presa stretta'],
+    ['T-bar row 4x10', 'Rematore T-bar'],
+    ['Pullover manubrio 3x12', 'Pullover con manubrio'],
+    ['Pullover ai cavi 3x15', 'Pulldown a braccia tese'],
+    ['Scrollate man. 3x15', 'Scrollate con manubri'],
+    ['Arnold press 3x10', 'Arnold press'],
+    ['Tirate al mento 3x12', 'Tirate al mento'],
+    ['Alzate laterali ai cavi 3x15', 'Alzate laterali ai cavi'],
+    ['Curl panca Scott 3x10', 'Curl alla panca Scott'],
+    ['French press bil. EZ 3x10', 'French press con bilanciere EZ'],
+    ['Skull crusher 3x10', 'French press con bilanciere EZ'],
+    ['Pallof press 3x10', 'Pallof press'],
+    ['Farmer walk 3x40m', 'Farmer walk'],
+    ['Ab wheel 3x8', 'Ab wheel'],
+    ['Leg raise 3x15', 'Sollevamento gambe a terra'],
+    ['Leg raise alla sbarra 3x10', 'Sollevamento gambe alla sbarra'],
+    ['Panca multipower 4x8', 'Panca piana al multipower'],
+    ['Rematore alla macchina 3x12', 'Rematore alla macchina'],
   ]
   test.each(more)('%s → %s', (line, name) => expect(found(line)).toBe(name))
 
@@ -95,7 +119,7 @@ describe('exercise names', () => {
     expect(same('Curl concentrato con manubrio')).toBe('Curl concentrato')
     // More specific than anything in the catalog: stays new.
     expect(same('Curl concentrato su panca Scott', 'curl panca scott')).toBeNull()
-    expect(same('Rematore T-bar')).toBeNull()
+    expect(same('Sissy squat')).toBeNull()
   })
 
   test('search finds other names too', () => {

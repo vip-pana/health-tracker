@@ -175,6 +175,11 @@ export const it = {
         body: 'Porta nell’app la scheda del tuo personal trainer senza ricopiarla: da un PDF, da una foto o incollando il testo. Il coach la trascrive com’è e ti chiede se l’ha capita bene. Riconosce le abbreviazioni dei PT (man., bil., p.30°, mtp…) e i nomi in inglese, e il catalogo ora ha 100 esercizi: macchine, cavi, curl, addome e cardio in palestra. Se l’avevi già provata, riprova.',
         action: 'Importa la scheda',
       },
+      moreExercises: {
+        title: 'Più esercizi',
+        body: 'Nel catalogo ci sono 22 esercizi in più, con foto e consigli: front squat, hack squat, stacco sumo, panca declinata e presa stretta, rematore T-bar e alla macchina, pullover, scrollate, Arnold press, tirate al mento, curl alla panca Scott, French press con EZ, ab wheel, Pallof press, farmer walk e altri. Li puoi mettere nelle tue schede, e il coach li usa quando ti prepara o ti importa una scheda.',
+        action: 'Vai alle schede',
+      },
     },
   },
   reminders: {

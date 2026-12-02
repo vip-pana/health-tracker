@@ -167,6 +167,11 @@ export const en: Messages = {
         body: 'Bring your personal trainer’s program into the app without copying it out: from a PDF, a photo or pasted text. The coach copies it as it is and asks you whether it got it right. It understands trainers’ shorthand (man., bil., p.30°, mtp…) and English names, and the catalog now has 100 exercises: machines, cables, curls, core and gym cardio. If you tried it before, try again.',
         action: 'Import the program',
       },
+      moreExercises: {
+        title: 'More exercises',
+        body: 'The catalog has 22 more exercises, with photos and tips: front squat, hack squat, sumo deadlift, decline and close-grip bench press, T-bar and machine rows, pullover, shrugs, Arnold press, upright rows, preacher curls, EZ-bar skull crushers, ab wheel, Pallof press, farmer’s walk and more. You can add them to your programs, and the coach uses them when it builds or imports one.',
+        action: 'Go to programs',
+      },
     },
   },
   reminders: {
