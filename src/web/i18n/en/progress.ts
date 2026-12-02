@@ -3,7 +3,25 @@ import type { progress as It } from '../it/progress'
 // English texts of the progress area: the same keys as it/progress.ts.
 export const progress: typeof It = {
   title: 'Progress',
-  tabs: { goal: 'Goal', body: 'Body', consistency: 'Consistency' },
+  tabs: { goal: 'Goal', body: 'Body', consistency: 'Consistency', burn: 'Burn' },
+  burn: {
+    kicker: 'Real burn · last 4 weeks',
+    perDay: 'kcal a day',
+    formula: (kcal: number) => `The formula said ${kcal}`,
+    more: (kcal: number) => `: you burn about ${kcal} kcal more.`,
+    less: (kcal: number) => `: you burn about ${kcal} kcal less.`,
+    same: ': spot on.',
+    eaten: 'Eaten',
+    eatenUnit: 'kcal a day',
+    weight: 'Weight',
+    weightUnit: 'kg in 4 weeks',
+    how: 'Estimated from the kcal of complete days and how your weight changed. The coach sees it in the review: it never changes your target on its own.',
+    waiting: 'To estimate it, 3 weeks of complete diary and 2 weigh-ins a week are needed.',
+    missingDays: (n: number) => (n === 1 ? '1 complete day' : `${n} complete days`),
+    missingWeighIns: (n: number) => (n === 1 ? '1 weigh-in' : `${n} weigh-ins`),
+    stillNeeded: (what: string) => `Still missing: ${what}.`,
+    and: ' and ',
+  },
   coachReview: 'Review with the coach →',
   noWeight: {
     before: 'Log your weight with ',

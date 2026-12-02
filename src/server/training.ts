@@ -6,6 +6,22 @@ import type { Tx } from './db/client'
 import { weekdayOf } from '../shared/nutrition'
 import { setReps } from '../shared/training'
 import { uid } from './auth/user'
+import { serverToday } from './profile'
+
+/*
+  Makes a program the active one: the one active until now ends today (activeUntil), the new one starts
+  today (activeSince). Activating the program already active changes nothing, so its weeks keep counting.
+*/
+export function activateProgram(tx: Tx, id: number, today = serverToday()) {
+  tx.update(trainingPrograms)
+    .set({ isActive: false, activeUntil: today })
+    .where(and(eq(trainingPrograms.userId, uid()), eq(trainingPrograms.isActive, true), ne(trainingPrograms.id, id)))
+    .run()
+  tx.update(trainingPrograms)
+    .set({ isActive: true, activeSince: today, activeUntil: null })
+    .where(and(eq(trainingPrograms.userId, uid()), eq(trainingPrograms.id, id), eq(trainingPrograms.isActive, false)))
+    .run()
+}
 
 const posInt = z.number().int().positive()
 const optNum = z.number().min(0).nullish()
@@ -120,15 +136,15 @@ export function createProgram(input: ProgramInput, source: 'manuale' | 'ai' | 'p
       .where(and(eq(trainingPrograms.userId, uid()), eq(trainingPrograms.isActive, true)))
       .get()
     const makeActive = activate ?? !hasActive
-    if (makeActive) tx.update(trainingPrograms).set({ isActive: false }).where(eq(trainingPrograms.userId, uid())).run()
     const { days, ...rest } = input
     const row = tx
       .insert(trainingPrograms)
-      .values({ ...rest, userId: uid(), source, isActive: makeActive })
+      .values({ ...rest, userId: uid(), source })
       .returning()
       .get()
+    if (makeActive) activateProgram(tx, row.id)
     writeDays(tx, row.id, days)
-    return row
+    return makeActive ? { ...row, isActive: true, activeSince: serverToday() } : row
   })
 }
 

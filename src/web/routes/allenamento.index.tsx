@@ -3,6 +3,7 @@ import { ask } from '@/web/components/Confirm'
 import { routinesFor } from '@/shared/routines'
 import { routineMinutes } from '@/web/components/RoutineCard'
 import { Link, createFileRoute, useNavigate } from '@tanstack/react-router'
+import { DurationNotice } from '@/web/components/ActiveDuration'
 import { useState } from 'react'
 import { useFadeBelow } from '@/web/lib/fade'
 import { useSwipe } from '@/web/lib/swipe'
@@ -75,7 +76,20 @@ function TrainingHome() {
       ) : !program ? (
         <NoProgram />
       ) : (
-        <Plan data={data} date={date} />
+        <>
+          {/* The program in its last week or over: one line to it. */}
+          <DurationNotice
+            since={program.program.activeSince}
+            weeks={program.program.weeks}
+            feminine
+            link={(children, className) => (
+              <Link to="/allenamento/schede/$id" params={{ id: String(program.program.id) }} className={className}>
+                {children}
+              </Link>
+            )}
+          />
+          <Plan data={data} date={date} />
+        </>
       )}
     </Screen>
   )

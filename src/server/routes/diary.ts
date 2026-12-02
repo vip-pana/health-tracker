@@ -5,6 +5,7 @@ import { and, asc, eq, gte, inArray, lte, sql } from 'drizzle-orm'
 import { db } from '../db/client'
 import { bodyWeights, diaryDays, diaryEntries, mealOptions, products } from '../db/schema'
 import { activePlan, loadPlan } from '../plans'
+import { nutritionInsights } from '../insights'
 import { profileSnapshot } from '../profile'
 import { targetFor, touchDay } from '../diary'
 import { MEAL_SLOTS, macrosFor, weekdayOf, type DayType } from '../../shared/nutrition'
@@ -64,6 +65,8 @@ const entriesOf = (date: string) =>
     .map(({ entry, product }) => ({ ...entry, product: product?.baseUnit ? product : null }))
 
 export const diaryRoutes = new Hono()
+  // The last 4 weeks in three answers (weekends, meals off plan, protein), for Storico.
+  .get('/insights', (c) => c.json(nutritionInsights()))
   // Per-day totals vs target for a date range (inclusive). Days with nothing logged are left out.
   .get('/history', zValidator('query', z.object({ from: isoDate, to: isoDate })), (c) => {
     const { from, to } = c.req.valid('query')

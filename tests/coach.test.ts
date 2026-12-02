@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, spyOn, test } from 'bun:test'
 import { eq } from 'drizzle-orm'
 import { app } from '@/server/app'
+import { serverToday } from '@/server/profile'
 import { db } from '@/server/db/client'
 import { aiProposals, bodyWeights, coachMessages, exercises, mealOptions, plans, products, trainingPrograms, userProfile } from '@/server/db/schema'
 import { extractJson } from '@/server/coach/llm'
@@ -346,6 +347,7 @@ describe('coach', () => {
       explanation: 'ok',
       plan: {
         name: 'Dal coach',
+        weeks: 6,
         slots: ['pranzo', 'cena'],
         options: [
           {
@@ -382,7 +384,8 @@ describe('coach', () => {
 
     const approved = (await (await app.request(`/api/coach/proposals/${id}/approve`, { method: 'POST' })).json()) as { appliedId: number }
     const plan = db.select().from(plans).where(eq(plans.id, approved.appliedId)).get()!
-    expect(plan).toMatchObject({ name: 'Dal coach', isActive: true })
+    // The coach says how long to follow it; it starts today.
+    expect(plan).toMatchObject({ name: 'Dal coach', isActive: true, weeks: 6, activeSince: serverToday() })
     // The preparation travels with the dish into the plan.
     expect(db.select().from(mealOptions).where(eq(mealOptions.name, 'A')).get()!.prep).toBe('Cuoci la pasta.\nRosola il pollo.')
     // Foods become products on approval: an existing product with the same name is reused…

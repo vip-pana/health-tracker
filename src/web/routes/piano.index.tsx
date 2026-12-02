@@ -1,6 +1,7 @@
 import { Link, createFileRoute, useNavigate } from '@tanstack/react-router'
 import { useState } from 'react'
 import { IconPlus, IconSparkle } from '@/web/components/icons'
+import { ActiveDuration, usedRange } from '@/web/components/ActiveDuration'
 import { PlanForm } from '@/web/components/PlanForm'
 import { Sheet } from '@/web/components/Sheet'
 import { Skeleton, SkeletonGroup } from '@/web/components/ui'
@@ -115,6 +116,7 @@ function ActiveCard({ full, summary }: { full: FullPlan; summary?: PlanSummary }
         <p className="font-display text-3xl leading-none font-extrabold uppercase">{plan.name}</p>
         {summary && <p className="mt-1 text-xs text-neutral-500">{facts(summary)}</p>}
       </div>
+      <ActiveDuration since={plan.activeSince} weeks={plan.weeks} feminine={false} />
       <ul className="divide-y divide-neutral-200">
         {slots.map(({ slot, options }) => {
           const kcal = options.map((o) => Math.round(o.totals.kcal))
@@ -154,7 +156,7 @@ function OthersCard({ plans, title }: { plans: PlanSummary[]; title: string }) {
             {/* The whole row opens the plan, not only its text. */}
             <Link to="/piano/$planId" params={{ planId: String(p.id) }} className="min-w-0 flex-1 py-2.5 transition active:opacity-60">
               <span className="block text-sm font-semibold text-neutral-900">{p.name}</span>
-              <span className="block text-xs text-neutral-500">{facts(p)}</span>
+              <span className="block text-xs text-neutral-500">{[usedRange(p.activeSince, p.activeUntil), facts(p)].filter(Boolean).join(' · ')}</span>
             </Link>
             <button
               type="button"

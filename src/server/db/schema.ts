@@ -59,6 +59,11 @@ export const plans = sqliteTable('plans', {
   name: text('name').notNull(),
   // At most one active plan per user, enforced by the API.
   isActive: integer('is_active', { mode: 'boolean' }).notNull().default(false),
+  // How many weeks to follow it before changing it (set by the coach, changeable); null = no end.
+  weeks: integer('weeks'),
+  // Local days (YYYY-MM-DD) it was last made active and stopped being active: its end is activeSince + weeks.
+  activeSince: text('active_since'),
+  activeUntil: text('active_until'),
   ...timestamps(),
 })
 
@@ -258,6 +263,9 @@ export const trainingPrograms = sqliteTable('training_programs', {
     .notNull()
     .default('manuale'),
   isActive: integer('is_active', { mode: 'boolean' }).notNull().default(false),
+  // Local days (YYYY-MM-DD) it was last made active and stopped being active: its end is activeSince + weeks.
+  activeSince: text('active_since'),
+  activeUntil: text('active_until'),
   ...timestamps(),
 })
 

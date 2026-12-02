@@ -1,4 +1,5 @@
 import { Link, createFileRoute, useNavigate } from '@tanstack/react-router'
+import { DurationNotice } from '@/web/components/ActiveDuration'
 import { useState } from 'react'
 import { MealCard } from '@/web/components/MealCard'
 import { Arrow, CenterHeader, OneScreen, OneScreenSkeleton } from '@/web/components/OneScreen'
@@ -75,8 +76,22 @@ function Day({ day }: { day: DayView }) {
   // Today only: the meal of the current hour is marked in the list.
   const likely = day.date === todayISO() ? slotAt(new Date().getHours()) : null
 
+  const plan = day.plan?.plan
   return (
     <>
+      {/* The plan in its last week or over: one line to its page, today only. */}
+      {plan && day.date === todayISO() && (
+        <DurationNotice
+          since={plan.activeSince}
+          weeks={plan.weeks}
+          feminine={false}
+          link={(children, className) => (
+            <Link to="/piano/$planId" params={{ planId: String(plan.id) }} className={className}>
+              {children}
+            </Link>
+          )}
+        />
+      )}
       {target ? (
         // Compact on purpose: the meals below are what the page is for.
         <div className="shrink-0 space-y-3 rounded-3xl bg-neutral-50 p-4">

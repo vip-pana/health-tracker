@@ -186,6 +186,10 @@ export function programToInput(full: FullProgram): ProgramInput {
 
 export const useActivateProgram = () => useTrainingMutation(async (programId: number) => unwrap(await t.programs[':id'].activate.$post(id(programId))))
 
+// How many weeks the program lasts ("+2 settimane", "Imposta la durata").
+export const useSetProgramWeeks = (programId: number) =>
+  useTrainingMutation(async (weeks: number | null) => unwrap(await t.programs[':id'].weeks.$put({ ...id(programId), json: { weeks } })))
+
 export const useDeleteProgram = () => useTrainingMutation(async (programId: number) => unwrap(await t.programs[':id'].$delete(id(programId))))
 
 // Session changes go through lib/offline.ts: made here at once, sent when the server answers. They

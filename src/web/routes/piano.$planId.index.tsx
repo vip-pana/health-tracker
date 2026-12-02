@@ -1,9 +1,10 @@
 import { Link, createFileRoute, useNavigate } from '@tanstack/react-router'
 import { useState, type ReactNode } from 'react'
 import { FoodsLine } from '@/web/components/OptionItems'
+import { ActiveDuration, WeeksSheet } from '@/web/components/ActiveDuration'
 import { PlanForm } from '@/web/components/PlanForm'
 import { ActionMenu, Button, MACRO_BG, MacroBar } from '@/web/components/ui'
-import { IconList, IconPencil, IconTrash } from '@/web/components/icons'
+import { IconClock, IconList, IconPencil, IconTrash } from '@/web/components/icons'
 import { MEAL_SLOTS, sumMacros, weekdayOf, type Macros, type MealSlot } from '@/shared/nutrition'
 import { OneScreen, OneScreenSkeleton } from '@/web/components/OneScreen'
 import { Sheet } from '@/web/components/Sheet'
@@ -185,6 +186,9 @@ function Overview({ full, week, today, target, onDay }: { full: FullPlan; week: 
   const remove = useDeletePlan()
   const activate = useActivatePlan()
   const [renaming, setRenaming] = useState(false)
+  const [settingWeeks, setSettingWeeks] = useState(false)
+  const save = useSavePlan(plan.id)
+  const setWeeks = (weeks: number) => save.mutate({ name: plan.name, weeks }, { onSuccess: () => setSettingWeeks(false) })
   const [body, fade] = useFadeBelow<HTMLDivElement>(`plan-${plan.id}`)
   const avg = (key: keyof Macros) => week.reduce((n, d) => n + d.totals[key], 0) / 7
   const options = slots.reduce((n, s) => n + s.options.length, 0)
@@ -219,6 +223,7 @@ function Overview({ full, week, today, target, onDay }: { full: FullPlan; week: 
           label={w.manage}
           items={[
             { label: w.rename, icon: <IconPencil />, onSelect: () => setRenaming(true) },
+            { label: t.duration.setWeeks, icon: <IconClock />, onSelect: () => setSettingWeeks(true) },
             {
               label: w.delete,
               icon: <IconTrash />,
@@ -234,6 +239,21 @@ function Overview({ full, week, today, target, onDay }: { full: FullPlan; week: 
           ]}
         />
       </div>
+      {plan.isActive && (
+        <div className="shrink-0">
+          <ActiveDuration
+            since={plan.activeSince}
+            weeks={plan.weeks}
+            feminine={false}
+            actions={{
+              onExtend: () => setWeeks((plan.weeks ?? 0) + 2),
+              onSetWeeks: () => setSettingWeeks(true),
+              coachText: t.duration.askPlan,
+              busy: save.isPending,
+            }}
+          />
+        </div>
+      )}
       {target && (
         <div className="grid shrink-0 grid-cols-3 gap-3">
           <MacroBar label={t.nutrition.macros.protein} color={MACRO_BG.protein} value={avg('protein')} target={target.protein} />
@@ -273,6 +293,7 @@ function Overview({ full, week, today, target, onDay }: { full: FullPlan; week: 
           {t.nutrition.plans.makeActive}
         </Button>
       )}
+      {settingWeeks && <WeeksSheet current={plan.weeks} feminine={false} onPick={setWeeks} onClose={() => setSettingWeeks(false)} />}
       {renaming && (
         <Sheet title={w.rename} onClose={() => setRenaming(false)}>
           <RenamePlan full={full} onDone={() => setRenaming(false)} />

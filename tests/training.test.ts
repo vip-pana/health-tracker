@@ -2,7 +2,7 @@ import { afterEach, describe, expect, test } from 'bun:test'
 import { app } from '@/server/app'
 import { db } from '@/server/db/client'
 import { bodyWeights, diaryDays, exercises, plans, trainingPrograms, userProfile, workoutSessions } from '@/server/db/schema'
-import { profileSnapshot } from '@/server/profile'
+import { profileSnapshot, serverToday } from '@/server/profile'
 import { seedExercises } from '@/server/exercise-seed'
 import {
   estimateMinutes,
@@ -445,6 +445,25 @@ describe('training API', () => {
       expect.objectContaining({ name: 'B', weekday: 4, exercises: 0 }),
     ])
     expect(list.find((p) => p.id === first.id)!.days).toEqual([expect.objectContaining({ name: 'X', exercises: 1 })])
+  })
+
+  test('activating a program dates it: the new one starts today, the old one ends today; weeks change alone', async () => {
+    const squat = exId('Squat con bilanciere')
+    const day = [{ name: 'A', exercises: [{ exerciseId: squat, sets: 3, repsMin: 5, repsMax: 8 }] }]
+    const old = await json<{ id: number; activeSince: string | null }>(req('POST', '/training/programs', { name: 'Vecchia', weeks: 8, days: day }))
+    const today = serverToday()
+    expect(old.activeSince).toBe(today)
+    const next = await json<{ id: number; activeSince: string | null }>(req('POST', '/training/programs', { name: 'Nuova', days: day }))
+    expect(next.activeSince).toBeNull()
+    await req('POST', `/training/programs/${next.id}/activate`)
+    type Row = { id: number; isActive: boolean; activeSince: string | null; activeUntil: string | null; weeks: number | null }
+    const rows = await json<Row[]>(req('GET', '/training/programs'))
+    expect(rows.find((p) => p.id === next.id)).toMatchObject({ isActive: true, activeSince: today, activeUntil: null })
+    expect(rows.find((p) => p.id === old.id)).toMatchObject({ isActive: false, activeSince: today, activeUntil: today })
+
+    expect((await req('PUT', `/training/programs/${next.id}/weeks`, { weeks: 10 })).status).toBe(200)
+    const after = await json<Row[]>(req('GET', '/training/programs'))
+    expect(after.find((p) => p.id === next.id)).toMatchObject({ weeks: 10, isActive: true, activeSince: today })
   })
 
   test('today: each program day carries how it was done last time (version and place)', async () => {

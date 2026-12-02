@@ -2,7 +2,26 @@
 export const progress = {
   // The Progressi page (progressi.index.tsx).
   title: 'Andamento',
-  tabs: { goal: 'Obiettivo', body: 'Corpo', consistency: 'Costanza' },
+  tabs: { goal: 'Obiettivo', body: 'Corpo', consistency: 'Costanza', burn: 'Consumo' },
+  // What you really burn, from the diary and the weight (only with enough of both).
+  burn: {
+    kicker: 'Consumo reale · ultime 4 settimane',
+    perDay: 'kcal al giorno',
+    formula: (kcal: number) => `La formula diceva ${kcal}`,
+    more: (kcal: number) => `: consumi circa ${kcal} kcal in più.`,
+    less: (kcal: number) => `: consumi circa ${kcal} kcal in meno.`,
+    same: ': ci siamo.',
+    eaten: 'Mangiate',
+    eatenUnit: 'kcal al giorno',
+    weight: 'Peso',
+    weightUnit: 'kg in 4 settimane',
+    how: 'Stima dalle kcal dei giorni completi e da come è cambiato il peso. Il coach la vede nella revisione: non cambia l’obiettivo da solo.',
+    waiting: 'Per stimarlo servono 3 settimane di diario completo e 2 pesate a settimana.',
+    missingDays: (n: number) => (n === 1 ? '1 giorno completo' : `${n} giorni completi`),
+    missingWeighIns: (n: number) => (n === 1 ? '1 pesata' : `${n} pesate`),
+    stillNeeded: (what: string) => `Mancano ancora ${what}.`,
+    and: ' e ',
+  },
   coachReview: 'Revisione con il coach →',
   noWeight: {
     before: 'Registra il peso con ',
