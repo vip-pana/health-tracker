@@ -29,7 +29,9 @@ export default tseslint.config(
   {
     // The server image runs the sources with no tsconfig.json: the "@/" alias does not resolve there (1.44.0 did not start).
     files: ['src/server/**/*.ts', 'src/shared/**/*.ts'],
-    rules: { 'no-restricted-imports': ['error', { patterns: [{ group: ['@/*'], message: 'Use a relative import: the server image has no tsconfig paths.' }] }] },
+    rules: {
+      'no-restricted-imports': ['error', { patterns: [{ group: ['@/*'], message: 'Use a relative import: the server image has no tsconfig paths.' }] }],
+    },
   },
   {
     rules: {
