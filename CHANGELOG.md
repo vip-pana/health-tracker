@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.44.1](https://github.com/vip-pana/health-tracker/compare/v1.44.0...v1.44.1) (2026-12-02)
+
+
+### Bug Fixes
+
+* server starts again (relative imports; 1.44.0 rolled back) ([#133](https://github.com/vip-pana/health-tracker/issues/133)) ([3e30f71](https://github.com/vip-pana/health-tracker/commit/3e30f711e46bac8449060a4e2c1f8761b28e3acf))
+
 ## [1.44.0](https://github.com/vip-pana/health-tracker/compare/v1.43.0...v1.44.0) (2026-12-02)
 
 
