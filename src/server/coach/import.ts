@@ -8,8 +8,8 @@ import type { ChatMessage } from './llm'
 import { askForDraft, startInBackground } from './generation'
 import { coachText, replyLanguage, type Problem } from './texts'
 import type { TrainingDraft } from './training'
-import { findExercise, nameScore, nameTokens, refines, sameExercise } from '@/shared/exercise-names'
-import { setReps } from '@/shared/training'
+import { findExercise, nameScore, nameTokens, refines, sameExercise } from '../../shared/exercise-names'
+import { setReps } from '../../shared/training'
 
 /*
   A program someone else wrote (the person's trainer), read from the text of a PDF on the phone and

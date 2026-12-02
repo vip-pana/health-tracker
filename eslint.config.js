@@ -27,6 +27,11 @@ export default tseslint.config(
     languageOptions: { globals: { ...globals.node, Bun: 'readonly' } },
   },
   {
+    // The server image runs the sources with no tsconfig.json: the "@/" alias does not resolve there (1.44.0 did not start).
+    files: ['src/server/**/*.ts', 'src/shared/**/*.ts'],
+    rules: { 'no-restricted-imports': ['error', { patterns: [{ group: ['@/*'], message: 'Use a relative import: the server image has no tsconfig paths.' }] }] },
+  },
+  {
     rules: {
       '@typescript-eslint/no-unused-vars': ['error', { argsIgnorePattern: '^_', varsIgnorePattern: '^_', destructuredArrayIgnorePattern: '^_' }],
     },
