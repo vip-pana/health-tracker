@@ -26,6 +26,11 @@ const it = {
   importAction: 'Importa la scheda del PT',
   importStarted: 'Copio la scheda del tuo PT: quando è pronta controlla che l’abbia capita bene.',
   importCorrection: (text: string) => `Correggi la scheda: ${text}`,
+  planImportAction: 'Importa il piano del nutrizionista',
+  planImportStarted: 'Copio il piano del tuo nutrizionista: quando è pronto controlla che l’abbia capito bene.',
+  planImportCorrection: (text: string) => `Correggi il piano: ${text}`,
+  estimatedFood: 'Non è tra gli alimenti che conosco: i valori sono stimati.',
+  dietitianNote: (date: string, kcal: number) => `Piano del nutrizionista importato il ${date}: ${sign(kcal)} kcal`,
   // In an imported row's notes: the reps are one side's, on an exercise the app does not count per side.
   importPerSide: 'per lato',
   suggestion: (kind: string, request: string) => `Proposta: ${kind} (${request}).`,
@@ -60,6 +65,8 @@ const it = {
     tooLong: (day: string, level: string, min: number, budget: number) => `**${day}** ${level}: circa **${min} min**, oltre i ${budget} previsti.`,
     notNested: (day: string, a: number, b: number, c: number) => `**${day}**: una versione più lunga dura meno di una più corta (${a}/${b}/${c} min).`,
     importEmptyDay: 'Un giorno della scheda è rimasto senza esercizi.',
+    planSchedule: 'Alcuni giorni del piano indicavano un pasto che non c’è e sono stati tolti.',
+    planEmptyOption: 'Un pasto del piano è rimasto senza alimenti.',
   },
   avgDayOff: (kcal: number, target: number) => `In media una giornata vale **${kcal} kcal** contro ${target} di target.`,
   // Version names inside a sentence ("medio").
@@ -96,6 +103,7 @@ const it = {
     badEstimate: 'Stima non valida dal modello: riprova',
     generic: 'Qualcosa è andato storto: riprova',
     noProgramInImages: 'Nelle foto non ho trovato una scheda di allenamento leggibile: prova con una foto più nitida, dritta e con tutta la pagina.',
+    noPlanInImages: 'Nelle foto non ho trovato un piano alimentare leggibile: prova con una foto più nitida, dritta e con tutta la pagina.',
   },
 }
 
@@ -106,6 +114,11 @@ const en: typeof it = {
   importAction: 'Import my trainer’s program',
   importStarted: 'I am copying your trainer’s program: when it is ready, check that I got it right.',
   importCorrection: (text) => `Fix the program: ${text}`,
+  planImportAction: 'Import my nutritionist’s meal plan',
+  planImportStarted: 'I am copying your nutritionist’s meal plan: when it is ready, check that I got it right.',
+  planImportCorrection: (text) => `Fix the meal plan: ${text}`,
+  estimatedFood: 'Not one of the foods I know: its values are estimated.',
+  dietitianNote: (date, kcal) => `Nutritionist’s plan imported on ${date}: ${sign(kcal)} kcal`,
   importPerSide: 'per side',
   suggestion: (kind, request) => `Suggestion: ${kind} (${request}).`,
   swaps: (list) => `Changes offered for today: ${list}.`,
@@ -135,6 +148,8 @@ const en: typeof it = {
     tooLong: (day, level, min, budget) => `**${day}** ${level}: about **${min} min**, over the ${budget} planned.`,
     notNested: (day, a, b, c) => `**${day}**: a longer version is shorter than a shorter one (${a}/${b}/${c} min).`,
     importEmptyDay: 'A day of the program was left with no exercises.',
+    planSchedule: 'Some days of the plan pointed to a meal that is not there and were removed.',
+    planEmptyOption: 'A meal of the plan was left with no foods.',
   },
   avgDayOff: (kcal, target) => `On average a day comes to **${kcal} kcal** against a target of ${target}.`,
   levels: { 1: 'short', 2: 'medium', 3: 'long' },
@@ -167,6 +182,7 @@ const en: typeof it = {
     badEstimate: 'Invalid estimate from the model: try again',
     generic: 'Something went wrong: try again',
     noProgramInImages: 'I could not find a readable training program in the photos: try a sharper, straight photo with the whole page.',
+    noPlanInImages: 'I could not find a readable meal plan in the photos: try a sharper, straight photo with the whole page.',
   },
 }
 

@@ -4,7 +4,7 @@ import { Link, createFileRoute, useRouter } from '@tanstack/react-router'
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react'
 import { IconArrowUp, IconBack, IconCompose, IconHistory, IconMic, IconPlus, IconStop } from '@/web/components/icons'
 import { Sheet } from '@/web/components/Sheet'
-import { WAITS, Waiting } from '@/web/components/Waiting'
+import { WAITS, Waiting, waitFor } from '@/web/components/Waiting'
 import { useVisibleViewport } from '@/web/lib/viewport'
 import { stopListening } from '@/web/lib/voice'
 import { streaming, useVoiceTurns } from '@/web/lib/voice-turns'
@@ -442,7 +442,7 @@ function ReviewDraftsCard({ drafts }: { drafts: NonNullable<ChatMessage['proposa
       </div>
       {first && (
         <div className="mt-2">
-          <Waiting {...(running.length > 1 ? WAITS.revisione : WAITS[first.kind])} startedAt={first.createdAt} compact />
+          <Waiting {...(running.length > 1 ? WAITS.revisione : waitFor(first))} startedAt={first.createdAt} compact />
         </div>
       )}
     </li>
@@ -461,13 +461,15 @@ function ProposalCard({ p }: { p: NonNullable<ChatMessage['proposal']> }) {
         <span className="font-semibold">
           {KIND_LABELS[p.kind]}
           {p.origin === 'revisione' && <span className="font-normal text-neutral-500"> · {t.coach.review}</span>}
-          {p.origin === 'importazione' && <span className="font-normal text-neutral-500"> · {t.coach.fromPdf}</span>}
+          {p.origin === 'importazione' && (
+            <span className="font-normal text-neutral-500"> · {p.kind === 'piano_alimentare' ? t.coach.fromDietitian : t.coach.fromPdf}</span>
+          )}
         </span>
         <DraftStatus status={p.status} />
       </Link>
       {p.status === 'in_corso' && (
         <div className="mt-2">
-          <Waiting {...WAITS[p.origin === 'importazione' ? 'importazione' : p.kind]} startedAt={p.createdAt} compact />
+          <Waiting {...waitFor(p)} startedAt={p.createdAt} compact />
         </div>
       )}
       {p.status === 'errore' && <RetryLine id={p.id} error={p.error} />}
@@ -530,7 +532,7 @@ function ProposalsSheet({ onClose }: { onClose: () => void }) {
                 <span className="min-w-0">
                   <b className="font-medium text-neutral-900">{KIND_LABELS[p.kind]}</b>
                   {p.origin === 'revisione' && <span> · {t.coach.review}</span>}
-                  {p.origin === 'importazione' && <span> · {t.coach.fromPdf}</span>}
+                  {p.origin === 'importazione' && <span> · {p.kind === 'piano_alimentare' ? t.coach.fromDietitian : t.coach.fromPdf}</span>}
                   <span className="block truncate text-xs text-neutral-400">
                     {when.format(new Date(p.createdAt))}
                     {p.request ? ` · ${p.request}` : ''}

@@ -232,6 +232,10 @@ export const it = {
         title: 'Quando cambiare scheda e piano',
         body: 'Vedi a che settimana sei e fino a quando seguirli; nell’ultima te lo ricorda Oggi.',
       },
+      dietitianPlan: {
+        title: 'Il piano del tuo nutrizionista',
+        body: 'Importalo in Piani da PDF, foto o testo: il coach lo copia com’è e lo controlli prima di salvarlo.',
+      },
       nutritionInsights: {
         title: 'Cosa dice il tuo diario',
         body: 'Lo Storico mostra weekend, pasti fuori piano e proteine; Andamento quanto consumi davvero.',

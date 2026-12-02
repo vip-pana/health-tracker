@@ -12,6 +12,7 @@ import { reviewFacts, type ReviewFacts } from './review'
 import { applyTraining, programToEdit, trainingSystem, trainingOutput, validateTraining, type TrainingDraft } from './training'
 import { uid } from '../auth/user'
 import { applyImport, correctImport, type ImportDraft } from './import'
+import { correctPlanImport } from './plan-import'
 import { coachText, replyLanguage } from './texts'
 
 export type ProposalKind = AiProposal['kind']
@@ -134,7 +135,7 @@ export function startProposal(kind: ProposalKind, request: string | null, origin
  */
 export function retryProposal(p: AiProposal) {
   // An import is asked again with its own conversation (the PDF text is in it).
-  if (p.origin === 'importazione') return correctImport(p, null)
+  if (p.origin === 'importazione') return p.kind === 'piano_alimentare' ? correctPlanImport(p, null) : correctImport(p, null)
   const row = startProposal(p.kind, p.request, p.origin, p.origin === 'revisione' ? reviewFacts() : undefined, p.targetId)
   db.update(aiProposals)
     .set({ status: 'scartata', updatedAt: sql`(unixepoch())` })
@@ -154,7 +155,7 @@ export const getProposal = (id: number) =>
     .where(and(eq(aiProposals.userId, uid()), eq(aiProposals.id, id)))
     .get()
 
-export function approve(p: AiProposal) {
+export function approve(p: AiProposal, opts: { dietitianTarget?: boolean } = {}) {
   const appliedId =
     p.kind === 'piano_alimentare'
       ? applyNutrition(p.draft as NutritionDraft)
@@ -173,6 +174,19 @@ export function approve(p: AiProposal) {
           kcalAdjustmentNote: kcal ? coachText().adjustmentNote(serverToday(), kcal) : null,
           updatedAt: sql`(unixepoch())`,
         })
+        .where(and(eq(userProfile.userId, uid()), eq(userProfile.id, profile.id)))
+        .run()
+    }
+  }
+  // An imported meal plan, when the person chooses so: the nutritionist's daily kcal become the target
+  // (an adjustment over the computed one, as a review's; profileSnapshot keeps it above the basal).
+  if (p.kind === 'piano_alimentare' && p.origin === 'importazione' && opts.dietitianTarget) {
+    const { base, profile } = profileSnapshot()
+    const kcal = (p.draft as NutritionDraft).dietitianKcal
+    if (base && profile && kcal) {
+      const delta = Math.round(kcal - base.kcalTarget)
+      db.update(userProfile)
+        .set({ kcalAdjustment: delta, kcalAdjustmentNote: delta ? coachText().dietitianNote(serverToday(), delta) : null, updatedAt: sql`(unixepoch())` })
         .where(and(eq(userProfile.userId, uid()), eq(userProfile.id, profile.id)))
         .run()
     }

@@ -16,6 +16,8 @@ export type Food = {
   piece?: { label: string; size: number }
   // Fresh produce: months (1-12) when it is in season in Italy. Absent = all year (staples, imports, frozen).
   months?: number[]
+  // A stand-in for what a nutritionist leaves open ("frutta di stagione"): imports only, never in the coach's own plans.
+  generic?: true
   aisle: Aisle
 }
 
@@ -69,6 +71,15 @@ export const FOODS: Food[] = [
     f('fette-biscottate', 'Fette biscottate', 410, 11, 73, 6, { piece: { label: 'fetta', size: 10 } }),
     f('avena', 'Fiocchi d’avena', 370, 13, 58, 7),
     f('muesli', 'Muesli senza zucchero', 360, 10, 62, 6),
+    f('pane-segale', 'Pane di segale', 220, 7, 44, 1.5, { piece: { label: 'fetta', size: 40 } }),
+    f('pan-carre', 'Pan carré', 280, 8, 50, 4, { piece: { label: 'fetta', size: 25 } }),
+    f('crackers', 'Crackers', 430, 10, 70, 11, { piece: { label: 'pacchetto', size: 25 } }),
+    f('grissini', 'Grissini', 410, 12, 68, 9),
+    f('cornflakes', 'Corn flakes', 370, 7, 84, 0.9),
+    f('biscotti', 'Biscotti secchi', 420, 7, 75, 10, { piece: { label: 'biscotto', size: 8 } }),
+    f('bulgur', 'Bulgur', 342, 12, 76, 1.3),
+    f('riso-venere', 'Riso venere', 350, 8, 74, 2.7),
+    f('pasta-legumi', 'Pasta di legumi', 340, 22, 50, 2.5),
     f('patate', 'Patate', 77, 2, 17, 0.1),
     f('patate-dolci', 'Patate dolci', 86, 1.6, 20, 0.1, { months: m(9, 3) }),
     f('pizza', 'Pizza margherita', 250, 10, 32, 9),
@@ -82,6 +93,10 @@ export const FOODS: Food[] = [
     f('edamame', 'Edamame', 120, 11, 9, 5),
     f('tofu', 'Tofu', 145, 15, 3, 8.5),
     f('hummus', 'Hummus', 250, 7, 14, 18),
+    f('legumi-secchi', 'Legumi secchi (media)', 330, 22, 50, 2),
+    f('fave', 'Fave (cotte)', 110, 7.6, 19, 0.4),
+    f('tempeh', 'Tempeh', 190, 19, 9, 11),
+    f('seitan', 'Seitan', 120, 21, 4, 2),
   ]),
   // Meat and fish (raw)
   ...aisle('Carne e pesce', [
@@ -100,6 +115,23 @@ export const FOODS: Food[] = [
     f('prosciutto-crudo', 'Prosciutto crudo', 230, 26, 0, 14),
     f('prosciutto-cotto', 'Prosciutto cotto', 140, 19, 1, 6.5),
     f('bresaola', 'Bresaola', 151, 32, 0.5, 2),
+    f('pollo-coscia', 'Sovracoscia di pollo', 160, 19, 0, 9),
+    f('vitello', 'Fesa di vitello', 92, 20.7, 0, 1),
+    f('coniglio', 'Coniglio', 136, 21, 0, 5.5),
+    f('tacchino-fette', 'Petto di tacchino a fette', 100, 20, 1, 1.5),
+    f('speck', 'Speck', 300, 28, 0.5, 20),
+    f('sgombro', 'Sgombro', 170, 17, 0, 11),
+    f('branzino', 'Spigola (branzino)', 97, 16.5, 0.6, 1.5),
+    f('nasello', 'Nasello', 71, 17, 0, 0.3),
+    f('platessa', 'Platessa', 86, 16.7, 0.8, 1.9),
+    f('trota', 'Trota', 119, 20, 0, 3.5),
+    f('polpo', 'Polpo', 57, 10.6, 1.4, 1),
+    f('calamari', 'Calamari', 68, 12.6, 0.6, 1.7),
+    f('cozze', 'Cozze (sgusciate)', 84, 11.7, 3.4, 2.7),
+    f('sardine', 'Sardine e alici', 129, 20, 1.5, 4.5),
+    f('pesce-spada', 'Pesce spada', 109, 17, 1, 4.2),
+    f('tonno-fresco', 'Tonno fresco', 108, 23, 0, 1),
+    f('baccala', 'Baccalà ammollato', 95, 21.6, 0, 0.7),
   ]),
   // Dairy
   ...aisle('Latticini e uova', [
@@ -107,6 +139,9 @@ export const FOODS: Food[] = [
     f('albume', 'Albume', 45, 11, 0.7, 0.2),
     f('latte', 'Latte parzialmente scremato', 46, 3.3, 5, 1.6, { unit: 'ml' }),
     f('latte-vegetale', 'Bevanda di soia', 40, 3.3, 2.5, 1.8, { unit: 'ml' }),
+    f('latte-scremato', 'Latte scremato', 35, 3.4, 5, 0.2, { unit: 'ml' }),
+    f('latte-intero', 'Latte intero', 64, 3.3, 4.9, 3.6, { unit: 'ml' }),
+    f('kefir', 'Kefir', 55, 3.5, 4.5, 2, { unit: 'ml' }),
     f('yogurt-greco', 'Yogurt greco 0%', 57, 10, 4, 0, { piece: { label: 'vasetto', size: 170 } }),
     f('yogurt-bianco', 'Yogurt bianco', 61, 3.5, 4.7, 3.3, { piece: { label: 'vasetto', size: 125 } }),
     f('skyr', 'Skyr', 63, 11, 4, 0.2, { piece: { label: 'vasetto', size: 150 } }),
@@ -116,6 +151,10 @@ export const FOODS: Food[] = [
     f('fiocchi-latte', 'Fiocchi di latte', 100, 12, 3, 4.5),
     f('parmigiano', 'Parmigiano Reggiano', 392, 33, 0, 28),
     f('feta', 'Feta', 264, 14, 4, 21),
+    f('grana', 'Grana Padano', 384, 33, 0, 28),
+    f('pecorino', 'Pecorino', 387, 28, 0, 32),
+    f('stracchino', 'Stracchino', 300, 18.5, 0, 25),
+    f('spalmabile-light', 'Formaggio spalmabile light', 140, 9, 4, 10),
   ]),
   // Fats, nuts, seeds
   ...aisle('Olio, frutta secca e semi', [
@@ -125,6 +164,13 @@ export const FOODS: Food[] = [
     f('noci', 'Noci', 654, 15, 7, 65),
     f('semi-chia', 'Semi di chia', 490, 17, 8, 31),
     f('avocado', 'Avocado', 160, 2, 2, 15),
+    f('burro', 'Burro', 717, 0.9, 0.1, 81),
+    f('nocciole', 'Nocciole', 628, 15, 9, 61),
+    f('anacardi', 'Anacardi', 580, 18, 27, 46),
+    f('pistacchi', 'Pistacchi', 560, 20, 18, 45),
+    f('semi-lino', 'Semi di lino', 534, 18, 2, 42),
+    f('semi-zucca', 'Semi di zucca', 560, 30, 10, 49),
+    f('olive', 'Olive', 145, 1, 1, 15),
   ]),
   // Fruit
   ...aisle('Frutta', [
@@ -144,6 +190,13 @@ export const FOODS: Food[] = [
     f('ciliegie', 'Ciliegie', 63, 1, 16, 0.2, { months: m(5, 7) }),
     f('anguria', 'Anguria', 30, 0.6, 7.6, 0.2, { months: m(6, 8) }),
     f('melone', 'Melone', 34, 0.8, 8.2, 0.2, { months: m(6, 9) }),
+    f('susine', 'Susine', 46, 0.7, 11, 0.3, { months: m(6, 9) }),
+    f('fichi', 'Fichi', 74, 0.8, 19, 0.3, { months: m(8, 9) }),
+    f('melagrana', 'Melagrana', 83, 1.7, 19, 1.2, { months: m(10, 12) }),
+    f('pompelmo', 'Pompelmo', 42, 0.8, 11, 0.1, { months: m(11, 4) }),
+    f('prugne-secche', 'Prugne secche', 240, 2.2, 55, 0.4),
+    f('datteri', 'Datteri', 280, 2.5, 63, 0.4),
+    f('frutta-stagione', 'Frutta di stagione', 50, 0.6, 12, 0.2, { generic: true }),
   ]),
   // Vegetables
   ...aisle('Verdura', [
@@ -171,6 +224,15 @@ export const FOODS: Food[] = [
     f('radicchio', 'Radicchio', 23, 1.4, 4.5, 0.3, { months: m(10, 3) }),
     f('porri', 'Porri', 40, 1.5, 8, 0.3, { months: m(10, 3) }),
     f('minestrone', 'Minestrone di verdure (surgelato)', 35, 2, 6, 0.3),
+    f('cavoletti', 'Cavoletti di Bruxelles', 43, 3.4, 9, 0.3, { months: m(10, 3) }),
+    f('cicoria', 'Cicoria', 23, 1.7, 4.7, 0.3, { months: m(10, 4) }),
+    f('ravanelli', 'Ravanelli', 16, 0.7, 3.4, 0.1, { months: m(4, 9) }),
+    f('cavolo-cappuccio', 'Cavolo cappuccio', 25, 1.3, 6, 0.1),
+    f('bietole', 'Bietole', 19, 1.8, 3.7, 0.2),
+    f('sedano', 'Sedano', 16, 0.7, 3, 0.2),
+    f('barbabietole', 'Barbabietole (cotte)', 44, 1.7, 10, 0.2),
+    f('mais', 'Mais dolce in scatola', 86, 3, 16, 1.2),
+    f('verdura-stagione', 'Verdura di stagione', 25, 1.6, 4.5, 0.3, { generic: true }),
   ]),
   // Extras
   ...aisle('Altro', [
@@ -178,6 +240,11 @@ export const FOODS: Food[] = [
     f('marmellata', 'Marmellata', 260, 0.5, 64, 0.1, { piece: { label: 'cucchiaino', size: 10 } }),
     f('cioccolato-fondente', 'Cioccolato fondente 70%', 598, 7.8, 46, 43),
     f('proteine-whey', 'Proteine in polvere (whey)', 375, 78, 6, 5, { piece: { label: 'misurino', size: 30 } }),
+    f('barretta-proteica', 'Barretta proteica', 360, 33, 35, 10, { piece: { label: 'barretta', size: 50 } }),
+    f('zucchero', 'Zucchero', 392, 0, 100, 0, { piece: { label: 'cucchiaino', size: 5 } }),
+    f('cacao', 'Cacao amaro', 355, 20, 11, 22),
+    f('pesto', 'Pesto alla genovese', 450, 5, 6, 45),
+    f('gelato', 'Gelato fior di latte', 210, 4, 25, 11),
   ]),
 ]
 
@@ -193,7 +260,8 @@ export const SAME_KIND: string[][] = [
   ['tonno-naturale', 'tonno-olio'],
   ['prosciutto-crudo', 'prosciutto-cotto'],
   ['manzo', 'macinato'],
-  ['latte', 'latte-vegetale'],
+  ['latte', 'latte-vegetale', 'latte-scremato', 'latte-intero'],
+  ['parmigiano', 'grana'],
   ['yogurt-greco', 'yogurt-bianco', 'skyr'],
   ['mozzarella', 'mozzarella-light'],
   ['uova', 'albume'],
@@ -214,7 +282,7 @@ export const inSeason = (food: Food, month: number) => !food.months || food.mont
 
 // For the prompt: one compact line per food in season this month (id | name | per 100: kcal P C F | piece).
 export const foodsForCoach = (month = currentMonth()) =>
-  FOODS.filter((x) => inSeason(x, month))
+  FOODS.filter((x) => inSeason(x, month) && !x.generic)
     .map(
       (x) =>
         `${x.id} | ${x.name} | ${x.kcal} kcal P${x.protein} C${x.carbs} F${x.fat} per 100${x.unit}${x.piece ? ` | 1 ${x.piece.label} = ${x.piece.size}${x.unit}` : ''}`,

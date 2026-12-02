@@ -58,8 +58,9 @@ function Plans() {
 }
 
 /*
-  Plans mostly come from the coach (the chat opens with the request already written); an empty one
-  is for writing the options by hand.
+  Plans mostly come from the coach (the chat opens with the request already written) or from the
+  person's nutritionist (copied from a PDF, photos or text, as the trainer's program); an empty one is
+  for writing the options by hand.
 */
 function NewPlan({ onClose }: { onClose: () => void }) {
   const [blank, setBlank] = useState(false)
@@ -85,6 +86,15 @@ function NewPlan({ onClose }: { onClose: () => void }) {
               <span className="min-w-0">
                 <span className="block font-semibold text-neutral-900">{w.fromCoachOption.label}</span>
                 <span className="block text-xs text-neutral-500">{w.fromCoachOption.hint}</span>
+              </span>
+            </Link>
+          </li>
+          <li>
+            <Link to="/piano/importa" className={row}>
+              <span className={`${badge} text-[11px] font-extrabold text-neutral-700`}>PDF</span>
+              <span className="min-w-0">
+                <span className="block font-semibold text-neutral-900">{w.fromDietitianOption.label}</span>
+                <span className="block text-xs text-neutral-500">{w.fromDietitianOption.hint}</span>
               </span>
             </Link>
           </li>

@@ -15,6 +15,7 @@ import { COACH_LIMITS, coachBusy, expireStale, proposalBlock, proposalsToday, ta
 import { acceptSuggestion, listMessages, mainThread, runAction, sendMessage } from '../coach/chat'
 import { uid } from '../auth/user'
 import { correctImport, startImport } from '../coach/import'
+import { correctPlanImport, startPlanImport } from '../coach/plan-import'
 import { IMPORT_IMAGES_MAX, IMPORT_TEXT_MAX } from '../../shared/training'
 import { readProgramImages } from '../coach/read'
 import { coachText } from '../coach/texts'
@@ -128,7 +129,19 @@ export const coachRoutes = new Hono()
     const { text, note } = c.req.valid('json')
     return c.json(startImport(text, note || null), 202)
   })
-  // Photos of the trainer's program (or a scanned PDF's pages) read into text, for the person to check
+  // The nutritionist's meal plan, the same way: copied by the coach, checked by the person.
+  .post(
+    '/import/plan',
+    zValidator('json', z.object({ text: z.string().trim().min(20).max(IMPORT_TEXT_MAX), note: z.string().trim().max(1000).nullish() })),
+    (c) => {
+      if (!isCoachEnabled()) return c.json({ error: 'coach_disabled' }, 503)
+      const blocked = proposalBlock()
+      if (blocked) return c.json({ error: blocked }, 429)
+      const { text, note } = c.req.valid('json')
+      return c.json(startPlanImport(text, note || null), 202)
+    },
+  )
+  // Photos of the trainer's program or the nutritionist's plan (or a scanned PDF's pages) read into text, for the person to check
   // before the import. JPEG/PNG as data: URLs, already shrunk on the phone; not stored.
   .post(
     '/import/read',
@@ -144,6 +157,7 @@ export const coachRoutes = new Hono()
           )
           .min(1)
           .max(IMPORT_IMAGES_MAX),
+        kind: z.enum(['program', 'plan']).default('program'),
       }),
     ),
     async (c) => {
@@ -151,7 +165,8 @@ export const coachRoutes = new Hono()
       const limit = takeQuickCall('lettura_scheda')
       if (limit) return c.json({ error: limit }, 429)
       try {
-        return c.json({ text: await readProgramImages(c.req.valid('json').images) }, 200)
+        const { images, kind } = c.req.valid('json')
+        return c.json({ text: await readProgramImages(images, kind) }, 200)
       } catch (e) {
         if (e instanceof CoachError) return c.json({ error: e.message }, 502)
         throw e
@@ -166,13 +181,15 @@ export const coachRoutes = new Hono()
     if (p.status !== 'bozza') return c.json({ error: 'not_a_draft' }, 409)
     const blocked = proposalBlock()
     if (blocked) return c.json({ error: blocked }, 429)
-    return c.json(correctImport(p, c.req.valid('json').message), 202)
+    const message = c.req.valid('json').message
+    return c.json(p.kind === 'piano_alimentare' ? correctPlanImport(p, message) : correctImport(p, message), 202)
   })
-  .post('/proposals/:id/approve', zValidator('param', idParam), (c) => {
+  // `target=dietitian`: an imported meal plan also brings the nutritionist's daily kcal as the target.
+  .post('/proposals/:id/approve', zValidator('param', idParam), zValidator('query', z.object({ target: z.enum(['dietitian']).optional() })), (c) => {
     const p = getProposal(c.req.valid('param').id)
     if (!p) return c.json({ error: 'not_found' }, 404)
     if (p.status !== 'bozza') return c.json({ error: 'not_a_draft' }, 409)
-    return c.json({ appliedId: approve(p), kind: p.kind }, 200)
+    return c.json({ appliedId: approve(p, { dietitianTarget: c.req.valid('query').target === 'dietitian' }), kind: p.kind }, 200)
   })
   // A draft that failed (provider error, timeout, unusable reply): ask again, within the limits.
   .post('/proposals/:id/retry', zValidator('param', idParam), (c) => {

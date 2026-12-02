@@ -14,7 +14,7 @@ import { emailTokens, invites, sessions, users } from '../db/schema'
 */
 
 /** Date of the privacy notice in force. Changing it asks every user for consent again. */
-export const PRIVACY_VERSION = '2026-11-30'
+export const PRIVACY_VERSION = '2026-12-02'
 
 // Account tables handled apart: the user row itself, its sessions and email links (secrets, never exported),
 // and the invites it created.
