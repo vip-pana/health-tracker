@@ -170,6 +170,11 @@ export const it = {
         body: 'Ora l’app può ricordarti di pesarti, di segnare i pasti, di allenarti nei giorni della scheda e di fare la revisione della domenica. Arrivano solo se la cosa è ancora da fare, all’ora che scegli tu.',
         action: 'Attiva i promemoria',
       },
+      trainerProgram: {
+        title: 'La scheda del tuo PT',
+        body: 'Porta nell’app la scheda del tuo personal trainer senza ricopiarla: da un PDF, da una foto o incollando il testo. Il coach la trascrive com’è e ti chiede se l’ha capita bene. Riconosce le abbreviazioni dei PT (man., bil., p.30°, mtp…) e i nomi in inglese, e il catalogo ora ha 100 esercizi: macchine, cavi, curl, addome e cardio in palestra. Se l’avevi già provata, riprova.',
+        action: 'Importa la scheda',
+      },
     },
   },
   reminders: {

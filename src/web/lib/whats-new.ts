@@ -9,7 +9,10 @@ import { t } from './i18n'
 export type NewsId = keyof typeof t.whatsNew.items
 
 // Oldest first. `to`: the page its button opens.
-export const NEWS: { id: NewsId; to: '/impostazioni' }[] = [{ id: 'reminders', to: '/impostazioni' }]
+export const NEWS: { id: NewsId; to: '/impostazioni' | '/allenamento/schede/importa' }[] = [
+  { id: 'reminders', to: '/impostazioni' },
+  { id: 'trainerProgram', to: '/allenamento/schede/importa' },
+]
 
 const KEY = 'ht.news-seen'
 

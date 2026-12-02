@@ -162,6 +162,11 @@ export const en: Messages = {
         body: 'The app can now remind you to weigh in, log your meals, train on your program’s days and do the Sunday review. They only arrive if the thing is still to do, at the time you choose.',
         action: 'Turn on reminders',
       },
+      trainerProgram: {
+        title: 'Your trainer’s program',
+        body: 'Bring your personal trainer’s program into the app without copying it out: from a PDF, a photo or pasted text. The coach copies it as it is and asks you whether it got it right. It understands trainers’ shorthand (man., bil., p.30°, mtp…) and English names, and the catalog now has 100 exercises: machines, cables, curls, core and gym cardio. If you tried it before, try again.',
+        action: 'Import the program',
+      },
     },
   },
   reminders: {
