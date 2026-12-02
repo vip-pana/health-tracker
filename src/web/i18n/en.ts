@@ -182,6 +182,11 @@ export const en: Messages = {
         body: 'Exercises in a superset are now done the way your trainer writes them: after a set you go straight to the other exercise, with no rest, and the rest starts only at the end of the round. Tri-sets and circuits too. Imported programs pick them up by themselves; by hand: open an exercise and choose “In a superset with the next exercise”.',
         action: 'Go to programs',
       },
+      cleanerSession: {
+        title: 'A clearer workout screen',
+        body: 'The exercise screen now shows only what you need while training: a bigger photo with how to get into position written on it, one box per set with what you did, and the numbers to do in big type. Under each set to do you see what you did last time, and an ↑ when you beat it. On the photo a small body figure shows which muscles you are working: tap it to see it large. “Swap” shows the alternatives with their photo and the equipment they need.',
+        action: 'Go to training',
+      },
     },
   },
   reminders: {

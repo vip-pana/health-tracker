@@ -190,6 +190,11 @@ export const it = {
         body: 'Gli esercizi in superserie ora si fanno come li scrive il PT: dopo una serie passi subito all’altro esercizio, senza recupero, e il recupero parte solo a fine giro. Vale anche per triserie e circuiti. Le schede importate le riconoscono da sole; a mano: apri un esercizio e scegli “In superserie con l’esercizio dopo”.',
         action: 'Vai alle schede',
       },
+      cleanerSession: {
+        title: 'Allenamento più leggibile',
+        body: 'La schermata dell’esercizio mostra solo quello che serve mentre ti alleni: la foto più grande con scritto sopra come metterti, una casella per ogni serie con quello che hai fatto e i numeri da fare in grande. Sotto ogni serie da fare vedi quanto avevi fatto la volta scorsa, e una ↑ quando la superi. Sulla foto una piccola figura del corpo ti mostra quali muscoli stai allenando: toccala per vederla in grande. “Cambia” mostra le alternative con la foto e l’attrezzatura che serve.',
+        action: 'Vai all’allenamento',
+      },
     },
   },
   reminders: {

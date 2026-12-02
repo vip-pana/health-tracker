@@ -144,9 +144,6 @@ function useTrainingMutation<V, R>(fn: (v: V) => Promise<R>) {
 export const useBenchAngle = (exerciseId: number) =>
   useTrainingMutation(async (deg: number) => unwrap(await t.exercises[':id']['bench-angle'].$put({ ...id(exerciseId), json: { deg } })))
 
-export const useCreateExercise = () =>
-  useTrainingMutation(async (json: InferRequestType<typeof t.exercises.$post>['json']) => unwrap(await t.exercises.$post({ json })))
-
 // Programs are created only by the coach (approving a draft); here they are edited.
 export const useSaveProgram = (programId: number) =>
   useTrainingMutation(async (json: ProgramInput) => unwrap(await t.programs[':id'].$put({ ...id(programId), json })))

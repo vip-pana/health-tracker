@@ -7,7 +7,17 @@ import { routinesFor } from './routines'
   the phone when a session is changed with no connection (web/lib/offline.ts).
 */
 
-type ExerciseLike = { id: number; name: string; kind: ExerciseKind; compound: boolean; timed: boolean; pattern: string | null; equipment: string[] }
+type ExerciseLike = {
+  id: number
+  name: string
+  kind: ExerciseKind
+  compound: boolean
+  timed: boolean
+  pattern: string | null
+  equipment: string[]
+  media: string | null
+  muscles: string[]
+}
 // Today's target for a program slot, set by the session coach (null clears a planned value).
 export type TargetChange = {
   sets?: number | null
@@ -87,7 +97,8 @@ export function buildSessionView<E extends ExerciseLike, S extends SessionLike, 
     // What else would do the same job here (the planned one included, if it can be done).
     const alternatives = [original, ...alternativesFor(original, catalog, available)]
       .filter((e) => e.id !== exercise.id && doableWith(e, available))
-      .map((e) => ({ id: e.id, name: e.name }))
+      // What the swap sheet shows to choose by: the photo, the equipment and the muscles.
+      .map((e) => ({ id: e.id, name: e.name, kind: e.kind, equipment: e.equipment, media: e.media, muscles: e.muscles }))
     return {
       target,
       // The program's own target (the phone rebuilds the view from it with no connection).
@@ -111,7 +122,7 @@ export function buildSessionView<E extends ExerciseLike, S extends SessionLike, 
       original: null,
       exercise: byId.get(x)!,
       missing: false,
-      alternatives: [] as { id: number; name: string }[],
+      alternatives: [] as { id: number; name: string; kind: ExerciseKind; equipment: string[]; media: string | null; muscles: string[] }[],
     }))
 
   const items = [...fromPlan, ...extra].map((item) => {

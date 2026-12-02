@@ -36,6 +36,7 @@ export function Stepper({
   max,
   highlight,
   small,
+  className = '',
 }: {
   label: string
   value: string
@@ -47,6 +48,7 @@ export function Stepper({
   // Still to fill in: ringed in the accent.
   highlight?: boolean
   small?: boolean
+  className?: string
 }) {
   const bump = (d: number) => {
     const current = parseDecimal(value)
@@ -54,7 +56,7 @@ export function Stepper({
     onChange(numText(max == null ? next : Math.min(max, next)))
   }
   return (
-    <div className={highlight ? 'rounded-2xl bg-neutral-100 p-2 ring-2 ring-accent-600' : 'rounded-2xl bg-neutral-100 p-2'}>
+    <div className={`rounded-2xl bg-neutral-100 p-2 ${highlight ? 'ring-2 ring-accent-600' : ''} ${className}`}>
       <p className="truncate text-center text-[10px] font-bold tracking-wider text-neutral-500 uppercase">{label}</p>
       <div className="flex items-center">
         <Bump label={label} sign="−" small={small} onClick={() => bump(-step)} />

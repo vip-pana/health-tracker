@@ -9,12 +9,13 @@ import { t } from './i18n'
 export type NewsId = keyof typeof t.whatsNew.items
 
 // Oldest first. `to`: the page its button opens.
-export const NEWS: { id: NewsId; to: '/impostazioni' | '/allenamento/schede/importa' | '/allenamento/schede' }[] = [
+export const NEWS: { id: NewsId; to: '/impostazioni' | '/allenamento/schede/importa' | '/allenamento/schede' | '/allenamento' }[] = [
   { id: 'reminders', to: '/impostazioni' },
   { id: 'trainerProgram', to: '/allenamento/schede/importa' },
   { id: 'moreExercises', to: '/allenamento/schede' },
   { id: 'pyramids', to: '/allenamento/schede' },
   { id: 'supersets', to: '/allenamento/schede' },
+  { id: 'cleanerSession', to: '/allenamento' },
 ]
 
 const KEY = 'ht.news-seen'

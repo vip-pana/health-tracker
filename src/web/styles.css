@@ -162,6 +162,11 @@
 :root[data-theme='light'] .text-accent-600 {
   color: var(--color-accent-700);
 }
+/* Muscle map: on light, the main muscle in the deep shade (the bright one is too pale on white). */
+:root[data-theme='light'] .muscle-main {
+  fill: var(--color-accent-700);
+  background-color: var(--color-accent-700);
+}
 /* Everkinetic line drawings: as drawn (black on white) instead of inverted. */
 :root[data-theme='light'] .line-drawing {
   filter: none;

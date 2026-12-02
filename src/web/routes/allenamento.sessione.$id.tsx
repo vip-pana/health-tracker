@@ -4,12 +4,13 @@ import { keepAwake } from '@/web/lib/wake-lock'
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { ask } from '@/web/components/Confirm'
 import { Effort } from '@/web/components/Effort'
-import { ExerciseMedia, HowTo } from '@/web/components/ExerciseMedia'
-import { ExercisePicker } from '@/web/components/ExercisePicker'
+import { ExerciseMedia, ExerciseThumb, HowTo } from '@/web/components/ExerciseMedia'
+import { MuscleFigures, MuscleMap } from '@/web/components/MuscleMap'
+import { ExercisePicker, ExerciseRow } from '@/web/components/ExercisePicker'
 import { RoutineCard, routineMinutes } from '@/web/components/RoutineCard'
 import type { Routine } from '@/shared/routines'
 import { SessionCoach } from '@/web/components/SessionCoach'
-import { IconChat } from '@/web/components/icons'
+import { IconChat, IconDumbbell } from '@/web/components/icons'
 import { Sheet } from '@/web/components/Sheet'
 import { Button, Loading, Metric, Segmented } from '@/web/components/ui'
 import {
@@ -179,10 +180,12 @@ function Story({ view }: { view: SessionView }) {
   const restCard = rest ? cards.findIndex((c) => itemKey(c) === rest.key || (c.target && rest.key.startsWith(`${c.target.id}-`))) : -1
   const restAt = restCard >= 0 ? pre + restCard : -1
   const restItem = restCard >= 0 ? cards[restCard]! : null
-  // What comes after the rest: "Panca piana · Serie 2 di 3".
-  const restNext = restItem
-    ? `${restItem.exercise.name} · ${restItem.target?.sets ? w.setOf(restItem.sets.length + 1, restItem.target.sets) : w.set(restItem.sets.length + 1)}`
-    : ''
+  // What comes after the rest: "Panca piana · Serie 2 di 3" (only the set when that exercise is on screen).
+  // The set never breaks across lines.
+  const restSet = (
+    restItem ? (restItem.target?.sets ? w.setOf(restItem.sets.length + 1, restItem.target.sets) : w.set(restItem.sets.length + 1)) : ''
+  ).replaceAll(' ', '\u00a0')
+  const restNext = restItem ? `${restItem.exercise.name} · ${restSet}` : ''
   // A program day opens as a preview, clock still: "Inizia" on the warm-up starts both.
   const begin = useBeginSession(session.id)
   const startClock = () => {
@@ -286,7 +289,8 @@ function Story({ view }: { view: SessionView }) {
             <button
               type="button"
               aria-label={w.coach.open}
-              className="hit flex size-9 shrink-0 items-center justify-center rounded-full bg-accent-600 text-white"
+              // Outlined: the area's colour is kept for what logs the workout (the main button, the rest).
+              className="hit flex size-9 shrink-0 items-center justify-center rounded-full border border-neutral-300 text-neutral-900"
               onClick={() => setCoach(true)}
             >
               <IconChat className="size-5" />
@@ -414,6 +418,7 @@ function Story({ view }: { view: SessionView }) {
             until={rest.until}
             total={rest.total}
             next={restNext}
+            label={restAt === active ? restSet : restNext}
             onOpen={restAt >= 0 && restAt !== active ? () => go(restAt) : undefined}
             onDone={() => setRest(null)}
             onExtend={() => setRest({ ...rest, until: rest.until + 15000, total: rest.total + 15 })}
@@ -597,6 +602,9 @@ function Clock({ since, className = 'text-xl' }: { since: string | null; classNa
   )
 }
 
+// Reps and kg take the same room as a summary and while being edited.
+const INPUTS_H = 'h-[4.625rem]'
+
 function Card({ children }: { children: ReactNode }) {
   return (
     <div className="no-scrollbar flex h-full flex-col gap-3 overflow-y-auto rounded-3xl bg-neutral-50 p-5 [@media(max-height:720px)]:gap-2 [@media(max-height:720px)]:p-4">
@@ -742,34 +750,28 @@ function ExerciseCard({
       />
     )
 
+  // The sheet holds the cue, the steps and the mistakes (catalog exercises); it opens from the cue ("Da
+  // ricordare", on the photo or under the name), the one way in. The muscles are on the card.
+  const infoIcon = (
+    <span aria-hidden className="flex size-3.5 items-center justify-center rounded-full border border-current text-[9px] font-bold">
+      i
+    </span>
+  )
+
   return (
     <Card>
       {/* Compact header: every line it saves goes to the photos. */}
       <div>
         <div className="flex items-center justify-between gap-2">
-          <p className="truncate text-[11px] font-bold tracking-wider text-accent-600 uppercase">
-            {w.exerciseOf(index + 1, count)} · {t.labels.kinds[exercise.kind]}
-          </p>
+          <p className="truncate text-[11px] font-bold tracking-wider text-neutral-500 uppercase">{w.exerciseOf(index + 1, count)}</p>
           <div className="flex shrink-0 gap-1.5">
-            {(tips || exercise.muscles.length > 0) && (
-              <button
-                type="button"
-                className="hit flex items-center gap-1 rounded-full bg-neutral-100 px-2.5 py-1 text-xs font-semibold text-neutral-600"
-                onClick={() => setInfoOpen(true)}
-              >
-                <span aria-hidden className="flex size-3.5 items-center justify-center rounded-full border border-neutral-400 text-[9px] font-bold">
-                  i
-                </span>
-                {w.info}
-              </button>
-            )}
             {!readOnly && target && (
               <button
                 type="button"
-                className="hit rounded-full bg-neutral-100 px-2.5 py-1 text-xs font-semibold text-neutral-600"
+                className="hit rounded-full bg-neutral-100 px-3 py-1.5 text-xs font-semibold text-neutral-600"
                 onClick={() => setSwapping(true)}
               >
-                {w.swap}
+                ⇄ {w.swap}
               </button>
             )}
           </div>
@@ -781,59 +783,42 @@ function ExerciseCard({
 
       {missing && <p className="rounded-2xl bg-amber-500/10 px-3 py-2 text-xs text-amber-600">{w.missing}</p>}
 
-      <div className="space-y-0.5 text-sm">
-        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
-          {target && (
-            <button type="button" onClick={() => setExplain(true)} className="hit flex min-w-0 items-center gap-1.5 text-left font-semibold">
-              <span className="truncate">
-                {targetLabel(
-                  { ...target, targetLoadKg: pyramid ? null : (suggestion?.loadKg ?? target.targetLoadKg), exercise },
-                  { long: true, warmup: false },
-                )}
-              </span>
-              <span
-                aria-label={w.whatMeans}
-                className="flex size-4 shrink-0 items-center justify-center rounded-full border border-neutral-400 text-[10px] font-bold text-neutral-500"
-              >
-                i
+      {/* Only what changes how this exercise is done today; the numbers live by the inputs below. */}
+      {(exercise.benchAngle != null ||
+        target?.notes ||
+        (tips && !exercise.media) ||
+        (!readOnly && !done && !sets.length && !isCardio && !timed && !!target?.warmupSets) ||
+        (isCardio && !readOnly && cardio.lastWeekKm > 0)) && (
+        <div className="space-y-0.5 text-sm">
+          {exercise.benchAngle != null && <BenchAngle exerciseId={exercise.id} deg={exercise.benchAngle} readOnly={readOnly} />}
+          {target?.notes && <p className="truncate text-xs text-neutral-500">{target.notes}</p>}
+          {!readOnly && !done && !sets.length && !isCardio && !timed && !!target?.warmupSets && (
+            <WarmupSets count={target.warmupSets} workLoad={parseDecimal(load)} />
+          )}
+          {/* No photos to write it on: the cue as a line, a tap opens everything about the movement. */}
+          {tips && !exercise.media && (
+            <button type="button" onClick={() => setInfoOpen(true)} className="hit flex w-full min-w-0 items-center gap-1.5 text-left text-xs">
+              <span className="shrink-0 font-bold tracking-wider text-neutral-500 uppercase">{w.tipsCue}</span>
+              <span className="truncate text-neutral-800">{tips.cue}</span>
+              <span aria-hidden className="shrink-0 text-neutral-500">
+                ›
               </span>
             </button>
           )}
-          <SetDots item={item} />
+          {isCardio && !readOnly && cardio.lastWeekKm > 0 && <p className="text-xs text-neutral-500">{w.weekCap(cardio.lastWeekKm, cardio.weekCapKm)}</p>}
         </div>
-        {exercise.benchAngle != null && <BenchAngle exerciseId={exercise.id} deg={exercise.benchAngle} readOnly={readOnly} />}
-        {target?.notes && <p className="truncate text-xs text-neutral-500">{target.notes}</p>}
-        {!readOnly && !done && !sets.length && !isCardio && !timed && !!target?.warmupSets && (
-          <WarmupSets count={target.warmupSets} workLoad={parseDecimal(load)} />
-        )}
-        {/* The cue in sight during the set; a tap opens everything about the movement. */}
-        {tips && (
-          <button type="button" onClick={() => setInfoOpen(true)} className="hit flex w-full min-w-0 items-center gap-1.5 text-left text-xs">
-            <span className="shrink-0 font-bold tracking-wider text-accent-600 uppercase">{w.tipsCue}</span>
-            <span className="truncate text-neutral-700">{tips.cue}</span>
-            <span aria-hidden className="shrink-0 text-neutral-500">
-              ›
-            </span>
-          </button>
-        )}
-        {!readOnly && !done && <LastTime item={item} />}
-        {suggestion && !readOnly && !done && <p className="line-clamp-2 text-xs text-accent-700">{progressionNote(suggestion.note)}</p>}
-        {isCardio && !readOnly && cardio.lastWeekKm > 0 && <p className="text-xs text-neutral-500">{w.weekCap(cardio.lastWeekKm, cardio.weekCapKm)}</p>}
-      </div>
-
-      <SetTrack item={item} onDelete={readOnly ? undefined : (setId, i) => ask(w.deleteSet(i + 1)).then((ok) => void (ok && remove.mutate(setId)))} />
-
-      {/* The movement in photos takes the free room between the info and the inputs. */}
-      {exercise.media ? (
-        <ExerciseMedia media={exercise.media} name={exercise.name} className="min-h-32 flex-1" />
-      ) : exercise.notes ? (
-        // No photos for this one: how to do it, in words.
-        <HowTo text={exercise.notes} className="flex-1" />
-      ) : (
-        <div className="flex-1" />
       )}
 
-      <div className="space-y-3">
+      {/* The movement takes the free room between the info and the inputs: photos (or how to do it, in
+          words) with the cue written on them, and on a second page the muscles it works. */}
+      <ExerciseVisual exercise={exercise} tips={tips} onInfo={() => setInfoOpen(true)} />
+
+      <div className="space-y-3 [@media(max-height:720px)]:space-y-2">
+        <SetTrack
+          item={item}
+          current={showInputs ? sets.length : null}
+          onDelete={readOnly ? undefined : (setId, i) => ask(w.deleteSet(i + 1)).then((ok) => void (ok && remove.mutate(setId)))}
+        />
         {showInputs && timed && !resting && (
           <Hold
             seconds={parseDecimal(reps) ?? DEFAULT_HOLD_SEC}
@@ -861,31 +846,39 @@ function ExerciseCard({
               )}
             </>
           ) : editing || !reps || loadMissing ? (
-            // Editing (or nothing to suggest, or weights with no kg yet): reps first and bigger, the load beside it.
-            <div className="space-y-1.5">
-              {loadMissing && <p className="text-center text-xs font-semibold text-accent-700">{w.pickLoadHint}</p>}
-              <div className="grid grid-cols-2 gap-2">
-                <Stepper label={w.reps} value={reps} onChange={setReps} step={1} />
-                <Stepper
-                  label={needsLoad ? w.kg : w.kgExtra}
-                  value={load}
-                  onChange={setLoad}
-                  step={needsLoad ? 2.5 : 1}
-                  // From empty, the first "+" goes to the empty barbell rather than 2.5 kg.
-                  first={exercise.equipment.includes('bilanciere') ? 20 : undefined}
-                  highlight={loadMissing}
-                  small
-                />
-              </div>
+            // Editing (or nothing to suggest, or weights with no kg yet): reps first, the load beside it,
+            // and ✓ to close. Same height as the summary, so nothing on the card moves when switching.
+            <div className={`grid ${INPUTS_H} gap-2 ${reps && !loadMissing ? 'grid-cols-[1fr_1fr_auto]' : 'grid-cols-2'}`}>
+              <Stepper label={w.reps} value={reps} onChange={setReps} step={1} small className="flex flex-col justify-center" />
+              <Stepper
+                label={needsLoad ? w.kg : w.kgExtra}
+                value={load}
+                onChange={setLoad}
+                step={needsLoad ? 2.5 : 1}
+                // From empty, the first "+" goes to the empty barbell rather than 2.5 kg.
+                first={exercise.equipment.includes('bilanciere') ? 20 : undefined}
+                highlight={loadMissing}
+                small
+                className="flex flex-col justify-center"
+              />
               {reps && !loadMissing && (
-                <button type="button" className="w-full py-0.5 text-center text-xs font-semibold text-neutral-500" onClick={() => setEditing(false)}>
-                  {t.common.done}
+                <button
+                  type="button"
+                  aria-label={t.common.done}
+                  className="w-11 rounded-2xl bg-neutral-100 text-lg font-bold text-neutral-900"
+                  onClick={() => setEditing(false)}
+                >
+                  ✓
                 </button>
               )}
             </div>
           ) : (
             // What to do, at a glance; changing it is one tap away, never in the way.
-            <button type="button" onClick={() => setEditing(true)} className="flex w-full items-center gap-3 rounded-2xl bg-neutral-100 px-4 py-3 text-left">
+            <button
+              type="button"
+              onClick={() => setEditing(true)}
+              className={`flex ${INPUTS_H} w-full items-center gap-3 rounded-2xl bg-neutral-100 px-4 text-left`}
+            >
               <span className="flex min-w-0 flex-1 items-baseline gap-1.5 tabular-nums">
                 <span className="font-display text-5xl leading-none font-extrabold">{reps}</span>
                 <span className="text-sm font-semibold text-neutral-500">
@@ -900,9 +893,26 @@ function ExerciseCard({
                   </>
                 ) : null}
               </span>
-              <span className="shrink-0 text-xs font-semibold text-accent-700">{t.common.edit}</span>
+              <span className="shrink-0 text-xs font-semibold text-neutral-500">{t.common.edit}</span>
             </button>
           ))}
+        {/* The prescription in brief (a tap explains it), then how to progress. Last time is in the set boxes. */}
+        {target && showInputs && (
+          <div className="space-y-0.5 text-center text-xs text-neutral-500">
+            <button type="button" onClick={() => setExplain(true)} className="hit inline-flex max-w-full items-center gap-1.5 font-semibold">
+              <span className="truncate">{goalLabel(target, exercise)}</span>
+              <span aria-label={w.whatMeans} className="shrink-0">
+                {infoIcon}
+              </span>
+            </button>
+            {/* Weights with no kg yet: what is missing instead (the kg stepper is ringed). */}
+            {loadMissing ? (
+              <p className="font-semibold text-accent-700">{w.pickLoadHint}</p>
+            ) : (
+              suggestion && !done && <p className="line-clamp-2">{progressionNote(suggestion.note)}</p>
+            )}
+          </div>
+        )}
         {add.error && <p className="text-sm text-red-600">{add.error.message}</p>}
 
         {/* Resting: the rest timer under the cards takes the place of these buttons, so the sets can't be
@@ -957,33 +967,95 @@ function ExerciseCard({
         />
       )}
       {explain && target && <PrescriptionSheet item={item} onClose={() => setExplain(false)} />}
-      {infoOpen && <InfoSheet name={exercise.name} tips={tips} muscles={exercise.muscles} onClose={() => setInfoOpen(false)} />}
+      {infoOpen && tips && <InfoSheet name={exercise.name} tips={tips} onClose={() => setInfoOpen(false)} />}
     </Card>
   )
 }
 
-// Weights: what was lifted last time, the floor for today. Consecutive sets at the same load form one group
-// ("12 · 12 · 10 × 14 kg"); groups wrap instead of being cut, so every set stays readable.
-function LastTime({ item }: { item: SessionItem }) {
-  const sets = item.last?.sets.filter((s) => s.reps != null || s.loadKg != null) ?? []
-  if (item.exercise.kind !== 'pesi' || !sets.length) return null
-  const groups: { load: number; reps: (number | null)[] }[] = []
-  for (const s of sets) {
-    const load = s.loadKg ?? 0
-    const last = groups.at(-1)
-    if (last && last.load === load) last.reps.push(s.reps)
-    else groups.push({ load, reps: [s.reps] })
-  }
+/*
+  The exercise's picture box: the movement (photos, or how to do it in words) with the muscles it works
+  as a small figure in a corner and the cue at the bottom (a tap opens how to do it). A tap on the figure
+  turns the box into the muscles in large with their names (same size: nothing on the card moves), with
+  the photo in small in the same corner; a tap on it, or anywhere, turns it back. A tap on the photos
+  still pauses them. Every card starts on the photos; with no photos and no words the box shows the muscles.
+*/
+function ExerciseVisual({ exercise, tips, onInfo }: { exercise: SessionItem['exercise']; tips: ExerciseTips | null; onInfo: () => void }) {
+  const [big, setBig] = useState(false)
+  const muscles = exercise.muscles
+  const move = exercise.media || exercise.notes
+  // Over photos: dark glass and real white (fixed colours, the photo is the background).
+  const glass = 'bg-[#000]/55 text-[#fff]'
+  const mini = (corner: string) =>
+    muscles.length > 0 && (
+      <button
+        type="button"
+        aria-label={w.showMuscles(muscles.map(muscleLabel).join(', '))}
+        onClick={() => setBig(true)}
+        className={`absolute top-2 z-10 rounded-xl bg-[#000]/60 px-2 py-1.5 ${corner}`}
+      >
+        <MuscleFigures muscles={muscles} className="h-[62px] short:h-[46px]" />
+      </button>
+    )
+
+  if (!move && !muscles.length) return <div className="flex-1" />
+  if (big || !move)
+    return (
+      <div onClick={move ? () => setBig(false) : undefined} className="relative min-h-40 flex-1 overflow-hidden rounded-2xl bg-neutral-100 px-3 pt-12 pb-2">
+        {/* Back to the movement: its photo in small, mirroring the small figure on the photo. */}
+        {exercise.media ? (
+          <button
+            type="button"
+            aria-label={w.showPhoto}
+            onClick={() => setBig(false)}
+            className="absolute top-2 left-2 z-10 overflow-hidden rounded-xl bg-[#000]/60 p-1"
+          >
+            <ExerciseThumb media={exercise.media} className="h-[54px] w-[72px] rounded-lg short:h-[40px] short:w-[53px]" />
+          </button>
+        ) : (
+          move && (
+            <button type="button" onClick={() => setBig(false)} className={`absolute top-2 left-2 z-10 rounded-full px-3 py-2 text-xs font-semibold ${glass}`}>
+              ‹ {w.howTo}
+            </button>
+          )
+        )}
+        <MuscleMap muscles={muscles} className="h-full" />
+      </div>
+    )
+  if (exercise.media)
+    return (
+      <ExerciseMedia
+        media={exercise.media}
+        name={exercise.name}
+        className="min-h-40 flex-1"
+        overlay={
+          (muscles.length > 0 || tips) && (
+            <>
+              {mini('left-2')}
+              {tips && (
+                <button
+                  type="button"
+                  onClick={onInfo}
+                  className="absolute inset-x-0 bottom-0 z-10 flex items-end gap-2 bg-gradient-to-t from-[#000]/85 to-transparent px-3 pt-10 pb-3 text-left text-[#fff]"
+                >
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-[10px] font-bold tracking-wider uppercase opacity-70">{w.tipsCue}</span>
+                    <span className="line-clamp-2 text-sm leading-snug font-medium">{tips.cue}</span>
+                  </span>
+                  <span aria-hidden className="shrink-0 text-lg leading-none opacity-80">
+                    ›
+                  </span>
+                </button>
+              )}
+            </>
+          )
+        }
+      />
+    )
+  // No photos: how to do it, in words, with the figure at the top right (its title is at the top left).
   return (
-    <div className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 text-xs text-neutral-500">
-      <span>{w.lastTime}:</span>
-      {groups.map((g, i) => (
-        // Each group ends in "kg": the gap alone tells them apart, a separator would dangle at a line end.
-        <span key={i} className="font-semibold whitespace-nowrap text-neutral-700 tabular-nums">
-          {g.reps.map((r) => r ?? '?').join(' · ')}
-          {g.load ? ` × ${numText(g.load)} kg` : ''}
-        </span>
-      ))}
+    <div className="relative flex min-h-40 flex-1 flex-col">
+      {mini('right-2')}
+      <HowTo text={exercise.notes!} className="flex-1" />
     </div>
   )
 }
@@ -1022,65 +1094,138 @@ function BenchAngle({ exerciseId, deg, readOnly }: { exerciseId: number; deg: nu
   )
 }
 
-// Planned sets as dots (filled when done; extra sets in a lighter fill), next to the prescription.
-function SetDots({ item }: { item: SessionItem }) {
-  const planned = item.target?.sets ?? 0
-  const done = item.sets.length
-  if (!planned || item.exercise.kind === 'cardio') return null
-  return (
-    <span className="flex shrink-0 items-center gap-1.5" aria-label={w.setsOf(Math.min(done, planned), planned)}>
-      {Array.from({ length: Math.max(planned, done) }, (_, i) => (
-        <span
-          key={i}
-          className={
-            i < done
-              ? i < planned
-                ? 'size-3 rounded-full bg-accent-600'
-                : 'size-3 rounded-full border-2 border-accent-600 bg-accent-600/40'
-              : 'size-3 rounded-full border-2 border-neutral-300'
-          }
-        />
-      ))}
-      <span className="ml-0.5 text-xs font-semibold text-neutral-500 tabular-nums">
-        {Math.min(done, planned)}/{planned}
-        {done > planned ? ` +${done - planned}` : ''}
-      </span>
-    </span>
-  )
+// One set in words: "10 × 40 kg", "45 s", "12 rip.".
+function setText(s: { reps: number | null; loadKg: number | null }, exercise: SessionItem['exercise'], i: number) {
+  if (exercise.timed) return `${s.reps ?? '?'} s`
+  const kg = s.loadKg ? ` × ${numText(s.loadKg)} kg` : ''
+  if (s.reps == null) return `${w.set(i + 1)}${kg}`
+  return `${s.reps}${kg || ` ${w.repsShort}`}`
 }
 
-// Each logged set as a chip (tap to delete).
-function SetTrack({ item, onDelete }: { item: SessionItem; onDelete?: (setId: number, i: number) => void }) {
-  const { sets, exercise } = item
-  if (!sets.length) return null
+// The prescription without what the card already shows (the sets are the boxes, the load is the big
+// number): "8–10 rip · rec 120″". Cardio keeps all of it.
+function goalLabel(target: NonNullable<SessionItem['target']>, exercise: SessionItem['exercise']) {
+  if (exercise.kind === 'cardio') return targetLabel({ ...target, exercise })
+  const T = t.training.target
+  const pyramid = target.repsBySet && target.repsBySet.length >= 2 ? schemeText(target.repsBySet) : null
+  const reps =
+    pyramid ??
+    (target.repsMin && target.repsMax && target.repsMin !== target.repsMax ? `${target.repsMin}–${target.repsMax}` : (target.repsMax ?? target.repsMin))
+  return [
+    reps != null && w.goalReps(reps, !!exercise.timed),
+    exercise.sided && reps != null && T.halfPerSideShort,
+    target.targetRpe && `RPE ${target.targetRpe}`,
+    target.restSec && `${T.rest} ${target.restSec}″`,
+  ]
+    .filter(Boolean)
+    .join(' · ')
+}
+
+// One set on two lines for the set boxes, with units: ["10 rip.", "40 kg"]; ["45 s"]; ["12 rip."].
+function setLines(s: { reps: number | null; loadKg: number | null }, exercise: SessionItem['exercise'], i: number): [string, string | null] {
+  if (exercise.timed) return [`${s.reps ?? '?'} s`, null]
+  const kg = s.loadKg ? `${numText(s.loadKg)} kg` : null
+  return [s.reps == null ? w.set(i + 1) : `${s.reps} ${w.repsShort}`, kg]
+}
+
+// A set better than the same one last time: more reps at no less load, or more load at no fewer reps
+// (held positions: more seconds).
+function beat(s: { reps: number | null; loadKg: number | null }, last: { reps: number | null; loadKg: number | null } | null) {
+  if (!last || s.reps == null || last.reps == null) return false
+  const load = s.loadKg ?? 0
+  const lastLoad = last.loadKg ?? 0
+  return (s.reps > last.reps && load >= lastLoad) || (load > lastLoad && s.reps >= last.reps)
+}
+
+/*
+  The sets of an exercise as one row of boxes: the done ones say what was lifted (a tap deletes), the one
+  to do now is outlined, the rest are numbered. Under the ones still to do, what that set was last time ("era 9 rip." and "40 kg" on the
+  current one), and a done set that beat it gets a ↑. It replaces the dots, the "1/4" and the chips of the done
+  sets. Cardio, and exercises without a planned number of sets, list the logged sets as chips.
+*/
+function SetTrack({ item, current, onDelete }: { item: SessionItem; current: number | null; onDelete?: (setId: number, i: number) => void }) {
+  const { sets, exercise, target } = item
   const isCardio = exercise.kind === 'cardio'
+  const planned = isCardio ? 0 : (target?.sets ?? 0)
+  if (!planned) {
+    if (!sets.length) return null
+    return (
+      <div className="-mx-1 no-scrollbar flex gap-1.5 overflow-x-auto px-1">
+        {sets.map((s, i) => (
+          <button
+            key={s.id}
+            type="button"
+            disabled={!onDelete}
+            onClick={() => onDelete?.(s.id, i)}
+            className="shrink-0 rounded-full bg-neutral-100 px-3 py-1.5 text-xs font-semibold tabular-nums"
+          >
+            {isCardio
+              ? [
+                  s.durationMin && `${s.durationMin}′`,
+                  s.distanceKm && `${s.distanceKm} km`,
+                  s.distanceKm && s.durationMin && pace(s.distanceKm, s.durationMin),
+                  s.avgHr && `${s.avgHr} bpm`,
+                ]
+                  .filter(Boolean)
+                  .join(' · ')
+              : setText(s, exercise, i)}
+          </button>
+        ))}
+      </div>
+    )
+  }
+  // An extra set past the planned ones gets its own box while it is the one to do.
+  const count = Math.max(planned, sets.length + (current != null && current >= planned ? 1 : 0))
+  const box =
+    'flex min-h-11 min-w-16 flex-1 flex-col items-center justify-center rounded-xl px-1.5 py-1.5 text-xs leading-tight font-semibold whitespace-nowrap tabular-nums'
+  // The same set last time: the number to beat, in sight during the set.
+  const before = (i: number) => {
+    const l = item.last?.sets[i]
+    return l && (l.reps != null || l.loadKg != null) ? l : null
+  }
   return (
-    <div className="-mx-1 no-scrollbar flex gap-1.5 overflow-x-auto px-1">
-      {sets.map((s, i) => (
-        <button
-          key={s.id}
-          type="button"
-          disabled={!onDelete}
-          onClick={() => onDelete?.(s.id, i)}
-          className="shrink-0 rounded-full bg-neutral-100 px-2.5 py-1 text-xs font-semibold tabular-nums"
-        >
-          {isCardio
-            ? [
-                s.durationMin && `${s.durationMin}′`,
-                s.distanceKm && `${s.distanceKm} km`,
-                s.distanceKm && s.durationMin && pace(s.distanceKm, s.durationMin),
-                s.avgHr && `${s.avgHr} bpm`,
-              ]
-                .filter(Boolean)
-                .join(' · ')
-            : exercise.timed
-              ? `${s.reps ?? '?'} s`
-              : s.reps == null
-                ? `${w.set(i + 1)}${s.loadKg ? ` · ${numText(s.loadKg)} kg` : ''}`
-                : `${s.reps}${s.loadKg ? ` × ${numText(s.loadKg)} kg` : ` ${w.repsShort}`}`}
-          {onDelete && <span className="ml-1.5 text-neutral-400">✕</span>}
-        </button>
-      ))}
+    <div role="group" aria-label={w.setsOf(Math.min(sets.length, planned), planned)} className="-mx-1 no-scrollbar flex gap-1.5 overflow-x-auto px-1">
+      {Array.from({ length: count }, (_, i) => {
+        const s = sets[i]
+        if (s)
+          return (
+            <button
+              key={s.id}
+              type="button"
+              disabled={!onDelete}
+              onClick={() => onDelete?.(s.id, i)}
+              className={`${box} bg-neutral-100 text-neutral-900 ${i >= planned ? 'ring-1 ring-neutral-300 ring-inset' : ''}`}
+            >
+              <span>
+                {setLines(s, exercise, i)[0]}
+                {beat(s, before(i)) && (
+                  <span aria-label={w.beatLast} className="ml-0.5 text-accent-700">
+                    ↑
+                  </span>
+                )}
+              </span>
+              {setLines(s, exercise, i)[1] && <span>{setLines(s, exercise, i)[1]}</span>}
+            </button>
+          )
+        const last = before(i)
+        const lastLines = last && setLines(last, exercise, i)
+        return (
+          <span
+            key={`todo-${i}`}
+            aria-current={i === current ? 'step' : undefined}
+            className={`${box} ${i === current ? 'border-2 border-neutral-900 text-neutral-900' : 'border border-neutral-200 text-neutral-500'}`}
+          >
+            <span>{i === current ? w.set(i + 1) : i + 1}</span>
+            {lastLines && (
+              // Last time's same set, on two lines like the done ones; "era" on the one to do now.
+              <span className={`text-[11px] font-medium ${i === current ? 'text-neutral-600' : 'text-neutral-400'}`}>
+                <span className="block">{i === current ? w.was(lastLines[0]) : lastLines[0]}</span>
+                {lastLines[1] && <span className="block">{lastLines[1]}</span>}
+              </span>
+            )}
+          </span>
+        )
+      })}
     </div>
   )
 }
@@ -1238,13 +1383,16 @@ function RestTimer({
   until: end,
   total,
   next,
+  label,
   onOpen,
   onDone,
   onExtend,
 }: {
   until: number
   total: number
+  // `next` names what comes after in the notification; `label` says it on screen.
   next: string
+  label: string
   onOpen?: () => void
   onDone: () => void
   onExtend: () => void
@@ -1295,9 +1443,9 @@ function RestTimer({
         </p>
         <button type="button" disabled={!onOpen} onClick={onOpen} className="min-w-0 flex-1 text-left">
           <span className="block text-[11px] font-bold tracking-wider uppercase">{over ? w.go : w.rest}</span>
-          {next && (
-            <span className="block truncate text-xs font-semibold opacity-70">
-              {w.then(next)}
+          {label && (
+            <span className="line-clamp-2 text-xs font-semibold opacity-70">
+              {w.then(label)}
               {onOpen ? ' ›' : ''}
             </span>
           )}
@@ -1692,46 +1840,73 @@ function NumberField({
   )
 }
 
+/*
+  "Cambia": what is being replaced (and that sets, reps and rest stay), one search, then the exercises
+  that do the same movement with the equipment here, each with its photo and what it needs, so in the gym
+  one picks by what is free; "Altri muscoli" when the main muscle is not the same. Typing turns the list
+  into the catalog's results. The coach, for when nothing fits, is the last row.
+*/
 function SwapSheet({ sessionId, item, onClose, onAskCoach }: { sessionId: number; item: SessionItem; onClose: () => void; onAskCoach: () => void }) {
   const swap = useSwap(sessionId)
   const target = item.target!
+  const current = item.exercise
+  const choose = (id: number) => swap.mutate({ plannedExerciseId: target.exerciseId, exerciseId: id === target.exerciseId ? null : id }, { onSuccess: onClose })
+  const tagClass = 'shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold tracking-wide whitespace-nowrap uppercase'
   return (
     <Sheet title={w.swapTitle} onClose={onClose}>
-      {item.alternatives.length > 0 ? <p>{w.swapHint}</p> : <p>{w.swapNone}</p>}
-      {item.alternatives.length > 0 && (
-        <ul className="divide-y divide-neutral-200 rounded-2xl bg-neutral-100">
-          {item.alternatives.map((a) => (
-            <li key={a.id}>
-              <button
-                type="button"
-                className="flex w-full items-center justify-between px-4 py-3 text-left text-neutral-900"
-                disabled={swap.isPending}
-                onClick={() =>
-                  swap.mutate({ plannedExerciseId: target.exerciseId, exerciseId: a.id === target.exerciseId ? null : a.id }, { onSuccess: onClose })
-                }
-              >
-                <span>{a.name}</span>
-                {a.id === item.exercise.id ? (
-                  <span className="text-xs font-semibold text-accent-700">{w.current}</span>
-                ) : (
-                  a.id === target.exerciseId && <span className="text-xs text-neutral-500">{w.asPlanned}</span>
-                )}
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
-      {/* Any exercise of the catalog, also one already done today: its sets count for this card. */}
-      <div className="space-y-1">
-        <p className="text-xs font-semibold tracking-wider text-neutral-500 uppercase">{w.anotherExercise}</p>
+      <div className="space-y-4">
+        <div className="flex items-center gap-3 rounded-2xl bg-neutral-100 p-2.5">
+          <ExerciseThumb media={current.media} className="size-13" fallback={<IconDumbbell className="size-5 text-neutral-400" />} />
+          <span className="min-w-0 flex-1">
+            <span className="block text-[10px] font-bold tracking-wider text-neutral-500 uppercase">{w.swapInstead}</span>
+            <span className="block truncate font-semibold text-neutral-900">{current.name}</span>
+            <span className="block text-xs text-neutral-500">{w.swapKeeps}</span>
+          </span>
+        </div>
         <ExercisePicker
           placeholder={w.searchCatalog}
-          onPick={(e) => swap.mutate({ plannedExerciseId: target.exerciseId, exerciseId: e.id === target.exerciseId ? null : e.id }, { onSuccess: onClose })}
+          resultsLabel={w.inCatalog}
+          onPick={(e) => choose(e.id)}
+          empty={
+            <div className="space-y-1 pt-2">
+              <p className="text-[11px] font-bold tracking-wider text-neutral-500 uppercase">{w.swapSame}</p>
+              {item.alternatives.length > 0 ? (
+                <ul className="divide-y divide-neutral-200">
+                  {item.alternatives.map((a) => (
+                    <li key={a.id}>
+                      <ExerciseRow
+                        exercise={a}
+                        disabled={swap.isPending}
+                        onPick={() => choose(a.id)}
+                        tag={
+                          a.id === target.exerciseId ? (
+                            <span className={`${tagClass} bg-neutral-100 text-neutral-600`}>{w.asPlanned}</span>
+                          ) : (
+                            a.muscles[0] !== current.muscles[0] && <span className={`${tagClass} bg-amber-500/15 text-amber-600`}>{w.otherMuscles}</span>
+                          )
+                        }
+                      />
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="py-1 text-sm text-neutral-500">{w.swapNone}</p>
+              )}
+            </div>
+          }
         />
+        <button
+          type="button"
+          className="flex w-full items-center gap-3 rounded-2xl bg-neutral-100 px-4 py-3 text-left text-sm text-neutral-700"
+          onClick={onAskCoach}
+        >
+          <IconChat className="size-5 shrink-0 text-neutral-500" />
+          <span className="flex-1">{w.askCoachSwap}</span>
+          <span aria-hidden className="text-lg text-neutral-400">
+            ›
+          </span>
+        </button>
       </div>
-      <button type="button" className="w-full py-1 text-center text-sm font-semibold text-accent-700" onClick={onAskCoach}>
-        {w.askCoachSwap}
-      </button>
     </Sheet>
   )
 }
@@ -1926,73 +2101,39 @@ function setsSummary(c: SessionItem) {
       : sets.map((x) => `${x.reps ?? '–'}×${numText(x.loadKg ?? 0)}`).join(' · ')
 }
 
-// Everything about the movement in one sheet: the cue to keep in mind, the steps, the mistakes to avoid
-// (catalog exercises only) and the muscles it works.
-function InfoSheet({ name, tips, muscles, onClose }: { name: string; tips: ExerciseTips | null; muscles: string[]; onClose: () => void }) {
+// How to do the movement, in one sheet (catalog exercises): the cue to keep in mind, the steps and the
+// mistakes to avoid. The muscles it works are on the card (the small figure on the photo).
+function InfoSheet({ name, tips, onClose }: { name: string; tips: ExerciseTips; onClose: () => void }) {
   return (
     <Sheet title={name} onClose={onClose}>
-      {tips && (
-        <div className="space-y-5">
-          <p className="rounded-2xl bg-accent-500/10 px-4 py-3 text-base leading-snug font-semibold text-neutral-900">{tips.cue}</p>
-          <section>
-            <h2 className="mb-2 text-[11px] font-bold tracking-wider text-neutral-500 uppercase">{w.tipsSteps}</h2>
-            <ol className="space-y-2.5">
-              {tips.how.map((step, i) => (
-                <li key={i} className="flex gap-3">
-                  <span className="w-5 shrink-0 font-display text-xl leading-none font-extrabold text-accent-600">{i + 1}</span>
-                  <span className="text-sm leading-snug text-neutral-800">{step}</span>
-                </li>
-              ))}
-            </ol>
-          </section>
-          <section>
-            <h2 className="mb-2 text-[11px] font-bold tracking-wider text-neutral-500 uppercase">{w.tipsMistakes}</h2>
-            <ul className="space-y-2.5">
-              {tips.mistakes.map((m, i) => (
-                <li key={i} className="flex gap-3">
-                  <span aria-hidden className="w-5 shrink-0 text-center text-base leading-tight font-bold text-red-600">
-                    ✕
-                  </span>
-                  <span className="text-sm leading-snug text-neutral-800">{m}</span>
-                </li>
-              ))}
-            </ul>
-          </section>
-        </div>
-      )}
-      {muscles.length > 0 && (
-        <section className={tips ? 'mt-5' : ''}>
-          <h2 className="mb-2 text-[11px] font-bold tracking-wider text-neutral-500 uppercase">{w.musclesTitle}</h2>
-          <MuscleList muscles={muscles} />
+      <div className="space-y-5">
+        <p className="rounded-2xl bg-accent-500/10 px-4 py-3 text-base leading-snug font-semibold text-neutral-900">{tips.cue}</p>
+        <section>
+          <h2 className="mb-2 text-[11px] font-bold tracking-wider text-neutral-500 uppercase">{w.tipsSteps}</h2>
+          <ol className="space-y-2.5">
+            {tips.how.map((step, i) => (
+              <li key={i} className="flex gap-3">
+                <span className="w-5 shrink-0 font-display text-xl leading-none font-extrabold text-accent-600">{i + 1}</span>
+                <span className="text-sm leading-snug text-neutral-800">{step}</span>
+              </li>
+            ))}
+          </ol>
         </section>
-      )}
+        <section>
+          <h2 className="mb-2 text-[11px] font-bold tracking-wider text-neutral-500 uppercase">{w.tipsMistakes}</h2>
+          <ul className="space-y-2.5">
+            {tips.mistakes.map((m, i) => (
+              <li key={i} className="flex gap-3">
+                <span aria-hidden className="w-5 shrink-0 text-center text-base leading-tight font-bold text-red-600">
+                  ✕
+                </span>
+                <span className="text-sm leading-snug text-neutral-800">{m}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      </div>
     </Sheet>
-  )
-}
-
-// Which muscles the exercise works and where they are: the first in the catalog is the main one.
-function MuscleList({ muscles }: { muscles: string[] }) {
-  const where = t.training.muscleWhere as Record<string, string | undefined>
-  return (
-    <dl className="space-y-3">
-      {muscles.map((m, i) => (
-        <div key={m}>
-          <dt className="flex items-baseline gap-2">
-            <span className="font-semibold capitalize">{muscleLabel(m)}</span>
-            {muscles.length > 1 && (
-              <span
-                className={
-                  i === 0 ? 'text-[10px] font-bold tracking-wider text-accent-600 uppercase' : 'text-[10px] font-bold tracking-wider text-neutral-500 uppercase'
-                }
-              >
-                {i === 0 ? w.primary : w.secondary}
-              </span>
-            )}
-          </dt>
-          {where[m] && <dd className="text-sm text-neutral-600">{where[m]}</dd>}
-        </div>
-      ))}
-    </dl>
   )
 }
 
