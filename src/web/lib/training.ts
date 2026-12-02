@@ -9,7 +9,7 @@ import { anyPending, clientId, pendingFor, perform, readOffline, realId, startSy
 import { intl, t as text } from './i18n'
 import { effortStep } from '@/shared/effort'
 import { allDrillMedia, type Drill, type RoutineTip } from '@/shared/routines'
-import { DEFAULT_HOLD_SEC, equipmentAt, resolveDay, type ActivityId, type Place, type ProgressionNote } from '@/shared/training'
+import { DEFAULT_HOLD_SEC, schemeText, equipmentAt, resolveDay, type ActivityId, type Place, type ProgressionNote } from '@/shared/training'
 import { searchExercise } from '@/shared/exercise-names'
 
 const t = api.training
@@ -168,6 +168,8 @@ export function programToInput(full: FullProgram): ProgramInput {
         sets: e.sets,
         repsMin: e.repsMin,
         repsMax: e.repsMax,
+        repsBySet: e.repsBySet,
+        warmupSets: e.warmupSets,
         targetLoadKg: e.targetLoadKg,
         targetRpe: e.targetRpe,
         restSec: e.restSec,
@@ -236,6 +238,8 @@ type Prescribed = {
   sets?: number | null
   repsMin?: number | null
   repsMax?: number | null
+  repsBySet?: number[] | null
+  warmupSets?: number | null
   targetLoadKg?: number | null
   targetRpe?: number | null
   restSec?: number | null
@@ -249,7 +253,11 @@ type Prescribed = {
 // Prescription. Compact everywhere room is short: "3×8–12 · 60 kg · 90″", "3 serie · 45″", cardio
 // "fondo lento · 20′ · 5 km · Z2". `long` spells it out for the session card: "3 serie × 8–12 rip · rec 90″".
 // `brief` keeps only the volume, for the day card on Oggi: "3×8–12", "3×30–45 s", cardio "20′".
-export function targetLabel(e: Prescribed & { exercise: { kind: string; timed?: boolean; sided?: boolean } }, { long = false, brief = false } = {}) {
+// `warmup` (default: with `long`) adds the ramp-up sets; the session card shows them on their own line.
+export function targetLabel(
+  e: Prescribed & { exercise: { kind: string; timed?: boolean; sided?: boolean } },
+  { long = false, brief = false, warmup }: { long?: boolean; brief?: boolean; warmup?: boolean } = {},
+) {
   if (e.exercise.kind === 'cardio' && brief) return e.durationMin ? `${e.durationMin}′` : e.distanceKm ? `${e.distanceKm} km` : (e.cardioType ?? '')
   if (e.exercise.kind === 'cardio')
     return [e.cardioType, e.durationMin && `${e.durationMin}′`, e.distanceKm && `${e.distanceKm} km`, e.targetPace, e.hrZone && `Z${e.hrZone}`]
@@ -257,8 +265,11 @@ export function targetLabel(e: Prescribed & { exercise: { kind: string; timed?: 
       .join(' · ')
   const w = text.training.target
   const timed = !!e.exercise.timed
-  const reps = e.repsMin && e.repsMax && e.repsMin !== e.repsMax ? `${e.repsMin}–${e.repsMax}` : (e.repsMax ?? e.repsMin ?? (timed ? DEFAULT_HOLD_SEC : null))
-  const sets = e.sets ?? '?'
+  // A pyramid reads as its sets one by one ("12-10-8").
+  const pyramid = e.repsBySet && e.repsBySet.length >= 2 ? schemeText(e.repsBySet) : null
+  const reps =
+    pyramid ?? (e.repsMin && e.repsMax && e.repsMin !== e.repsMax ? `${e.repsMin}–${e.repsMax}` : (e.repsMax ?? e.repsMin ?? (timed ? DEFAULT_HOLD_SEC : null)))
+  const sets = (pyramid && e.repsBySet!.length) || (e.sets ?? '?')
   const head = long ? (reps ? w.setsTimes(sets, reps, timed) : w.sets(sets)) : reps ? `${sets}×${reps}${timed ? ' s' : ''}` : w.sets(sets)
   // Held positions: the range is seconds, so the rest gets its own word ("3×30–45 s · rec 45″").
   // Sided exercises: the numbers are the total, half per side.
@@ -267,6 +278,7 @@ export function targetLabel(e: Prescribed & { exercise: { kind: string; timed?: 
   return [
     head,
     perSide,
+    (warmup ?? long) && e.warmupSets ? w.warmup(e.warmupSets) : null,
     e.targetLoadKg && `${e.targetLoadKg.toLocaleString(intl)} kg`,
     e.targetRpe && `RPE ${e.targetRpe}`,
     e.restSec && `${long || timed ? `${w.rest} ` : ''}${e.restSec}″`,
@@ -298,7 +310,12 @@ export const muscleLabel = (code: string) => (text.training.muscles as Record<st
 export const progressionNote = (note: ProgressionNote) => (text.training.notes[note.code] as (n: ProgressionNote) => string)(note)
 
 export const drillText = (d: Drill) => text.training.drills[d.id]
-export const routineTip = (tip: RoutineTip) => (tip.code === 'run' ? text.training.routine.tips.run() : text.training.routine.tips.ramp(tip))
+export const routineTip = (tip: RoutineTip) =>
+  tip.code === 'run'
+    ? text.training.routine.tips.run()
+    : tip.code === 'ramp_planned'
+      ? text.training.routine.tips.ramp_planned(tip)
+      : text.training.routine.tips.ramp(tip)
 
 // Session effort (RPE) in words: { value 1–10, label, hint }, null if not rated.
 export function effortText(rpe: number | null | undefined) {

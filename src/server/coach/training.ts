@@ -3,7 +3,7 @@ import { and, eq, sql } from 'drizzle-orm'
 import { db } from '../db/client'
 import { exercises, trainingPrograms, type UserProfile } from '../db/schema'
 import { createProgram, loadProgram, programExerciseInput, writeDays, type ProgramInput } from '../training'
-import { LEVELS, LEVEL_LABELS, alternativesFor, doableWith, estimateMinutes, levelMinutes, type Level, type Place } from '../../shared/training'
+import { LEVELS, LEVEL_LABELS, alternativesFor, doableWith, estimateMinutes, levelMinutes, setReps, type Level, type Place } from '../../shared/training'
 import { placesOf } from './context'
 import { uid } from '../auth/user'
 import { coachText, type Problem } from './texts'
@@ -46,12 +46,12 @@ Hard rules:
 - Places: PERSON.profile.trainingPlaces with equipmentByPlace (gym = everything). Each exercise in EXERCISES lists the places where it can be done and its movement "pattern". Choose exercises for the person's main place (the first one); when the person trains elsewhere the app automatically swaps each exercise for one with the same pattern available there, so prefer patterns that have options in all their places. Running needs no equipment.
 - Respect injuries and limitations: avoid exercises that load an injured area, prefer safe alternatives, and mention it in notes.
 - Match experience: beginners get few compound lifts, moderate volume, 8-12 reps, RPE 6-8; intermediate/advanced more volume and specificity.
-- Weights/bodyweight: give sets, repsMin, repsMax, restSec; for exercises marked "timed" (held positions like plank) repsMin/repsMax are SECONDS held (e.g. 30-45); for exercises marked "sided" (one side at a time: side plank, lunges, single-leg work) reps and seconds are the TOTAL for both sides (12 = 6 per side; 30 s = 15 s per side); other one-arm/one-leg exercises (e.g. one-arm dumbbell row) count reps per side; targetLoadKg only when recentLifts justify it (otherwise null: the app's progression handles loads).
+- Weights/bodyweight: give sets, repsMin, repsMax, restSec; for exercises marked "timed" (held positions like plank) repsMin/repsMax are SECONDS held (e.g. 30-45); for exercises marked "sided" (one side at a time: side plank, lunges, single-leg work) reps and seconds are the TOTAL for both sides (12 = 6 per side; 30 s = 15 s per side); other one-arm/one-leg exercises (e.g. one-arm dumbbell row) count reps per side; targetLoadKg only when recentLifts justify it (otherwise null: the app's progression handles loads). "repsBySet": reps set by set only for a pyramid (e.g. [12, 10, 8]; sets and the range then follow from it), otherwise null. "warmupSets": ramp-up sets before the work sets (1-3, on the first heavy compound lift of a day) or null; the app suggests their loads. When editing a program, keep both as they are unless asked.
 - Cardio: give durationMin and/or distanceKm, cardioType (e.g. ${lang === 'English' ? '"easy run", "intervals 6x400 m"' : '"fondo lento", "ripetute 6x400 m"'}), hrZone 1-5 and targetPace ("m:ss/km") when sensible. Weekly running volume must not grow more than 10% from recent weeks.
 - Balance muscle groups across the week (push/pull/legs/core), alternate hard and easy days, give each day a clear name in ${lang} and a suggested weekday (1 = Monday) with rest days between hard sessions.
 - Write "explanation" in ${lang}, 4-8 short sentences: structure, progression, how it fits the goal and limits. No medical claims.
 Reply with ONE JSON object only, no prose, matching:
-{"explanation": string, "program": {"name": string, "goal": string, "weeks": number, "notes": string, "days": [{"name": string, "weekday": 1-7, "exercises": [{"exerciseId": number, "sets": number|null, "repsMin": number|null, "repsMax": number|null, "targetLoadKg": number|null, "restSec": number|null, "durationMin": number|null, "distanceKm": number|null, "targetPace": string|null, "hrZone": number|null, "cardioType": string|null, "notes": string|null, "minLevel": 1-3, "maxLevel": 1-3}]}]}}`
+{"explanation": string, "program": {"name": string, "goal": string, "weeks": number, "notes": string, "days": [{"name": string, "weekday": 1-7, "exercises": [{"exerciseId": number, "sets": number|null, "repsMin": number|null, "repsMax": number|null, "repsBySet": number[]|null, "warmupSets": number|null, "targetLoadKg": number|null, "restSec": number|null, "durationMin": number|null, "distanceKm": number|null, "targetPace": string|null, "hrZone": number|null, "cardioType": string|null, "notes": string|null, "minLevel": 1-3, "maxLevel": 1-3}]}]}}`
 
 export function validateTraining(out: TrainingOutput, profile: UserProfile) {
   const problems: Problem[] = []
@@ -82,7 +82,9 @@ export function validateTraining(out: TrainingOutput, profile: UserProfile) {
       note: say.tooManyDays(out.program.days.length, profile.trainingDaysPerWeek),
     })
 
-  const days = out.program.days.map((d) => ({ ...d, exercises: d.exercises.filter((e) => catalog.has(e.exerciseId)) })).filter((d) => d.exercises.length)
+  const days = out.program.days
+    .map((d) => ({ ...d, exercises: d.exercises.filter((e) => catalog.has(e.exerciseId)).map(setReps) }))
+    .filter((d) => d.exercises.length)
   for (const d of days) {
     for (const e of d.exercises)
       if (e.minLevel > e.maxLevel) problems.push({ fix: `Day "${d.name}": a row has minLevel > maxLevel.`, note: say.levelsSwapped(d.name) })
@@ -188,6 +190,8 @@ export function programToEdit(id: number) {
         sets: e.sets,
         repsMin: e.repsMin,
         repsMax: e.repsMax,
+        repsBySet: e.repsBySet,
+        warmupSets: e.warmupSets,
         targetLoadKg: e.targetLoadKg,
         restSec: e.restSec,
         durationMin: e.durationMin,

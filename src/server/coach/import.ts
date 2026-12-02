@@ -9,6 +9,7 @@ import { askForDraft, startInBackground } from './generation'
 import { coachText, replyLanguage, type Problem } from './texts'
 import type { TrainingDraft } from './training'
 import { findExercise, nameScore, nameTokens, sameExercise } from '@/shared/exercise-names'
+import { setReps } from '@/shared/training'
 
 /*
   A program someone else wrote (the person's trainer), read from the text of a PDF on the phone and
@@ -82,7 +83,8 @@ function vocabulary(all: ReturnType<typeof catalog>) {
 
 export const importSystem = (
   lang: string,
-) => `You copy a training program written by a personal trainer into a fitness app. You TRANSCRIBE, you do not design: keep the trainer's days, exercises, order, sets, reps, rest and notes exactly as written, even where you would do otherwise. Never add, drop or reorder exercises; never add warm-up or stretching rows (the app adds its own warm-up and cool-down), but keep the trainer's warm-up instructions in the program "notes".
+) => `You copy a training program written by a personal trainer into a fitness app. You TRANSCRIBE, you do not design: keep the trainer's days, exercises, order, sets, reps, rest and notes exactly as written, even where you would do otherwise. Never add, drop or reorder exercises; never add warm-up or stretching rows (the app adds its own warm-up and cool-down), but keep the trainer's warm-up instructions in the program "notes". The program "notes" hold only the trainer's general instructions as written (warm-up, cool-down, how to progress), never a summary of your own: null when there are none.
+Two exercises written together ("v crunch + russian twist 3x20+30", "in superserie con") are two rows, one per exercise, in that order, each with its own numbers (20 for the first, 30 for the second); say in "doubt" that the trainer pairs them.
 The text comes from a PDF: lines may be broken or columns mixed. Rebuild the table as the trainer meant it.
 For every exercise:
 - "source": the exercise's line as written in the text (short).
@@ -90,14 +92,15 @@ For every exercise:
 - Trainer shorthand: "man." manubri, "bil." bilanciere, "ez" bilanciere EZ, "p." panca (or "p.piana", "p.30°" = panca inclinata a 30°), "m." / "macch." macchina, "mtp" multipower (Smith machine), "fascia" / "band" elastico, "cavo" cavi, "singolo" / "monolaterale" / "1 braccio" one side at a time, "pectoral m." pectoral machine (butterfly). A fly ("croci", "aperture", "pectoral", "butterfly", "pec deck") and a press ("spinte", "distensioni", "panca", "chest press") are different movements: never match one to the other. "Kickback" with no body part is the triceps one.
 - sets, repsMin, repsMax, restSec (seconds), targetLoadKg only when the trainer wrote a load. "6-8" = repsMin 6, repsMax 8; "10" = 10 and 10; "max" = repsMin/repsMax null and say "fino a cedimento" in notes; "30\\"" on a held position = 30 seconds as reps.
 - Reps per side ("10/10", "10+10", "10 per gamba"): repsMin/repsMax = ONE side's reps (10) and "perSide": true. Never add the sides up: the app does it.
-- Reps that change set by set (a pyramid, "12-10-8", "8-6-6-4"): "scheme" = the sequence exactly as written; the app takes the range from it. Otherwise "scheme": null.
-- "notes": the trainer's own notes for that exercise (technique, tempo, bench angle, "con set di avvicinamento"), in ${lang}.
-- "doubt": one short sentence in ${lang} when something is unclear or approximated (an unreadable number, an exercise matched to a similar one, a technique the app cannot track such as a superset or a drop set); null otherwise. Plain words for the person: never name JSON fields (no "repsMin", "perSide"). A per-side count or a pyramid alone is not a doubt.
-Instructions written once for many rows ("recuperi 2-3' sui fondamentali, 60-90" il resto", "tutto a 3 serie") apply to each row they cover: set each row's value from them, the range's upper end when a range is given (and say so in "doubt" only if unsure which rows they cover).
+- Reps that change set by set (a pyramid, "12-10-8", "8-6-6-4"): "scheme" = the sequence exactly as written; the app makes one target per set from it. Otherwise "scheme": null.
+- Ramp-up sets ("con set di avvicinamento", "2 serie di avvicinamento", "2 serie di riscaldamento"): "warmupSets" = how many (2 when no number is written), on the row they are written for (a general instruction such as "prima del primo multiarticolare", if the text has one, goes on the one row it means). They are not work sets: never count them in "sets". Only where the trainer asks for them: never add ramp-up sets to other rows. Otherwise "warmupSets": null.
+- "notes": only what the trainer wrote for that exercise beyond its name and numbers (technique, tempo, bench angle, "versione avanzata"), in ${lang}; null when nothing. Never describe the exercise or repeat its name.
+- "doubt": one short sentence in ${lang} when something is unclear or approximated (an unreadable number, an exercise matched to a similar one, a technique the app cannot track such as a superset or a drop set); null otherwise. Plain words for the person: never name JSON fields (no "repsMin", "perSide"). A per-side count, a pyramid or ramp-up sets alone are not a doubt.
+Instructions the trainer writes once for many rows (for example, if the text says "recuperi 2-3' sui fondamentali, 60-90" il resto" or "tutto a 3 serie") apply to each row they cover; never invent one the text does not contain: set each row's value from them, the range's upper end when a range is given (and say so in "doubt" only if unsure which rows they cover).
 Days: keep the trainer's names (e.g. "A", "Scheda B — Tirata"); "weekday" (1 = Monday) only if the trainer or the person's note says which day.
 "explanation" in ${lang}: 2-4 short sentences addressed to the person, saying what you understood (days, how many exercises, anything you approximated) and asking them to check it.
 Reply with ONE JSON object only, no prose, matching:
-{"explanation": string, "program": {"name": string, "goal": string|null, "weeks": number|null, "notes": string|null, "days": [{"name": string, "weekday": 1-7|null, "exercises": [{"source": string, "exerciseId": number|null, "newExercise": {"name": string, "aliases": string[], "kind": "pesi"|"corpo_libero"|"cardio", "pattern": string|null, "muscles": string[], "equipment": string[], "compound": boolean, "timed": boolean, "sided": boolean}|null, "sets": number|null, "repsMin": number|null, "repsMax": number|null, "restSec": number|null, "targetLoadKg": number|null, "durationMin": number|null, "distanceKm": number|null, "perSide": boolean, "scheme": string|null, "notes": string|null, "doubt": string|null}]}]}}`
+{"explanation": string, "program": {"name": string, "goal": string|null, "weeks": number|null, "notes": string|null, "days": [{"name": string, "weekday": 1-7|null, "exercises": [{"source": string, "exerciseId": number|null, "newExercise": {"name": string, "aliases": string[], "kind": "pesi"|"corpo_libero"|"cardio", "pattern": string|null, "muscles": string[], "equipment": string[], "compound": boolean, "timed": boolean, "sided": boolean}|null, "sets": number|null, "repsMin": number|null, "repsMax": number|null, "restSec": number|null, "targetLoadKg": number|null, "durationMin": number|null, "distanceKm": number|null, "perSide": boolean, "scheme": string|null, "warmupSets": number|null, "notes": string|null, "doubt": string|null}]}]}}`
 
 export function importMessages(text: string, note: string | null): ChatMessage[] {
   const all = catalog()
@@ -132,13 +135,13 @@ export function importMessages(text: string, note: string | null): ChatMessage[]
 const norm = (s: string) => s.trim().toLowerCase().replace(/\s+/g, ' ')
 
 /*
-  The numbers the app derives itself rather than trusting the model: a pyramid's range (its scheme stays
-  in the notes, or it is lost once approved) and reps per side, doubled only for an exercise the app
+  The numbers the app derives itself rather than trusting the model: a pyramid's reps set by set (and
+  from them sets and range) and reps per side, doubled only for an exercise the app
   counts as sided (its reps are the total of both sides); on any other the count stays one side's and
   the notes say so. And a held position the model left without seconds ("Plank 3x40\""): its seconds
   from the line as written.
 */
-type Facts = { scheme?: string | null; perSide?: boolean; sided?: boolean; timed?: boolean; source?: string }
+type Facts = { scheme?: string | null; perSide?: boolean; sided?: boolean; timed?: boolean; source?: string; sets?: number | null }
 // Seconds written after a number: 40", 40″, 40'', 40s, 40 sec (not 2' = minutes).
 const SECONDS = /(\d+)\s*(?:"|″|''|s\b|sec)/g
 // Reps written per side: "10/10", "10+10", "10 per gamba", "x lato". The model also says so for a one-side
@@ -146,8 +149,9 @@ const SECONDS = /(\d+)\s*(?:"|″|''|s\b|sec)/g
 const PER_SIDE = /\d\s*[/+]\s*\d|\bper\s+(?:lato|gamba|braccio)|\bx\s*lato|\beach\b|\bper side\b/i
 
 export function prescription(r: { repsMin?: number | null; repsMax?: number | null; notes?: string | null }, f: Facts = {}) {
-  const { scheme = null, perSide = false, sided = false, timed = false, source = '' } = f
+  const { scheme = null, perSide = false, sided = false, timed = false, source = '', sets = null } = f
   let { repsMin = null, repsMax = null, notes = null } = r
+  let repsBySet: number[] | null = null
   if (timed && repsMin == null && repsMax == null) {
     // The first seconds on the line are the hold (a rest, when written, comes after it).
     const held = [...source.matchAll(SECONDS)][0]
@@ -155,15 +159,20 @@ export function prescription(r: { repsMin?: number | null; repsMax?: number | nu
   }
   const steps = (scheme?.match(/\d+/g) ?? []).map(Number)
   if (scheme && steps.length >= 2) {
+    // "4 serie 12-10-8": the last number again for the sets the scheme leaves out.
+    repsBySet = steps.concat(Array<number>(Math.max(0, (sets ?? 0) - steps.length)).fill(steps.at(-1)!))
     repsMin = Math.min(...steps)
     repsMax = Math.max(...steps)
-    if (!notes?.includes(scheme)) notes = [scheme, notes].filter(Boolean).join(' · ')
+    // The scheme is in the numbers now: the notes keep only the trainer's words around it.
+    const rest = notes?.replace(scheme, '').replace(/^[\s·,;-]+|[\s·,;-]+$/g, '')
+    notes = rest || null
   }
   if (perSide && sided) {
     repsMin = repsMin && repsMin * 2
     repsMax = repsMax && repsMax * 2
+    repsBySet = repsBySet && repsBySet.map((n) => n * 2)
   } else if (perSide) notes = [coachText().importPerSide, notes].filter(Boolean).join(' · ')
-  return { repsMin, repsMax, notes }
+  return { repsMin, repsMax, repsBySet, notes }
 }
 
 // A new exercise's name holds no bench angle ("Croci alla panca inclinata 30° con manubri"): that is the bench's setting.
@@ -225,8 +234,8 @@ export function validateImport(out: z.infer<typeof importOutput>) {
       if (id == null) return []
       const { source, doubt: _d, perSide, scheme, newExercise: _, exerciseId: __, ...rx } = r
       const ex = id < 0 ? [...fresh.values()].find((f) => f.id === id) : byId.get(id)
-      const facts = { scheme, perSide: perSide && (!source || PER_SIDE.test(source)), sided: !!ex?.sided, timed: !!ex?.timed, source }
-      return [{ ...rx, ...prescription(rx, facts), exerciseId: id, minLevel: 1, maxLevel: 3, source, doubt }]
+      const facts = { scheme, perSide: perSide && (!source || PER_SIDE.test(source)), sided: !!ex?.sided, timed: !!ex?.timed, source, sets: rx.sets }
+      return [{ ...setReps({ ...rx, ...prescription(rx, facts) }), exerciseId: id, minLevel: 1, maxLevel: 3, source, doubt }]
     }),
   }))
   if (unknown.length)

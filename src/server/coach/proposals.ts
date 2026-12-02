@@ -42,7 +42,7 @@ function compactContext() {
           id: e.exerciseId,
           name: e.exercise.name,
           sets: e.sets,
-          reps: [e.repsMin, e.repsMax],
+          reps: e.repsBySet ? e.repsBySet.join('-') : [e.repsMin, e.repsMax],
           km: e.distanceKm,
           min: e.durationMin,
         })),

@@ -180,6 +180,11 @@ export const it = {
         body: 'Nel catalogo ci sono 22 esercizi in più, con foto e consigli: front squat, hack squat, stacco sumo, panca declinata e presa stretta, rematore T-bar e alla macchina, pullover, scrollate, Arnold press, tirate al mento, curl alla panca Scott, French press con EZ, ab wheel, Pallof press, farmer walk e altri. Li puoi mettere nelle tue schede, e il coach li usa quando ti prepara o ti importa una scheda.',
         action: 'Vai alle schede',
       },
+      pyramids: {
+        title: 'Piramidi e avvicinamento',
+        body: 'Le schede ora possono avere ripetizioni diverse a ogni serie, come 12-10-8: durante l’allenamento ogni serie ti propone le sue ripetizioni e il carico che avevi usato in quella serie, e quando le chiudi tutte l’app ti fa salire su ognuna. Le serie di avvicinamento che scrive il PT compaiono sulla card prima della prima serie, con i carichi già calcolati. Le schede importate le prendono da sole; a mano: tocca le ripetizioni di un esercizio → Serie per serie.',
+        action: 'Vai alle schede',
+      },
     },
   },
   reminders: {

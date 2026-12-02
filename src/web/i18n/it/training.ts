@@ -32,6 +32,7 @@ export const training = {
     setsTimes: (n: number | string, reps: number | string, timed: boolean) => `${n} serie × ${reps} ${timed ? 's' : 'rip'}`,
     halfPerSide: 'metà per lato',
     halfPerSideShort: '½ per lato',
+    warmup: (n: number) => (n === 1 ? '+1 serie di avvicinamento' : `+${n} serie di avvicinamento`),
     rest: 'rec',
   },
 
@@ -50,6 +51,11 @@ export const training = {
     hold_hard: (n: Note<'hold_hard'>) => `Tutte a ${n.sec} s, ma era al limite (fatica ${n.rpe}): oggi consolida.`,
     hold_up: (n: Note<'hold_up'>) => `Tutte le serie a ${n.sec} s: oggi prova ${n.next} s.`,
     hold_target: (n: Note<'hold_target'>) => `Obiettivo: ${n.sec} s in tutte le serie.`,
+    pyr_target: (n: Note<'pyr_target'>) => `Obiettivo: ${n.scheme} ripetizioni, una serie dopo l’altra.`,
+    pyr_bw_done: (n: Note<'pyr_bw_done'>) => `Tutte le serie fatte (${n.scheme}): è ora di una variante più difficile.`,
+    pyr_hard: (n: Note<'pyr_hard'>) => `Tutte le serie fatte (${n.scheme}), ma era al limite (fatica ${n.rpe}): stessi carichi dell’ultima volta.`,
+    pyr_up: (n: Note<'pyr_up'>) => `Tutte le serie fatte (${n.scheme})${n.easy ? ' senza fatica' : ''}: oggi +${kg(n.step)} su ogni serie.`,
+    pyr_same: (n: Note<'pyr_same'>) => `Stessi carichi dell’ultima volta. Quando chiudi tutte le serie (${n.scheme}), sali di ${kg(n.step)}.`,
   },
 
   // Fixed equipment codes (lib/profile.ts EQUIPMENT); anything typed by the user is shown as is.
@@ -300,6 +306,9 @@ export const training = {
       timed: 'Fai {sets} serie da {reps} secondi, poi riposa {rest}.',
       cardio: 'Per {duration}, {distance}, in {zone}, al passo {pace}. Tipo: {type}.',
       versions: 'Vale per {versions}.',
+      warmup: 'Prima {warmup} di avvicinamento.',
+      warmupSets: (n: number) => (n === 1 ? '1 serie' : `${n} serie`),
+      noWarmup: 'nessuna serie',
       notes: 'Note: {notes}',
       noLoad: 'senza peso',
       minutes: (n: string) => `${n} minuti`,
@@ -337,6 +346,10 @@ export const training = {
     swapHint: (name: string) => `Al posto di ${name}: serie, ripetizioni e recupero restano.`,
     backToExercise: '← Indietro',
     reps: 'Ripetizioni',
+    repsSame: 'Uguali in ogni serie',
+    repsBySet: 'Serie per serie',
+    setN: (n: number) => `${n}ª serie`,
+    warmupSets: 'Serie di avvicinamento',
     seconds: 'Secondi',
     rest: 'Recupero',
     restOther: 'Altro',
@@ -446,6 +459,9 @@ export const training = {
     kgExtra: 'Kg extra',
     repsShort: 'rip.',
     perSide: (n: number) => `${n} per lato`,
+    // The trainer's ramp-up sets, before the first work set.
+    warmupTitle: 'Avvicinamento',
+    warmupLight: (reps: number[]) => `${reps.length === 1 ? '1 serie leggera' : `${reps.length} serie leggere`} da ${reps.join(', ')} rip., carico che sale`,
     nextExercise: 'Prossimo esercizio →',
     closeWorkout: 'Chiudi l’allenamento →',
     extraSet: '+ Serie extra',
@@ -539,6 +555,10 @@ export const training = {
       load: 'Carico consigliato.',
       rpe: (rpe: number, margin: number) => `Fatica a fine serie (10 = non ne fai un’altra): ${rpe} vuol dire circa ${margin} ripetizioni di margine.`,
       rest: 'Secondi di recupero tra una serie e l’altra: il timer parte da solo.',
+      pyramid: (steps: number[]) =>
+        `Ripetizioni serie per serie: ${steps.map((n, i) => `${i + 1}ª ${n}`).join(', ')}. Di solito il carico sale mentre le ripetizioni scendono. Quando le fai tutte, la volta dopo l’app ti propone più carico su ogni serie.`,
+      warmupKey: (n: number) => `+${n} avv.`,
+      warmup: 'Serie di avvicinamento prima delle serie vere: leggere, con il carico che sale verso quello di lavoro. Non si segnano.',
     },
     finish: 'Termina',
   },
@@ -565,6 +585,8 @@ export const training = {
     tips: {
       run: () => 'Poi parti dal ritmo più lento della corsa: i primi minuti sono ancora riscaldamento.',
       ramp: (tip: Extract<RoutineTip, { code: 'ramp' }>) => `Poi 1–2 serie leggere di ${tip.exercise}, con metà carico, prima della prima serie vera.`,
+      ramp_planned: (tip: Extract<RoutineTip, { code: 'ramp_planned' }>) =>
+        `Poi ${tip.sets === 1 ? '1 serie' : `${tip.sets} serie`} di avvicinamento di ${tip.exercise}, come dice la scheda: i carichi sono sulla sua card.`,
     },
   },
 

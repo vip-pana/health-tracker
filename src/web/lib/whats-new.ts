@@ -13,6 +13,7 @@ export const NEWS: { id: NewsId; to: '/impostazioni' | '/allenamento/schede/impo
   { id: 'reminders', to: '/impostazioni' },
   { id: 'trainerProgram', to: '/allenamento/schede/importa' },
   { id: 'moreExercises', to: '/allenamento/schede' },
+  { id: 'pyramids', to: '/allenamento/schede' },
 ]
 
 const KEY = 'ht.news-seen'

@@ -4,7 +4,7 @@ import { db } from '@/server/db/client'
 import { bodyWeights, diaryDays, exercises, plans, trainingPrograms, userProfile, workoutSessions } from '@/server/db/schema'
 import { profileSnapshot } from '@/server/profile'
 import { seedExercises } from '@/server/exercise-seed'
-import { fatigueAlert, oneRepMax, pace, progression, sessionKcal } from '@/shared/training'
+import { fatigueAlert, oneRepMax, pace, progression, repsForSet, sessionKcal, setReps, warmupLadder } from '@/shared/training'
 import { eq } from 'drizzle-orm'
 
 const req = (method: string, path: string, body?: unknown) =>
@@ -613,5 +613,94 @@ describe('versions, places and alternatives', () => {
       .map((e) => e.name)
     expect(sided).toEqual(expect.arrayContaining(['Plank laterale', 'Affondi', 'Squat bulgaro']))
     expect(sided).not.toContain('Plank')
+  })
+})
+
+describe('reps set by set and ramp-up sets', () => {
+  test('a pyramid keeps sets and range in step; each set has its own reps', () => {
+    expect(setReps({ sets: 4, repsMin: 1, repsMax: 1, repsBySet: [12, 10, 8] })).toMatchObject({ sets: 3, repsMin: 8, repsMax: 12 })
+    expect(setReps({ sets: 3, repsMin: 8, repsMax: 12, repsBySet: [10] })).toEqual({ sets: 3, repsMin: 8, repsMax: 12, repsBySet: null })
+    const pyr = { repsMin: 4, repsMax: 8, repsBySet: [8, 6, 6, 4] }
+    expect([1, 2, 3, 4, 5].map((n) => repsForSet(pyr, n))).toEqual([8, 6, 6, 4, 4])
+    expect(repsForSet({ repsMin: 8, repsMax: 12 }, 2)).toBe(12)
+  })
+
+  test('progression set against set: every set at its reps → each load up', () => {
+    const t = { sets: 3, repsMin: 8, repsMax: 12, targetLoadKg: null, repsBySet: [12, 10, 8] }
+    const done = [
+      { reps: 12, loadKg: 20 },
+      { reps: 10, loadKg: 22.5 },
+      { reps: 8, loadKg: 25 },
+    ]
+    expect(progression('pesi', false, t, done)).toMatchObject({
+      reps: 12,
+      loadsBySet: [22.5, 25, 27.5],
+      note: { code: 'pyr_up', scheme: '12-10-8', step: 2.5 },
+    })
+    // One set short: the same loads, and what unlocks the step.
+    const short = [done[0]!, done[1]!, { reps: 7, loadKg: 25 }]
+    expect(progression('pesi', false, t, short)).toMatchObject({ loadsBySet: [20, 22.5, 25], note: { code: 'pyr_same', step: 2.5 } })
+    // At the limit: consolidate.
+    expect(progression('pesi', false, t, done, false, 9)).toMatchObject({ loadsBySet: [20, 22.5, 25], note: { code: 'pyr_hard' } })
+    // A plain range is untouched: all sets at 8 of 8–12 is not enough.
+    expect(progression('pesi', false, { ...t, repsBySet: null }, done).note.code).toBe('load_same')
+    expect(progression('corpo_libero', false, t, [{ reps: 12, loadKg: null }]).note).toEqual({ code: 'pyr_target', scheme: '12-10-8' })
+  })
+
+  test('ramp-up sets climb towards the working load', () => {
+    expect(warmupLadder(2, 100)).toEqual([
+      { reps: 8, loadKg: 50 },
+      { reps: 4, loadKg: 75 },
+    ])
+    expect(warmupLadder(3, 61)).toEqual([
+      { reps: 8, loadKg: 25 },
+      { reps: 5, loadKg: 37.5 },
+      { reps: 3, loadKg: 50 },
+    ])
+    // No load yet: the reps only.
+    expect(warmupLadder(1, null)).toEqual([{ reps: 8, loadKg: null }])
+    expect(warmupLadder(0, 100)).toEqual([])
+  })
+
+  test("a pyramid in a program and in the session; today's change of reps makes it a plain range", async () => {
+    const bench = exId('Panca piana con bilanciere')
+    const prog = await json<{ id: number }>(
+      req('POST', '/training/programs', {
+        name: 'PT',
+        days: [{ name: 'A', exercises: [{ exerciseId: bench, sets: 2, repsMin: 5, repsMax: 5, repsBySet: [8, 6, 6, 4], warmupSets: 2 }] }],
+      }),
+    )
+    type Row = { id: number; exerciseId: number; sets: number; repsMin: number; repsMax: number; repsBySet: number[] | null; warmupSets: number | null }
+    const full = await json<{ days: { id: number; exercises: Row[] }[] }>(req('GET', `/training/programs/${prog.id}`))
+    expect(full.days[0]!.exercises[0]).toMatchObject({ sets: 4, repsMin: 4, repsMax: 8, repsBySet: [8, 6, 6, 4], warmupSets: 2 })
+
+    const s1 = await json<{ id: number }>(req('POST', '/training/sessions', { date: '2026-10-26', programDayId: full.days[0]!.id }))
+    for (const [reps, loadKg] of [
+      [8, 60],
+      [6, 65],
+      [6, 65],
+      [4, 70],
+    ])
+      await req('POST', `/training/sessions/${s1.id}/sets`, { exerciseId: bench, reps, loadKg })
+    await req('POST', `/training/sessions/${s1.id}/finish`, { durationMin: 40, rpe: 7 })
+
+    const s2 = await json<{ id: number }>(req('POST', '/training/sessions', { date: '2026-10-29', programDayId: full.days[0]!.id }))
+    type View = {
+      items: { target: { repsBySet: number[] | null; warmupSets: number | null }; suggestion: { loadsBySet?: number[]; note: { code: string } } }[]
+    }
+    const view = await json<View>(req('GET', `/training/sessions/${s2.id}`))
+    // Compound: +5% of 70 rounded = 2.5 kg on each set.
+    expect(view.items[0]).toMatchObject({
+      target: { repsBySet: [8, 6, 6, 4], warmupSets: 2 },
+      suggestion: { loadsBySet: [62.5, 67.5, 67.5, 72.5], note: { code: 'pyr_up' } },
+    })
+
+    // The session coach sets today's reps: a plain 3 × 5 for today only.
+    db.update(workoutSessions)
+      .set({ targets: { [String(bench)]: { sets: 3, repsMin: 5, repsMax: 5 } } })
+      .where(eq(workoutSessions.id, s2.id))
+      .run()
+    const changed = await json<View>(req('GET', `/training/sessions/${s2.id}`))
+    expect(changed.items[0]!.target).toMatchObject({ repsBySet: null, warmupSets: 2 })
   })
 })

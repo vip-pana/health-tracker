@@ -74,7 +74,8 @@ export const drillMedia = (id: DrillId) => DRILL_MEDIA[id] ?? null
 export const allDrillMedia = () => [...new Set(Object.values(DRILL_MEDIA))]
 
 // A closing hint under the warm-up: ease into the run, or ramp-up sets of the first lift.
-export type RoutineTip = { code: 'run' } | { code: 'ramp'; exercise: string }
+// ramp_planned: the program itself asks for ramp-up sets on that lift (shown on its card).
+export type RoutineTip = { code: 'run' } | { code: 'ramp'; exercise: string } | { code: 'ramp_planned'; exercise: string; sets: number }
 
 export type Routine = { drills: Drill[]; sec: number; tip: RoutineTip | null }
 export type Routines = { warmup: Routine; cooldown: Routine }

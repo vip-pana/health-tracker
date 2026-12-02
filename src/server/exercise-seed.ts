@@ -380,7 +380,6 @@ const SEED: Seed[] = [
   },
   {
     name: 'Lat machine a un braccio',
-    sided: true,
     aliases: ['lat machine singolo', 'lat pulldown singolo', 'lat pull down singolo', 'lat singolo', 'lat un braccio', 'one arm lat pulldown'],
     media: 'One_Arm_Lat_Pulldown',
     pattern: 'tirata_verticale',
@@ -465,7 +464,6 @@ const SEED: Seed[] = [
   },
   {
     name: 'Curl concentrato',
-    sided: true,
     aliases: ['curl concentrato manubri', 'curl concentrato manubrio', 'concentration curl'],
     media: 'Concentration_Curls',
     pattern: 'bicipiti',
@@ -484,7 +482,6 @@ const SEED: Seed[] = [
   },
   {
     name: 'Bayesian curl',
-    sided: true,
     aliases: ['bayesian', 'curl bayesian', 'bayesian curl cavi', 'curl cavi dietro'],
     pattern: 'bicipiti',
     kind: 'pesi',
@@ -494,7 +491,6 @@ const SEED: Seed[] = [
   },
   {
     name: 'Kickback ai cavi',
-    sided: true,
     aliases: ['kickback cavi', 'kickback tricipiti cavi', 'tricipiti kickback cavi'],
     pattern: 'tricipiti',
     kind: 'pesi',
@@ -505,7 +501,6 @@ const SEED: Seed[] = [
   },
   {
     name: 'Kickback con manubrio',
-    sided: true,
     aliases: ['kickback manubrio', 'kickback manubri', 'kickback tricipiti manubrio', 'tricep kickback'],
     media: 'Tricep_Dumbbell_Kickback',
     pattern: 'tricipiti',
@@ -680,7 +675,6 @@ const SEED: Seed[] = [
   },
   {
     name: 'Alzate laterali ai cavi',
-    sided: true,
     aliases: ['alzate laterali cavi', 'laterali cavi', 'cable lateral raise'],
     media: 'Cable_Seated_Lateral_Raise',
     pattern: 'spalle',

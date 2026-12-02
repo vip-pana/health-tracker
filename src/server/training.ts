@@ -4,6 +4,7 @@ import { db } from './db/client'
 import { exercises, programDays, programExercises, trainingPrograms, workoutSessions, workoutSets } from './db/schema'
 import type { Tx } from './db/client'
 import { weekdayOf } from '../shared/nutrition'
+import { setReps } from '../shared/training'
 import { uid } from './auth/user'
 
 const posInt = z.number().int().positive()
@@ -15,6 +16,10 @@ export const programExerciseInput = z.object({
   // Seconds for held positions (exercises.timed), hence the high cap.
   repsMin: z.number().int().min(1).max(600).nullish(),
   repsMax: z.number().int().min(1).max(600).nullish(),
+  // A pyramid ("12-10-8"): one number per set; sets and range follow from it (setReps()).
+  repsBySet: z.array(z.number().int().min(1).max(600)).max(20).nullish(),
+  // Ramp-up sets before the work sets, suggested on the session card.
+  warmupSets: z.number().int().min(0).max(5).nullish(),
   targetLoadKg: optNum,
   targetRpe: z.number().min(1).max(10).nullish(),
   restSec: z.number().int().min(0).max(900).nullish(),
@@ -90,7 +95,7 @@ export function writeDays(tx: Tx, programId: number, days: ProgramInput['days'])
     }
     if (d.exercises.length)
       tx.insert(programExercises)
-        .values(d.exercises.map((e, i) => ({ ...e, userId: uid(), dayId, position: i })))
+        .values(d.exercises.map((e, i) => ({ ...setReps(e), warmupSets: e.warmupSets || null, userId: uid(), dayId, position: i })))
         .run()
   })
 }

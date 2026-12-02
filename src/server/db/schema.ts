@@ -296,6 +296,11 @@ export const programExercises = sqliteTable(
     sets: integer('sets'),
     repsMin: integer('reps_min'),
     repsMax: integer('reps_max'),
+    // Reps that change set by set (a pyramid, "12-10-8"): one number per set. When set, `sets` is its length
+    // and repsMin/repsMax its lowest and highest (shared/training.ts setReps()). Null = the same range every set.
+    repsBySet: text('reps_by_set', { mode: 'json' }).$type<number[]>(),
+    // Ramp-up sets before the work sets ("con 2 serie di avvicinamento"): suggested, not logged.
+    warmupSets: integer('warmup_sets'),
     targetLoadKg: real('target_load_kg'),
     targetRpe: real('target_rpe'),
     restSec: integer('rest_sec'),

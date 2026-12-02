@@ -12,7 +12,7 @@ import { SessionCoach } from '@/web/components/SessionCoach'
 import { IconChat } from '@/web/components/icons'
 import { Sheet } from '@/web/components/Sheet'
 import { Button, Loading, Metric, Segmented } from '@/web/components/ui'
-import { DEFAULT_HOLD_SEC, doneResult, pace, type ExerciseKind, type Level } from '@/shared/training'
+import { DEFAULT_HOLD_SEC, doneResult, pace, repsForSet, schemeText, warmupLadder, type ExerciseKind, type Level } from '@/shared/training'
 import { exerciseTips, type ExerciseTips } from '@/shared/exercise-tips'
 import { formatDay } from '@/web/lib/diary'
 import { numText, parseDecimal } from '@/web/lib/num'
@@ -616,10 +616,25 @@ function ExerciseCard({
   // Prefill: today's previous set, else the progression suggestion, else the target.
   // Held positions: `reps` is the seconds to hold, from the suggestion (not from the last hold).
   const timed = exercise.timed && !isCardio
+  // A pyramid ("12-10-8"): each set starts from its own reps and from its own load of last time.
+  const pyramid = !timed && !isCardio && !!target?.repsBySet && target.repsBySet.length >= 2
+  const pyramidReps = (k: number) => String(repsForSet(target!, k) ?? '')
+  const pyramidLoad = (k: number) => numText(suggestion?.loadsBySet?.[k - 1] ?? sets.at(-1)?.loadKg ?? suggestion?.loadKg ?? target?.targetLoadKg)
   const [reps, setReps] = useState(
-    String(timed ? (suggestion?.reps ?? target?.repsMax ?? DEFAULT_HOLD_SEC) : (prev?.reps ?? suggestion?.reps ?? target?.repsMax ?? target?.repsMin ?? '')),
+    pyramid
+      ? pyramidReps(sets.length + 1)
+      : String(
+          timed ? (suggestion?.reps ?? target?.repsMax ?? DEFAULT_HOLD_SEC) : (prev?.reps ?? suggestion?.reps ?? target?.repsMax ?? target?.repsMin ?? ''),
+        ),
   )
-  const [load, setLoad] = useState(numText(prev?.loadKg ?? suggestion?.loadKg ?? target?.targetLoadKg))
+  const [load, setLoad] = useState(pyramid ? pyramidLoad(sets.length + 1) : numText(prev?.loadKg ?? suggestion?.loadKg ?? target?.targetLoadKg))
+  // The next set of a pyramid has other numbers: they come in when a set is logged (or deleted).
+  const [setsSeen, setSetsSeen] = useState(sets.length)
+  if (pyramid && setsSeen !== sets.length) {
+    setSetsSeen(sets.length)
+    setReps(pyramidReps(sets.length + 1))
+    setLoad(pyramidLoad(sets.length + 1))
+  }
   const [minutes, setMinutes] = useState(String(target?.durationMin ?? ''))
   const [km, setKm] = useState(numText(target?.distanceKm))
   const [hr, setHr] = useState('')
@@ -723,7 +738,12 @@ function ExerciseCard({
         <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
           {target && (
             <button type="button" onClick={() => setExplain(true)} className="hit flex min-w-0 items-center gap-1.5 text-left font-semibold">
-              <span className="truncate">{targetLabel({ ...target, targetLoadKg: suggestion?.loadKg ?? target.targetLoadKg, exercise }, { long: true })}</span>
+              <span className="truncate">
+                {targetLabel(
+                  { ...target, targetLoadKg: pyramid ? null : (suggestion?.loadKg ?? target.targetLoadKg), exercise },
+                  { long: true, warmup: false },
+                )}
+              </span>
               <span
                 aria-label={w.whatMeans}
                 className="flex size-4 shrink-0 items-center justify-center rounded-full border border-neutral-400 text-[10px] font-bold text-neutral-500"
@@ -736,6 +756,9 @@ function ExerciseCard({
         </div>
         {exercise.benchAngle != null && <BenchAngle exerciseId={exercise.id} deg={exercise.benchAngle} readOnly={readOnly} />}
         {target?.notes && <p className="truncate text-xs text-neutral-500">{target.notes}</p>}
+        {!readOnly && !done && !sets.length && !isCardio && !timed && !!target?.warmupSets && (
+          <WarmupSets count={target.warmupSets} workLoad={parseDecimal(load)} />
+        )}
         {/* The cue in sight during the set; a tap opens everything about the movement. */}
         {tips && (
           <button type="button" onClick={() => setInfoOpen(true)} className="hit flex w-full min-w-0 items-center gap-1.5 text-left text-xs">
@@ -1926,13 +1949,30 @@ function MuscleList({ muscles }: { muscles: string[] }) {
   )
 }
 
+// The trainer's ramp-up sets before the first work set, from the load about to be used: suggested, not logged.
+function WarmupSets({ count, workLoad }: { count: number; workLoad: number | null }) {
+  const ladder = warmupLadder(count, workLoad)
+  const withLoads = ladder.every((s) => s.loadKg != null)
+  return (
+    <p className="line-clamp-2 text-xs text-neutral-700">
+      <span className="font-bold tracking-wider text-accent-600 uppercase">{w.warmupTitle}</span>{' '}
+      {withLoads ? ladder.map((s) => `${numText(s.loadKg)} kg × ${s.reps}`).join(' · ') : w.warmupLight(ladder.map((s) => s.reps))}
+    </p>
+  )
+}
+
 // What the prescription means, with this exercise's own numbers.
 function PrescriptionSheet({ item, onClose }: { item: SessionItem; onClose: () => void }) {
   const p = item.target!
   const x = w.explain
   const { exercise } = item
   const timed = !!exercise.timed
-  const range = p.repsMin && p.repsMax && p.repsMin !== p.repsMax ? `${p.repsMin}–${p.repsMax}` : (p.repsMax ?? p.repsMin ?? (timed ? DEFAULT_HOLD_SEC : null))
+  const pyramid = !timed && p.repsBySet && p.repsBySet.length >= 2 ? p.repsBySet : null
+  const range = pyramid
+    ? schemeText(pyramid)
+    : p.repsMin && p.repsMax && p.repsMin !== p.repsMax
+      ? `${p.repsMin}–${p.repsMax}`
+      : (p.repsMax ?? p.repsMin ?? (timed ? DEFAULT_HOLD_SEC : null))
   const rows: [string, string][] = []
   if (exercise.kind === 'cardio') {
     if (p.durationMin) rows.push([`${p.durationMin}′`, x.duration])
@@ -1942,7 +1982,12 @@ function PrescriptionSheet({ item, onClose }: { item: SessionItem; onClose: () =
   } else {
     if (p.sets) rows.push([t.training.sets(p.sets), x.sets(p.sets)])
     if (range)
-      rows.push(timed ? [`${range} s`, x.hold] : [x.repsKey(range), p.repsMin && p.repsMax && p.repsMin !== p.repsMax ? x.range(p.repsMin, p.repsMax) : x.reps])
+      rows.push(
+        timed
+          ? [`${range} s`, x.hold]
+          : [x.repsKey(range), pyramid ? x.pyramid(pyramid) : p.repsMin && p.repsMax && p.repsMin !== p.repsMax ? x.range(p.repsMin, p.repsMax) : x.reps],
+      )
+    if (p.warmupSets) rows.push([x.warmupKey(p.warmupSets), x.warmup])
     if (p.targetLoadKg) rows.push([`${numText(p.targetLoadKg)} kg`, x.load])
     if (p.targetRpe) rows.push([`RPE ${p.targetRpe}`, x.rpe(p.targetRpe, Math.max(0, 10 - p.targetRpe))])
     if (p.restSec) rows.push([`${t.training.target.rest} ${p.restSec}″`, x.rest])

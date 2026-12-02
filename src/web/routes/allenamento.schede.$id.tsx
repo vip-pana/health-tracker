@@ -816,7 +816,7 @@ function Choice({ on, onClick, wide, children }: { on: boolean; onClick: () => v
 const RESTS = [45, 60, 90, 120, 180]
 const ws = t.training.program.sentence
 // The words of the exercise sheet's sentences that are values (see `sentence` in the dictionaries).
-type Token = 'sets' | 'reps' | 'load' | 'rest' | 'duration' | 'distance' | 'zone' | 'pace' | 'type' | 'versions' | 'notes'
+type Token = 'sets' | 'reps' | 'load' | 'rest' | 'duration' | 'distance' | 'zone' | 'pace' | 'type' | 'versions' | 'notes' | 'warmup'
 const str = (v: number | null | undefined) => numText(v)
 
 function ExerciseSheet({
@@ -851,6 +851,9 @@ function ExerciseSheet({
     cardioType: r.cardioType ?? '',
   })
   const [v, setV] = useState(fields(entry))
+  // A pyramid: the reps of each set ("12-10-8"); null = the same range in every set.
+  const [steps, setSteps] = useState<string[] | null>(entry.repsBySet && entry.repsBySet.length >= 2 ? entry.repsBySet.map(String) : null)
+  const [warmup, setWarmup] = useState(str(entry.warmupSets))
   const [notes, setNotes] = useState(entry.notes ?? '')
   const [levels, setLevels] = useState({ minLevel: entry.minLevel, maxLevel: entry.maxLevel })
   const [customRest, setCustomRest] = useState(entry.restSec != null && !RESTS.includes(entry.restSec))
@@ -864,9 +867,11 @@ function ExerciseSheet({
   const range = (lo: string, hi: string) => (lo && hi && lo !== hi ? `${lo}–${hi}` : hi || lo || '–')
   const kg = n('targetLoadKg')
   const rest = n('restSec')
+  const warmups = parseDecimal(warmup)
   const values: Record<Token, string> = {
-    sets: v.sets || '–',
-    reps: range(v.repsMin || (timed ? String(DEFAULT_HOLD_SEC) : ''), v.repsMax),
+    sets: steps ? String(steps.length) : v.sets || '–',
+    reps: steps ? steps.map((x) => x || '–').join('-') : range(v.repsMin || (timed ? String(DEFAULT_HOLD_SEC) : ''), v.repsMax),
+    warmup: warmups ? ws.warmupSets(warmups) : ws.noWarmup,
     load: kg ? `${v.targetLoadKg} kg` : ws.noLoad,
     rest: rest != null ? restText(rest) : '–',
     duration: v.durationMin ? ws.minutes(v.durationMin) : ws.anyDuration,
@@ -881,17 +886,61 @@ function ExerciseSheet({
   const editor = (): ReactNode => {
     switch (focus) {
       case 'sets':
-        return <Stepper label={w.sets} value={v.sets} onChange={set('sets')} step={1} max={20} small />
+        return (
+          <Stepper
+            label={w.sets}
+            value={steps ? String(steps.length) : v.sets}
+            onChange={(value) => {
+              set('sets')(value)
+              // A pyramid grows with the last number again, or loses its last sets.
+              const count = parseDecimal(value)
+              if (steps && count && count >= 1) setSteps(Array.from({ length: Math.min(count, 20) }, (_, i) => steps[i] ?? steps.at(-1) ?? ''))
+            }}
+            step={1}
+            max={20}
+            small
+          />
+        )
+      case 'warmup':
+        return <Stepper label={w.warmupSets} value={warmup} onChange={setWarmup} step={1} max={5} small />
       case 'reps':
         return (
-          <RangeStepper
-            label={timed ? w.seconds : w.reps}
-            min={v.repsMin || (timed ? String(DEFAULT_HOLD_SEC) : '')}
-            max={v.repsMax}
-            onChange={(lo, hi) => setV((x) => ({ ...x, repsMin: lo, repsMax: hi }))}
-            step={timed ? 5 : 1}
-            limit={600}
-          />
+          <div className="space-y-2">
+            {!timed && (
+              <div className="grid grid-cols-2 gap-1.5">
+                <Choice wide on={!steps} onClick={() => flatten()}>
+                  {w.repsSame}
+                </Choice>
+                <Choice wide on={!!steps} onClick={() => !steps && setSteps(pyramidFrom())}>
+                  {w.repsBySet}
+                </Choice>
+              </div>
+            )}
+            {steps ? (
+              <div className="grid grid-cols-3 gap-1.5">
+                {steps.map((x, i) => (
+                  <Stepper
+                    key={i}
+                    label={w.setN(i + 1)}
+                    value={x}
+                    onChange={(value) => setSteps(steps.map((y, j) => (j === i ? value : y)))}
+                    step={1}
+                    max={600}
+                    small
+                  />
+                ))}
+              </div>
+            ) : (
+              <RangeStepper
+                label={timed ? w.seconds : w.reps}
+                min={v.repsMin || (timed ? String(DEFAULT_HOLD_SEC) : '')}
+                max={v.repsMax}
+                onChange={(lo, hi) => setV((x) => ({ ...x, repsMin: lo, repsMax: hi }))}
+                step={timed ? 5 : 1}
+                limit={600}
+              />
+            )}
+          </div>
         )
       case 'load':
         return <Stepper label={w.load} value={v.targetLoadKg} onChange={set('targetLoadKg')} step={2.5} small />
@@ -974,11 +1023,29 @@ function ExerciseSheet({
     }
   }
 
+  // From the same reps in every set to one number per set: a descending start from the range (12, 10, 8).
+  const pyramidFrom = () => {
+    const count = Math.min(Math.max(n('sets') ?? 3, 2), 20)
+    const top = n('repsMax') ?? n('repsMin') ?? 10
+    const low = Math.min(n('repsMin') ?? top, top)
+    return Array.from({ length: count }, (_, i) => String(Math.round(top - ((top - low || 2 * (count - 1)) * i) / (count - 1))))
+  }
+  // Back to one range: the pyramid's lowest and highest.
+  const flatten = () => {
+    if (!steps) return
+    const nums = steps.map((x) => parseDecimal(x)).filter((x): x is number => !!x)
+    if (nums.length) setV((x) => ({ ...x, sets: String(steps.length), repsMin: String(Math.min(...nums)), repsMax: String(Math.max(...nums)) }))
+    setSteps(null)
+  }
+  const pyramidValues = steps?.map((x) => parseDecimal(x)).filter((x): x is number => !!x) ?? []
+
   const swap = (ex: Exercise) => {
     // Another kind of work (a run for a lift, a hold for reps) starts from what suits it; otherwise the numbers stay.
     const same = (ex.kind === 'cardio') === cardio && !!ex.timed === timed
     if (!same) {
       setV(fields(defaultPrescription(ex)))
+      setSteps(null)
+      setWarmup('')
       setCustomRest(false)
       setFocus(ex.kind === 'cardio' ? 'duration' : 'sets')
     }
@@ -994,6 +1061,8 @@ function ExerciseSheet({
             sets: null,
             repsMin: null,
             repsMax: null,
+            repsBySet: null,
+            warmupSets: null,
             targetLoadKg: null,
             restSec: null,
             durationMin: n('durationMin'),
@@ -1006,6 +1075,9 @@ function ExerciseSheet({
             sets: n('sets'),
             repsMin: n('repsMin'),
             repsMax: n('repsMax'),
+            // A pyramid sets sets and range itself (the server keeps them in step).
+            repsBySet: !timed && steps && pyramidValues.length >= 2 ? pyramidValues : null,
+            warmupSets: timed ? null : parseDecimal(warmup) || null,
             targetLoadKg: timed ? null : n('targetLoadKg'),
             restSec: n('restSec'),
             durationMin: null,
@@ -1039,6 +1111,7 @@ function ExerciseSheet({
           </div>
           {/* The prescription as a coach would say it; each highlighted word is a value, tapped it gets its control below. */}
           <Sentence template={template} values={values} focus={focus} onFocus={setFocus} />
+          {!cardio && !timed && <Sentence template={ws.warmup} values={values} focus={focus} onFocus={setFocus} small />}
           <Sentence template={ws.versions} values={values} focus={focus} onFocus={setFocus} small />
           <Sentence template={ws.notes} values={values} focus={focus} onFocus={setFocus} small />
           <div>{editor()}</div>
