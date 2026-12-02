@@ -191,9 +191,11 @@ function ReviewReminder() {
 
 // One macro of the day: full name, eaten of target in grams (amber past 100%), a thin bar in the
 // macro's color (the same colors split the bars of Storico).
-// The meal you are most likely logging at this hour.
-function slotAt(hour: number): MealSlot {
-  if (hour >= 5 && hour < 10) return 'colazione'
+// The meal you are most likely logging at this hour. None between midnight and 5: the new day has
+// started, and pointing at its dinner made no sense.
+function slotAt(hour: number): MealSlot | null {
+  if (hour < 5) return null
+  if (hour < 10) return 'colazione'
   if (hour >= 10 && hour < 12) return 'spuntino'
   if (hour >= 12 && hour < 15) return 'pranzo'
   if (hour >= 15 && hour < 18) return 'merenda'
