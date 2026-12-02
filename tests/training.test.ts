@@ -482,7 +482,7 @@ describe('versions, places and alternatives', () => {
     const all = db.select().from(exercises).where(eq(exercises.userId, 1)).all()
     const squat = all.find((e) => e.name === 'Squat con bilanciere')!
     const home = new Set(['manubri'])
-    expect(alternativesFor(squat, all, home).map((e) => e.name)).toEqual(['Goblet squat', 'Squat a corpo libero'])
+    expect(alternativesFor(squat, all, home).map((e) => e.name)).toEqual(['Goblet squat', 'Squat a corpo libero', 'Wall sit'])
     expect(resolveExercise(squat, all, home)).toMatchObject({ exercise: { name: 'Goblet squat' }, substituted: true })
     // Gym: everything is available, nothing to swap.
     expect(resolveExercise(squat, all, null)).toMatchObject({ exercise: { name: 'Squat con bilanciere' }, substituted: false })

@@ -8,6 +8,7 @@ import type { ChatMessage } from './llm'
 import { askForDraft, startInBackground } from './generation'
 import { coachText, replyLanguage, type Problem } from './texts'
 import type { TrainingDraft } from './training'
+import { findExercise, nameScore, nameTokens, sameExercise } from '@/shared/exercise-names'
 
 /*
   A program someone else wrote (the person's trainer), read from the text of a PDF on the phone and
@@ -20,6 +21,8 @@ import type { TrainingDraft } from './training'
 
 const newExercise = z.object({
   name: z.string().trim().min(1).max(80),
+  // The trainer's own name for it, for the next import to recognise.
+  aliases: z.array(z.string().trim().min(1).max(80)).max(4).default([]),
   kind: z.enum(EXERCISE_KINDS),
   pattern: z.string().trim().max(40).nullish(),
   muscles: z.array(z.string().trim().min(1)).max(6).default([]),
@@ -83,7 +86,8 @@ export const importSystem = (
 The text comes from a PDF: lines may be broken or columns mixed. Rebuild the table as the trainer meant it.
 For every exercise:
 - "source": the exercise's line as written in the text (short).
-- Match it to the EXERCISES list by meaning, not by spelling ("Spinte manubri panca 30°" = "Panca inclinata con manubri"; "Lat pulldown" = "Lat machine"). Use "exerciseId" only for the same movement with the same kind of equipment. Otherwise set "exerciseId": null and give "newExercise" with an Italian name in the catalog's style, kind ("pesi" with weights or machines, "corpo_libero" for bodyweight and bands, "cardio"), pattern, muscles and equipment taken from VOCABULARY where they fit, "timed" for held positions (plank, wall sit), "sided" when done one side at a time.
+- Match it to the EXERCISES list by meaning, not by spelling: an exercise's "aka" are its other names ("Spinte manubri panca 30°" = "Panca inclinata con manubri"; "Lat pulldown" = "Lat machine"; "Glute bridge" = "Ponte glutei"). Use "exerciseId" only for the same movement with the same kind of equipment, and prefer the most specific one ("curl concentrato" is "Curl concentrato", not "Curl con manubri"; "lat pull down singolo" is the one-arm one). Otherwise set "exerciseId": null and give "newExercise" with an Italian name in the catalog's style, kind ("pesi" with weights or machines, "corpo_libero" for bodyweight and bands, "cardio"), pattern, muscles and equipment taken from VOCABULARY where they fit, "timed" for held positions (plank, wall sit), "sided" when done one side at a time, and "aliases": the trainer's name for it as written, without numbers. A new name holds no bench angle, sets or load: those go in the row's "notes".
+- Trainer shorthand: "man." manubri, "bil." bilanciere, "ez" bilanciere EZ, "p." panca (or "p.piana", "p.30°" = panca inclinata a 30°), "m." / "macch." macchina, "mtp" multipower (Smith machine), "fascia" / "band" elastico, "cavo" cavi, "singolo" / "monolaterale" / "1 braccio" one side at a time, "pectoral m." pectoral machine (butterfly). A fly ("croci", "aperture", "pectoral", "butterfly", "pec deck") and a press ("spinte", "distensioni", "panca", "chest press") are different movements: never match one to the other. "Kickback" with no body part is the triceps one.
 - sets, repsMin, repsMax, restSec (seconds), targetLoadKg only when the trainer wrote a load. "6-8" = repsMin 6, repsMax 8; "10" = 10 and 10; "max" = repsMin/repsMax null and say "fino a cedimento" in notes; "30\\"" on a held position = 30 seconds as reps.
 - Reps per side ("10/10", "10+10", "10 per gamba"): repsMin/repsMax = ONE side's reps (10) and "perSide": true. Never add the sides up: the app does it.
 - Reps that change set by set (a pyramid, "12-10-8", "8-6-6-4"): "scheme" = the sequence exactly as written; the app takes the range from it. Otherwise "scheme": null.
@@ -93,13 +97,14 @@ Instructions written once for many rows ("recuperi 2-3' sui fondamentali, 60-90"
 Days: keep the trainer's names (e.g. "A", "Scheda B — Tirata"); "weekday" (1 = Monday) only if the trainer or the person's note says which day.
 "explanation" in ${lang}: 2-4 short sentences addressed to the person, saying what you understood (days, how many exercises, anything you approximated) and asking them to check it.
 Reply with ONE JSON object only, no prose, matching:
-{"explanation": string, "program": {"name": string, "goal": string|null, "weeks": number|null, "notes": string|null, "days": [{"name": string, "weekday": 1-7|null, "exercises": [{"source": string, "exerciseId": number|null, "newExercise": {"name": string, "kind": "pesi"|"corpo_libero"|"cardio", "pattern": string|null, "muscles": string[], "equipment": string[], "compound": boolean, "timed": boolean, "sided": boolean}|null, "sets": number|null, "repsMin": number|null, "repsMax": number|null, "restSec": number|null, "targetLoadKg": number|null, "durationMin": number|null, "distanceKm": number|null, "perSide": boolean, "scheme": string|null, "notes": string|null, "doubt": string|null}]}]}}`
+{"explanation": string, "program": {"name": string, "goal": string|null, "weeks": number|null, "notes": string|null, "days": [{"name": string, "weekday": 1-7|null, "exercises": [{"source": string, "exerciseId": number|null, "newExercise": {"name": string, "aliases": string[], "kind": "pesi"|"corpo_libero"|"cardio", "pattern": string|null, "muscles": string[], "equipment": string[], "compound": boolean, "timed": boolean, "sided": boolean}|null, "sets": number|null, "repsMin": number|null, "repsMax": number|null, "restSec": number|null, "targetLoadKg": number|null, "durationMin": number|null, "distanceKm": number|null, "perSide": boolean, "scheme": string|null, "notes": string|null, "doubt": string|null}]}]}}`
 
 export function importMessages(text: string, note: string | null): ChatMessage[] {
   const all = catalog()
   const list = all.map((e) => ({
     id: e.id,
     name: e.name,
+    ...(e.aliases.length > 0 && { aka: e.aliases }),
     kind: e.kind,
     pattern: e.pattern,
     muscles: e.muscles,
@@ -136,6 +141,9 @@ const norm = (s: string) => s.trim().toLowerCase().replace(/\s+/g, ' ')
 type Facts = { scheme?: string | null; perSide?: boolean; sided?: boolean; timed?: boolean; source?: string }
 // Seconds written after a number: 40", 40″, 40'', 40s, 40 sec (not 2' = minutes).
 const SECONDS = /(\d+)\s*(?:"|″|''|s\b|sec)/g
+// Reps written per side: "10/10", "10+10", "10 per gamba", "x lato". The model also says so for a one-side
+// exercise whose line has none ("curl concentrato 12-10-8"): the line decides.
+const PER_SIDE = /\d\s*[/+]\s*\d|\bper\s+(?:lato|gamba|braccio)|\bx\s*lato|\beach\b|\bper side\b/i
 
 export function prescription(r: { repsMin?: number | null; repsMax?: number | null; notes?: string | null }, f: Facts = {}) {
   const { scheme = null, perSide = false, sided = false, timed = false, source = '' } = f
@@ -158,6 +166,27 @@ export function prescription(r: { repsMin?: number | null; repsMax?: number | nu
   return { repsMin, repsMax, notes }
 }
 
+// A new exercise's name holds no bench angle ("Croci alla panca inclinata 30° con manubri"): that is the bench's setting.
+const withoutAngle = (name: string) =>
+  name
+    .replace(/\s*(?:a\s+)?\d+\s*(?:°|º|gradi\b)/gi, '')
+    .replace(/\s{2,}/g, ' ')
+    .trim()
+
+/*
+  The code checks the model's matches with the catalog's names and other names (shared/exercise-names.ts):
+  - a line that names a catalog exercise more fully than the model's pick is that exercise ("spinte ai cavi"
+    is Spinte ai cavi, not the Croci ai cavi the model picked; "curl concentrato man." is Curl concentrato,
+    not Curl con manubri). A single word is not enough to overrule the model.
+  - a "new" exercise that is another name of a catalog one ("Glute bridge" = Ponte glutei) is that one.
+*/
+type CatalogRow = ReturnType<typeof catalog>[number]
+function recognise(line: string, picked: CatalogRow, all: CatalogRow[]) {
+  const byLine = findExercise(line, all)
+  if (!byLine || byLine.exercise.id === picked.id || byLine.score < 2) return null
+  return byLine.score > nameScore(nameTokens(line), picked) ? byLine.exercise : null
+}
+
 export function validateImport(out: z.infer<typeof importOutput>) {
   const problems: Problem[] = []
   const all = catalog()
@@ -172,24 +201,32 @@ export function validateImport(out: z.infer<typeof importOutput>) {
     weekday: d.weekday ?? null,
     exercises: d.exercises.flatMap((r): ImportRow[] => {
       let id: number | null = null
+      let doubt = r.doubt || null
+      const line = r.source || r.newExercise?.name || ''
       if (r.exerciseId != null) {
-        if (byId.has(r.exerciseId)) id = r.exerciseId
-        else unknown.push(r.exerciseId)
+        const picked = byId.get(r.exerciseId)
+        if (picked) {
+          const better = recognise(line, picked, all)
+          id = better?.id ?? picked.id
+          // The model's doubt about its own (wrong) pick no longer applies.
+          if (better && doubt?.toLowerCase().includes(picked.name.toLowerCase())) doubt = null
+        } else unknown.push(r.exerciseId)
       } else if (r.newExercise) {
-        // A "new" exercise the catalog already has by name is that one; the same new one twice is one.
-        const key = norm(r.newExercise.name)
-        id = byName.get(key) ?? fresh.get(key)?.id ?? null
+        // A "new" exercise the catalog already has (by name or another name) is that one; the same new one twice is one.
+        const name = withoutAngle(r.newExercise.name)
+        const key = norm(name)
+        id = byName.get(key) ?? sameExercise(name, line, all)?.id ?? fresh.get(key)?.id ?? null
         if (id == null) {
-          const made = { ...r.newExercise, id: -(fresh.size + 1) }
+          const made = { ...r.newExercise, name, id: -(fresh.size + 1) }
           fresh.set(key, made)
           id = made.id
         }
       } else missing++
       if (id == null) return []
-      const { source, doubt, perSide, scheme, newExercise: _, exerciseId: __, ...rx } = r
+      const { source, doubt: _d, perSide, scheme, newExercise: _, exerciseId: __, ...rx } = r
       const ex = id < 0 ? [...fresh.values()].find((f) => f.id === id) : byId.get(id)
-      const facts = { scheme, perSide, sided: !!ex?.sided, timed: !!ex?.timed, source }
-      return [{ ...rx, ...prescription(rx, facts), exerciseId: id, minLevel: 1, maxLevel: 3, source, doubt: doubt || null }]
+      const facts = { scheme, perSide: perSide && (!source || PER_SIDE.test(source)), sided: !!ex?.sided, timed: !!ex?.timed, source }
+      return [{ ...rx, ...prescription(rx, facts), exerciseId: id, minLevel: 1, maxLevel: 3, source, doubt }]
     }),
   }))
   if (unknown.length)

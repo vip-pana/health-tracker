@@ -78,6 +78,7 @@ export const training = {
     femorali: 'femorali',
     glutei: 'glutei',
     polpacci: 'polpacci',
+    adduttori: 'adduttori',
     core: 'core',
   },
   // Where each muscle is and what it does, for the "Muscoli" sheet of an exercise.
@@ -91,6 +92,7 @@ export const training = {
     femorali: 'La parte dietro della coscia. Piegano il ginocchio e portano l’anca indietro.',
     glutei: 'Il sedere. Distendono l’anca (alzarsi, spingere) e tengono stabile il bacino.',
     polpacci: 'La parte dietro della gamba, sotto il ginocchio. Ti alzano sulle punte.',
+    adduttori: 'Adduttori: la parte interna della coscia. Avvicinano le gambe tra loro.',
     core: 'Addominali, obliqui e muscoli bassi della schiena: il tronco. Tengono ferma la colonna mentre braccia e gambe lavorano.',
   },
 

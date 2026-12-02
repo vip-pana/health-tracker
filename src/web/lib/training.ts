@@ -10,6 +10,7 @@ import { intl, t as text } from './i18n'
 import { effortStep } from '@/shared/effort'
 import { allDrillMedia, type Drill, type RoutineTip } from '@/shared/routines'
 import { DEFAULT_HOLD_SEC, equipmentAt, resolveDay, type ActivityId, type Place, type ProgressionNote } from '@/shared/training'
+import { searchExercise } from '@/shared/exercise-names'
 
 const t = api.training
 
@@ -39,8 +40,9 @@ export const useExercises = (q: string) =>
   useQuery({
     ...exercisesQuery(),
     select: (all) => {
-      const term = q.trim().toLowerCase()
-      return term ? all.filter((e) => e.name.toLowerCase().includes(term)) : all
+      const term = q.trim()
+      // By name or another name ("pulldown" finds Lat machine).
+      return term ? all.filter((e) => searchExercise(term, e)) : all
     },
   })
 

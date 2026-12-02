@@ -221,6 +221,8 @@ export const exercises = sqliteTable(
     id: integer('id').primaryKey({ autoIncrement: true }),
     userId: userId(),
     name: text('name').notNull(),
+    // Other names for the same movement (English, gym slang, a trainer's wording): shared/exercise-names.ts.
+    aliases: text('aliases', { mode: 'json' }).$type<string[]>().notNull().default([]),
     kind: text('kind', { enum: EXERCISE_KINDS }).notNull(),
     // Multi-joint lifts progress by +5% instead of a flat +2.5 kg.
     compound: integer('compound', { mode: 'boolean' }).notNull().default(false),

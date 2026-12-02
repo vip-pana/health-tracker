@@ -72,6 +72,7 @@ export const training: typeof It = {
     femorali: 'hamstrings',
     glutei: 'glutes',
     polpacci: 'calves',
+    adduttori: 'adductors',
     core: 'core',
   },
   muscleWhere: {
@@ -85,6 +86,7 @@ export const training: typeof It = {
     femorali: 'The back of the thigh. They bend the knee and drive the hip back.',
     glutei: 'Your backside. They extend the hip (standing up, pushing) and keep the pelvis steady.',
     polpacci: 'The back of the lower leg, below the knee. They lift you onto your toes.',
+    adduttori: 'Adductors: the inner thigh. They bring the legs together.',
     core: 'Abs, obliques and lower back: the trunk. They keep the spine still while arms and legs work.',
   },
 

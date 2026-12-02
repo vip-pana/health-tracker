@@ -603,6 +603,368 @@ export const EXERCISE_TIPS: Record<string, ExerciseTips> = {
     ],
     mistakes: ['Schiena arrotondata.', 'Piegare troppo le ginocchia.', 'Scendere oltre dove riesci a tenere la schiena dritta.'],
   },
+  'Croci con manubri': {
+    cue: 'Gomiti appena piegati e fermi: si apre e si chiude dalle spalle.',
+    how: [
+      'Sdraiato sulla panca piana, manubri sopra il petto, palmi che si guardano.',
+      'Gomiti leggermente piegati, scapole strette contro la panca.',
+      'Apri le braccia ad arco finché senti allungare il petto, all’altezza delle spalle.',
+      'Richiudi lo stesso arco fino sopra il petto, senza far battere i manubri.',
+    ],
+    mistakes: [
+      'Piegare e stendere i gomiti a ogni ripetizione: diventa una spinta e il petto lavora meno.',
+      'Scendere sotto la linea delle spalle: carico eccessivo sull’articolazione.',
+      'Carico troppo alto: si perde l’arco e si rischia la spalla.',
+    ],
+  },
+  'Croci su panca inclinata con manubri': {
+    cue: 'Arco ampio e controllato, gomiti morbidi e fermi.',
+    how: [
+      'Schienale inclinato, sdraiato con i manubri sopra il petto alto, palmi che si guardano.',
+      'Gomiti leggermente piegati, scapole strette.',
+      'Apri le braccia ad arco fino all’altezza delle spalle.',
+      'Richiudi sopra il petto spingendo con i pettorali.',
+    ],
+    mistakes: [
+      'Schienale troppo alto: lavorano le spalle più del petto.',
+      'Gomiti che si piegano e si stendono: diventa una spinta.',
+      'Scendere troppo in basso con un carico pesante.',
+    ],
+  },
+  'Pectoral machine': {
+    cue: 'Chiudi stringendo il petto, non tirando con le mani.',
+    how: [
+      'Sedile regolato in modo che le maniglie siano all’altezza del petto.',
+      'Schiena appoggiata, braccia aperte e gomiti appena piegati.',
+      'Chiudi le braccia davanti al petto e stringi un istante.',
+      'Riapri lentamente fino a sentire allungare il petto.',
+    ],
+    mistakes: ['Staccare la schiena dallo schienale per aiutarsi.', 'Lasciar tornare le maniglie di colpo.', 'Sedile troppo basso o alto: lavorano le spalle.'],
+  },
+  'Chest press alla macchina': {
+    cue: 'Spingi in avanti con il petto, scapole ferme sullo schienale.',
+    how: [
+      'Sedile regolato con le maniglie all’altezza del petto.',
+      'Schiena e scapole appoggiate, piedi a terra.',
+      'Spingi le maniglie in avanti fino a braccia quasi tese.',
+      'Torna indietro lentamente finché le mani arrivano vicino al petto.',
+    ],
+    mistakes: ['Bloccare i gomiti in fondo alla spinta.', 'Spalle che salgono verso le orecchie.', 'Ritorno veloce che fa sbattere i pesi.'],
+  },
+  'Spinte ai cavi': {
+    cue: 'Un passo avanti, busto fermo: spingono solo le braccia.',
+    how: [
+      'Cavi all’altezza del petto, una maniglia per mano, un passo avanti dalla macchina.',
+      'Piedi sfalsati, busto leggermente inclinato in avanti, gomiti all’altezza del petto.',
+      'Spingi le maniglie in avanti e un po’ verso il centro fino a braccia quasi tese.',
+      'Torna indietro lentamente fino ad avere le mani accanto al petto.',
+    ],
+    mistakes: ['Ruotare o piegare il busto per spingere.', 'Lasciarsi tirare indietro dai cavi.', 'Gomiti troppo alti: stress sulle spalle.'],
+  },
+  'Panca inclinata con bilanciere': {
+    cue: 'Bilanciere verso il petto alto, scapole strette.',
+    how: [
+      'Schienale inclinato di circa 30°, occhi sotto il bilanciere.',
+      'Presa poco più larga delle spalle, scapole strette e basse.',
+      'Scendi lentamente fino a sfiorare la parte alta del petto.',
+      'Spingi su fino a braccia tese sopra le spalle.',
+    ],
+    mistakes: ['Schienale troppo alto: diventa una spinta per le spalle.', 'Glutei che si staccano dalla panca.', 'Bilanciere che scende verso la pancia.'],
+  },
+  'Shoulder press alla macchina': {
+    cue: 'Schiena incollata allo schienale, spingi in verticale.',
+    how: [
+      'Sedile regolato con le maniglie all’altezza delle spalle.',
+      'Schiena appoggiata, addome contratto, piedi a terra.',
+      'Spingi le maniglie verso l’alto fino a braccia quasi tese.',
+      'Torna giù lentamente fino all’altezza delle spalle.',
+    ],
+    mistakes: ['Inarcare la schiena per spingere di più.', 'Bloccare i gomiti in cima.', 'Scendere troppo in basso con le spalle che si chiudono.'],
+  },
+  'Alzate frontali': {
+    cue: 'Sali fino agli occhi, senza slancio.',
+    how: [
+      'In piedi, manubri davanti alle cosce, palmi verso il corpo.',
+      'Gomiti appena piegati, addome contratto.',
+      'Solleva le braccia davanti a te fino all’altezza delle spalle o degli occhi.',
+      'Scendi lentamente.',
+    ],
+    mistakes: ['Dondolare il busto per dare slancio.', 'Salire oltre la testa: lavora la parte sbagliata.', 'Spalle che salgono verso le orecchie.'],
+  },
+  'Alzate posteriori': {
+    cue: 'Apri le braccia di lato tenendo il busto fermo e piegato.',
+    how: [
+      'Seduto o in piedi, busto piegato in avanti quasi parallelo a terra, schiena dritta.',
+      'Manubri sotto le spalle, palmi che si guardano, gomiti appena piegati.',
+      'Apri le braccia di lato fino all’altezza delle spalle.',
+      'Scendi lentamente.',
+    ],
+    mistakes: [
+      'Alzare il busto mentre sali.',
+      'Stringere troppo le scapole: lavorano i romboidi più dei deltoidi posteriori.',
+      'Carico troppo alto, con lo slancio.',
+    ],
+  },
+  'Lat machine a un braccio': {
+    cue: 'Tira il gomito verso il fianco, busto fermo.',
+    how: [
+      'Seduto alla lat machine con una maniglia singola, cosce bloccate sotto i rulli.',
+      'Braccio teso in alto, spalla che si allunga verso la maniglia.',
+      'Tira portando il gomito giù verso il fianco.',
+      'Risali lentamente fino a braccio teso; finite le ripetizioni, cambia braccio.',
+    ],
+    mistakes: ['Ruotare il busto per tirare.', 'Tirare con il bicipite invece che con il gomito.', 'Lasciar risalire la maniglia di colpo.'],
+  },
+  'Squat al multipower': {
+    cue: 'Piedi un po’ avanti, scendi seduto all’indietro.',
+    how: [
+      'Bilanciere del multipower sui trapezi, piedi leggermente avanti rispetto al bilanciere.',
+      'Sblocca il bilanciere ruotandolo, addome contratto.',
+      'Scendi piegando anche e ginocchia fino a cosce almeno parallele.',
+      'Risali spingendo con tutto il piede, poi blocca il bilanciere ai ganci.',
+    ],
+    mistakes: ['Piedi sotto il bilanciere: troppo carico sulle ginocchia.', 'Talloni che si staccano.', 'Schiena che si arrotonda in basso.'],
+  },
+  'Calf raise alla macchina': {
+    cue: 'Su più in alto che puoi, giù lento fino in fondo.',
+    how: [
+      'Spalle sotto i cuscinetti, punte sul gradino, talloni fuori.',
+      'Gambe tese ma ginocchia non bloccate.',
+      'Sali sulle punte più in alto che puoi e tieni un istante.',
+      'Scendi lentamente sotto il livello del gradino.',
+    ],
+    mistakes: ['Rimbalzare in basso.', 'Piegare le ginocchia per aiutarsi.', 'Movimenti corti e veloci.'],
+  },
+  'Calf raise seduto': {
+    cue: 'Movimento completo, pausa in alto.',
+    how: [
+      'Seduto alla macchina, cuscinetto sopra le ginocchia, punte sulla pedana.',
+      'Sblocca il fermo e lascia scendere i talloni.',
+      'Sali sulle punte più in alto che puoi e tieni un istante.',
+      'Scendi lentamente fino a sentire allungare il polpaccio.',
+    ],
+    mistakes: ['Rimbalzare in basso.', 'Fare solo metà movimento.', 'Spingere con le mani sul cuscinetto.'],
+  },
+  'Adductor machine': {
+    cue: 'Chiudi le gambe lentamente e controlla anche il ritorno.',
+    how: [
+      'Seduto con la schiena appoggiata, cuscinetti all’interno delle ginocchia.',
+      'Parti con le gambe aperte quanto ti è comodo.',
+      'Chiudi le gambe stringendo l’interno coscia.',
+      'Riapri lentamente senza far sbattere i pesi.',
+    ],
+    mistakes: ['Aprire troppo all’inizio: stiramento dell’inguine.', 'Movimento veloce a scatti.', 'Staccare la schiena dallo schienale.'],
+  },
+  'Abductor machine': {
+    cue: 'Apri le gambe con i glutei, busto fermo.',
+    how: [
+      'Seduto con la schiena appoggiata, cuscinetti all’esterno delle ginocchia.',
+      'Gambe chiuse, mani sulle maniglie.',
+      'Apri le gambe più che puoi e tieni un istante.',
+      'Richiudi lentamente.',
+    ],
+    mistakes: ['Dondolare il busto avanti e indietro.', 'Lasciar richiudere i pesi di colpo.', 'Carico troppo alto con movimento corto.'],
+  },
+  'Glute kickback ai cavi': {
+    cue: 'Spingi il tallone indietro con il gluteo, schiena ferma.',
+    how: [
+      'Cavigliera agganciata al cavo basso, di fronte alla macchina, mani appoggiate.',
+      'Busto leggermente inclinato in avanti, gamba d’appoggio appena piegata.',
+      'Porta la gamba indietro e un po’ in alto stringendo il gluteo.',
+      'Torna lentamente; finite le ripetizioni, cambia gamba.',
+    ],
+    mistakes: ['Inarcare la zona lombare per salire di più.', 'Slanciare la gamba invece di controllarla.', 'Ruotare il bacino.'],
+  },
+  'Curl con bilanciere EZ': {
+    cue: 'Gomiti fermi ai fianchi, sale solo l’avambraccio.',
+    how: [
+      'In piedi, bilanciere EZ nelle parti inclinate, braccia tese.',
+      'Gomiti vicini ai fianchi, addome contratto.',
+      'Piega i gomiti portando il bilanciere verso le spalle.',
+      'Scendi lentamente fino a braccia tese.',
+    ],
+    mistakes: ['Dondolare il busto per dare slancio.', 'Gomiti che vanno avanti.', 'Scendere solo a metà.'],
+  },
+  'Curl a martello': {
+    cue: 'Palmi che si guardano per tutto il movimento.',
+    how: [
+      'In piedi, manubri lungo i fianchi, palmi rivolti verso il corpo.',
+      'Gomiti vicini ai fianchi.',
+      'Piega i gomiti portando i manubri verso le spalle senza ruotare i polsi.',
+      'Scendi lentamente.',
+    ],
+    mistakes: ['Slancio con il busto.', 'Gomiti che si staccano dai fianchi.', 'Ruotare i polsi: diventa un curl normale.'],
+  },
+  'Curl concentrato': {
+    cue: 'Gomito appoggiato all’interno coscia, sempre fermo.',
+    how: [
+      'Seduto sulla panca, gambe aperte, manubrio in una mano.',
+      'Gomito appoggiato all’interno della coscia, braccio teso.',
+      'Piega il gomito portando il manubrio verso la spalla e stringi un istante.',
+      'Scendi lentamente; finite le ripetizioni, cambia braccio.',
+    ],
+    mistakes: ['Staccare il gomito dalla coscia.', 'Aiutarsi con la spalla o il busto.', 'Scendere solo a metà.'],
+  },
+  'Curl ai cavi': {
+    cue: 'Gomiti fermi: il cavo tiene la tensione anche in basso.',
+    how: [
+      'In piedi davanti al cavo basso, barra o maniglia con i palmi in alto.',
+      'Gomiti vicini ai fianchi, un piccolo passo indietro.',
+      'Piega i gomiti portando la barra verso le spalle.',
+      'Scendi lentamente fino a braccia tese.',
+    ],
+    mistakes: ['Inclinarsi indietro per tirare.', 'Gomiti che vanno avanti.', 'Lasciar scendere di colpo.'],
+  },
+  'Bayesian curl': {
+    cue: 'Il braccio parte un po’ dietro il corpo e il gomito non va avanti.',
+    how: [
+      'Di spalle al cavo basso, maniglia in una mano, un passo avanti.',
+      'Braccio teso e leggermente dietro il busto.',
+      'Piega il gomito portando la maniglia verso la spalla, senza spostare il gomito in avanti.',
+      'Torna giù lentamente; finite le ripetizioni, cambia braccio.',
+    ],
+    mistakes: ['Portare il gomito in avanti: si perde l’allungamento del bicipite.', 'Ruotare il busto.', 'Carico troppo alto, con lo slancio.'],
+  },
+  'Kickback ai cavi': {
+    cue: 'Gomito fermo vicino al fianco, si muove solo l’avambraccio.',
+    how: [
+      'Di fronte al cavo basso, maniglia in una mano, busto inclinato in avanti.',
+      'Braccio parallelo al busto, gomito piegato a 90°.',
+      'Distendi il braccio all’indietro fino a tenderlo.',
+      'Torna lentamente a 90°; finite le ripetizioni, cambia braccio.',
+    ],
+    mistakes: ['Gomito che si abbassa e si alza.', 'Slancio con la spalla.', 'Busto che si raddrizza.'],
+  },
+  'Kickback con manubrio': {
+    cue: 'Braccio fermo parallelo al busto, distendi solo il gomito.',
+    how: [
+      'Un ginocchio e una mano sulla panca, schiena dritta, manubrio nell’altra mano.',
+      'Braccio lungo il fianco, gomito piegato a 90°.',
+      'Distendi il gomito portando il manubrio indietro fino a braccio teso.',
+      'Torna lentamente; finite le ripetizioni, cambia braccio.',
+    ],
+    mistakes: ['Gomito che scende.', 'Dondolare il manubrio.', 'Schiena che si arrotonda.'],
+  },
+  'Estensioni sopra la testa ai cavi': {
+    cue: 'Gomiti vicini alla testa e fermi.',
+    how: [
+      'Corda al cavo, di spalle alla macchina, corda dietro la testa.',
+      'Un passo avanti, busto leggermente inclinato, gomiti in alto vicino alle orecchie.',
+      'Distendi le braccia in avanti e in alto.',
+      'Torna lentamente piegando i gomiti.',
+    ],
+    mistakes: ['Gomiti che si aprono.', 'Inarcare la schiena.', 'Muovere le spalle invece dei gomiti.'],
+  },
+  'Crunch ai cavi': {
+    cue: 'Arrotonda la schiena con gli addominali, non tirare con le braccia.',
+    how: [
+      'In ginocchio davanti al cavo alto, corda tenuta ai lati della testa.',
+      'Anche ferme, busto leggermente inclinato in avanti.',
+      'Arrotonda la schiena portando i gomiti verso le ginocchia.',
+      'Risali lentamente.',
+    ],
+    mistakes: ['Sedersi sui talloni: lavorano le anche.', 'Tirare con le braccia.', 'Movimento veloce senza controllo.'],
+  },
+  'Dip alle parallele': {
+    cue: 'Spalle basse, scendi controllando.',
+    how: [
+      'Sostieniti alle parallele a braccia tese, spalle lontane dalle orecchie.',
+      'Busto dritto per i tricipiti, un po’ in avanti per il petto.',
+      'Scendi piegando i gomiti fino a circa 90°.',
+      'Spingi su fino a braccia tese.',
+    ],
+    mistakes: ['Scendere troppo: stress sulle spalle.', 'Spalle che salgono verso le orecchie.', 'Dondolare le gambe.'],
+  },
+  'Affondi indietro': {
+    cue: 'Il peso resta sulla gamba davanti.',
+    how: [
+      'In piedi, piedi alla larghezza delle anche.',
+      'Fai un passo lungo all’indietro.',
+      'Scendi finché il ginocchio dietro sfiora il pavimento, busto dritto.',
+      'Spingi con il tallone davanti e torna in piedi; alterna le gambe.',
+    ],
+    mistakes: ['Passo troppo corto: ginocchio davanti oltre la punta.', 'Busto che cade in avanti.', 'Ginocchio che cade verso l’interno.'],
+  },
+  'Step-up': {
+    cue: 'Sali spingendo con la gamba sul gradino, non con quella a terra.',
+    how: [
+      'Davanti a un gradino o una panca bassa, un piede tutto appoggiato sopra.',
+      'Busto dritto, leggermente in avanti.',
+      'Spingi con il tallone sul gradino e sali fino a gamba tesa.',
+      'Scendi lentamente con la stessa gamba; poi cambia gamba.',
+    ],
+    mistakes: ['Darsi la spinta con il piede a terra.', 'Ginocchio che cade verso l’interno.', 'Gradino troppo alto: schiena che si arrotonda.'],
+  },
+  'Wall sit': {
+    cue: 'Cosce parallele a terra, schiena tutta contro il muro.',
+    how: [
+      'Schiena appoggiata al muro, piedi a circa mezzo metro dal muro.',
+      'Scivola giù finché le cosce sono parallele a terra.',
+      'Ginocchia sopra le caviglie, peso sui talloni.',
+      'Tieni la posizione respirando.',
+    ],
+    mistakes: ['Ginocchia oltre le punte: troppo carico sulle ginocchia.', 'Mani sulle cosce per aiutarsi.', 'Trattenere il respiro.'],
+  },
+  'Estensioni sopra la testa con elastico': {
+    cue: 'Gomiti vicini alla testa e fermi.',
+    how: [
+      'Elastico fermato sotto un piede o dietro la schiena, mani sopra la testa.',
+      'Gomiti piegati e vicini alle orecchie.',
+      'Distendi le braccia verso l’alto.',
+      'Torna giù lentamente.',
+    ],
+    mistakes: ['Gomiti che si aprono.', 'Inarcare la schiena.', 'Lasciar tornare l’elastico di colpo.'],
+  },
+  Crunch: {
+    cue: 'Solleva le spalle, la zona lombare resta a terra.',
+    how: [
+      'Sdraiato sulla schiena, ginocchia piegate, piedi a terra.',
+      'Mani dietro la testa senza tirare o incrociate sul petto.',
+      'Solleva testa e spalle arrotolando la parte alta della schiena.',
+      'Scendi lentamente.',
+    ],
+    mistakes: ['Tirare il collo con le mani.', 'Salire con lo slancio.', 'Staccare la zona lombare.'],
+  },
+  'Crunch inverso': {
+    cue: 'Arrotola il bacino verso il petto, senza slancio.',
+    how: [
+      'Sdraiato sulla schiena, braccia lungo i fianchi, gambe piegate in alto.',
+      'Contrai gli addominali.',
+      'Solleva il bacino da terra portando le ginocchia verso il petto.',
+      'Scendi lentamente fino a sfiorare il pavimento.',
+    ],
+    mistakes: ['Dondolare le gambe per salire.', 'Spingere con le mani a terra.', 'Lasciar cadere il bacino.'],
+  },
+  'V-up': {
+    cue: 'Busto e gambe salgono insieme a formare una V.',
+    how: [
+      'Sdraiato, braccia tese oltre la testa, gambe tese.',
+      'Contrai gli addominali.',
+      'Solleva insieme busto e gambe tese, mani verso i piedi.',
+      'Scendi lentamente senza appoggiare del tutto.',
+    ],
+    mistakes: ['Slancio con le braccia.', 'Gambe che si piegano molto: diventa un altro esercizio.', 'Zona lombare che si inarca in discesa.'],
+  },
+  'Russian twist': {
+    cue: 'Ruota il busto, non solo le braccia.',
+    how: [
+      'Seduto, ginocchia piegate, busto inclinato indietro con la schiena dritta.',
+      'Mani unite o un peso davanti al petto; piedi a terra o sollevati.',
+      'Ruota il busto da un lato portando le mani accanto al fianco.',
+      'Ruota dall’altro lato.',
+    ],
+    mistakes: ['Schiena che si arrotonda.', 'Muovere solo le braccia.', 'Andare veloce perdendo il controllo.'],
+  },
+  'Sollevamento gambe alla sbarra': {
+    cue: 'Corpo fermo, sali con gli addominali.',
+    how: [
+      'Appeso alla sbarra, braccia tese, spalle attive.',
+      'Gambe unite, corpo fermo.',
+      'Solleva le gambe (piegate o tese) fino all’altezza delle anche o più su.',
+      'Scendi lentamente senza dondolare.',
+    ],
+    mistakes: ['Dondolare per prendere slancio.', 'Scendere di colpo.', 'Spalle passive, appeso solo alle articolazioni.'],
+  },
 }
 
 export function exerciseTips(name: string): ExerciseTips | null {

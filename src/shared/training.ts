@@ -249,7 +249,7 @@ export function equipmentAt(place: Place, byPlace: Partial<Record<'casa' | 'aper
   return place === 'palestra' ? null : new Set(byPlace[place] ?? [])
 }
 
-type Ex = { id: number; name: string; kind: string; compound: boolean; pattern: string | null; equipment: string[] }
+type Ex = { id: number; name: string; kind: string; compound: boolean; timed?: boolean; pattern: string | null; equipment: string[] }
 
 export const doableWith = (e: { equipment: string[] }, available: Set<string> | null) => !available || e.equipment.every((x) => available.has(x))
 
@@ -264,17 +264,21 @@ export function alternativesFor<E extends Ex>(exercise: E, catalog: E[], availab
     .sort(
       (a, b) =>
         Number(b.kind === exercise.kind) - Number(a.kind === exercise.kind) ||
+        Number(!b.timed === !exercise.timed) - Number(!a.timed === !exercise.timed) ||
         Number(b.compound === exercise.compound) - Number(a.compound === exercise.compound) ||
         a.name.localeCompare(b.name),
     )
 }
 
 // The exercise to actually do here: the planned one if possible, else its best alternative
-// (skipping ids in `taken`, unless nothing else is left).
+// (skipping ids in `taken`, unless nothing else is left). A held position (wall sit) stands in for
+// reps (leg press) only when nothing done in reps is left: repeating one is better.
 export function resolveExercise<E extends Ex>(exercise: E, catalog: E[], available: Set<string> | null, taken: Set<number> = new Set()) {
   if (doableWith(exercise, available)) return { exercise, substituted: false, missing: false }
   const alts = alternativesFor(exercise, catalog, available)
-  const alt = alts.find((a) => !taken.has(a.id)) ?? alts[0]
+  const alike = alts.filter((a) => !a.timed === !exercise.timed)
+  const pool = alike.length ? alike : alts
+  const alt = pool.find((a) => !taken.has(a.id)) ?? pool[0]
   return alt ? { exercise: alt, substituted: true, missing: false } : { exercise, substituted: false, missing: true }
 }
 
