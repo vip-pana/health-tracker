@@ -21,12 +21,14 @@ export const WEEKDAYS_SHORT = weekdayNames('short')
 
 const id = (n: number) => ({ param: { id: String(n) } })
 
-export const usePlans = () => useQuery({ queryKey: ['plans', 'list'], queryFn: async () => unwrap(await api.plans.$get()) })
+export const plansQuery = () => queryOptions({ queryKey: ['plans', 'list'], queryFn: async () => unwrap(await api.plans.$get()) })
+export const usePlans = () => useQuery(plansQuery())
 
 export const activePlanQuery = () => queryOptions({ queryKey: ['plans', 'active'], queryFn: async () => unwrap(await api.plans.active.$get()) })
 export const useActivePlan = () => useQuery(activePlanQuery())
 
-export const usePlan = (planId: number) => useQuery({ queryKey: ['plans', planId], queryFn: async () => unwrap(await api.plans[':id'].$get(id(planId))) })
+export const planQuery = (planId: number) => queryOptions({ queryKey: ['plans', planId], queryFn: async () => unwrap(await api.plans[':id'].$get(id(planId))) })
+export const usePlan = (planId: number) => useQuery(planQuery(planId))
 
 // Plans feed the day view too, so every change refreshes both.
 function usePlanMutation<V, R>(fn: (v: V) => Promise<R>) {

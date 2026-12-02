@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import type { PlanInput, PlanSummary } from '@/web/lib/plans'
+import type { PlanInput } from '@/web/lib/plans'
 import { Button, Field, Input } from './ui'
 import { t } from '@/web/lib/i18n'
 
@@ -11,7 +11,7 @@ export function PlanForm({
   submitting,
   error,
 }: {
-  initial?: PlanSummary
+  initial?: { name: string }
   onSubmit: (input: PlanInput) => void
   onCancel?: () => void
   submitting?: boolean

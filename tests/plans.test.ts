@@ -62,6 +62,20 @@ describe('plans API', () => {
     expect((await json<Full>(req('GET', '/active'))).plan.id).toBe(a.id)
   })
 
+  test('the list puts the active plan first, each with its options and kcal a day', async () => {
+    const old = await json<{ id: number }>(req('POST', '', { name: 'Vecchio' }))
+    const now = await json<{ id: number }>(req('POST', '', { name: 'Nuovo' }))
+    await req('POST', `/${now.id}/options`, { mealSlot: 'pranzo', name: 'Pasta', items: [{ productId: pasta, quantity: 100 }] })
+    await req('POST', `/${now.id}/options`, { mealSlot: 'pranzo', name: 'Tonno', items: [{ productId: tonno, quantity: 100 }] })
+    await req('POST', `/${now.id}/options`, { mealSlot: 'cena', name: 'Tonno', items: [{ productId: tonno, quantity: 50 }] })
+    await req('POST', `/${now.id}/activate`)
+
+    const list = await json<{ id: number; isActive: boolean; options: number; kcalMin: number; kcalMax: number }[]>(req('GET', ''))
+    // Lunch 200–350, dinner 100.
+    expect(list[0]).toMatchObject({ id: now.id, isActive: true, options: 3, kcalMin: 300, kcalMax: 450 })
+    expect(list[1]).toMatchObject({ id: old.id, isActive: false, options: 0, kcalMin: 0, kcalMax: 0 })
+  })
+
   test('update items, duplicate, schedule cells', async () => {
     const plan = await json<{ id: number }>(req('POST', '', { name: 'P' }))
     const opt = await json<{ id: number }>(req('POST', `/${plan.id}/options`, { mealSlot: 'cena', name: 'Tonno' }))

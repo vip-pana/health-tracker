@@ -5,7 +5,7 @@ export const shell: typeof It = {
   sections: { alimentazione: 'Nutrition', progressi: 'Progress', allenamento: 'Training' },
   nav: {
     today: 'Today',
-    plan: 'Plan',
+    plan: 'Plans',
     history: 'History',
     trend: 'Trend',
     measures: 'Measures',

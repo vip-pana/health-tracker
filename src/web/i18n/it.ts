@@ -195,6 +195,16 @@ export const it = {
         body: 'La schermata dell’esercizio mostra solo quello che serve mentre ti alleni: la foto più grande con scritto sopra come metterti, una casella per ogni serie con quello che hai fatto e i numeri da fare in grande. Sotto ogni serie da fare vedi quanto avevi fatto la volta scorsa, e una ↑ quando la superi. Sulla foto una piccola figura del corpo ti mostra quali muscoli stai allenando: toccala per vederla in grande. “Cambia” mostra le alternative con la foto e l’attrezzatura che serve.',
         action: 'Vai all’allenamento',
       },
+      cleanerToday: {
+        title: 'Oggi più chiaro',
+        body: 'In Alimentazione il pasto di adesso è aperto con ogni alimento e le sue kcal: lo tocchi per aggiungere o segnare quello suggerito; gli altri pasti stanno su una riga con ✓, quanti alimenti e le kcal. Il tipo di giorno è una pastiglia piccola sotto le kcal mangiate. Nel pasto vedi il totale, tocchi un alimento per cambiarne la quantità o toglierlo, e "Aggiungi" mette in fila le opzioni del piano, la ricerca di un alimento e Descrivi.',
+        action: 'Vai a Oggi',
+      },
+      plansList: {
+        title: 'Tutti i tuoi piani',
+        body: 'Piani è fatta come Schede: in alto il piano che segui, sotto quelli di prima, da riaprire o rimettere attivi con un tocco. Dentro un piano trovi la panoramica della settimana (media, macro, ogni giorno contro l’obiettivo) e i giorni uno per uno: tocca un pasto per scegliere cosa suggerire quel giorno.',
+        action: 'Vai ai piani',
+      },
     },
   },
   reminders: {

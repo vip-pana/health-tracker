@@ -60,6 +60,26 @@ export type Macro = (typeof MACROS)[number]
 export const MACRO_BG: Record<Macro, string> = { protein: 'bg-protein', carbs: 'bg-carbs', fat: 'bg-fat' }
 export const MACRO_TEXT: Record<Macro, string> = { protein: 'text-protein', carbs: 'text-carbs', fat: 'text-fat' }
 
+// One macro against its target: name with its dot, "74 di 169 g" (amber when over) and a bar.
+export function MacroBar({ label, color, value, target }: { label: string; color: string; value: number; target: number }) {
+  const over = value > target
+  return (
+    <div className="min-w-0 space-y-1">
+      <p className="flex items-center gap-1.5 truncate text-[11px] font-semibold text-neutral-500">
+        <span className={`size-1.5 shrink-0 rounded-full ${color}`} />
+        {label}
+      </p>
+      <p className="text-xs leading-none">
+        <b className={over ? 'font-semibold text-amber-600' : 'font-semibold text-neutral-900'}>{Math.round(value)}</b>
+        <span className="text-neutral-400">{t.nutrition.today.ofGrams(Math.round(target))}</span>
+      </p>
+      <div className="h-1.5 overflow-hidden rounded-full bg-neutral-200">
+        <div className={`h-full rounded-full ${color}`} style={{ width: `${Math.min(100, (value / target) * 100)}%` }} />
+      </div>
+    </div>
+  )
+}
+
 // "P 20 · C 40 · G 10": each letter (or `labels`, e.g. full names) in its macro's color.
 export function MacroLine({
   labels = t.shell.macros,

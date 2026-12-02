@@ -53,6 +53,7 @@ export function Row({
   mark,
   dim,
   link,
+  wrap,
   onClick,
   children,
 }: {
@@ -63,6 +64,8 @@ export function Row({
   dim?: boolean
   // The row goes to another page instead of opening a sheet.
   link?: boolean
+  // The detail may take two lines (names that must not be cut); short screens keep one.
+  wrap?: boolean
   onClick: () => void
   children?: ReactNode
 }) {
@@ -97,7 +100,9 @@ export function Row({
             )}
           </span>
           {detail && (
-            <span className="mt-1 block truncate text-xs text-neutral-500 short:mt-0 short:min-w-0 short:flex-1 cramped:mt-0 cramped:min-w-0 cramped:flex-1">
+            <span
+              className={`mt-1 block text-xs text-neutral-500 short:mt-0 short:min-w-0 short:flex-1 cramped:mt-0 cramped:min-w-0 cramped:flex-1 ${wrap ? 'line-clamp-2 short:line-clamp-1 cramped:line-clamp-1' : 'truncate'}`}
+            >
               {detail}
             </span>
           )}

@@ -1,5 +1,3 @@
-import { IconPencil, IconTrash } from './icons'
-import { Row } from './OneScreen'
 import { Sheet } from './Sheet'
 import { useState } from 'react'
 import { sumMacros, type MealSlot, type OptionFit } from '@/shared/nutrition'
@@ -9,7 +7,7 @@ import { parseDecimal } from '@/web/lib/num'
 import { unitsFor } from '@/web/lib/units'
 import type { PlanOption } from '@/web/lib/plans'
 import { DescribeMeal } from './DescribeMeal'
-import { OptionItems, scaleQty } from './OptionItems'
+import { FoodsLine, scaleQty } from './OptionItems'
 import { ItemsEditor, rowMacros, rowsFromItems, rowsValid, type ItemRow } from './ItemsEditor'
 import { QuantityInput } from './QuantityInput'
 import { Button, Field, Input, Macros } from './ui'
@@ -30,21 +28,19 @@ type Props = {
   skipped: boolean
   // >1 when other meals were skipped: plan portions grow by this factor (see catchUpFactor).
   scale: number
+  // The meal being logged now (today's meal of the hour): open on the page with each food, the others
+  // compact rows. Off today no meal is open, and the compact rows name their foods instead of counting them.
+  focus?: boolean
+  // Today: compact rows count the foods ("3 alimenti"); another day they list them.
+  today?: boolean
 }
 
-const scaled = (t: PlanOption['totals'], k: number) =>
-  k === 1
-    ? t
-    : { kcal: t.kcal * k, protein: Math.round(t.protein * k * 10) / 10, carbs: Math.round(t.carbs * k * 10) / 10, fat: Math.round(t.fat * k * 10) / 10 }
-
 // One meal of the day: what was eaten, the plan's options ranked by fit, and off-plan additions.
-export function MealCard({ date, slot, entries, options, suggestedId, fits, now, skipped, scale }: Props) {
+export function MealCard({ date, slot, entries, options, suggestedId, fits, now, skipped, scale, focus, today }: Props) {
   const [open, setOpen] = useState(false)
   const [eating, setEating] = useState<PlanOption | null>(null)
-  const [offPlan, setOffPlan] = useState(false)
-  const [showOthers, setShowOthers] = useState(false)
-  // A meal already logged shows only what was eaten; the options and Fuori piano wait behind "Mangiato altro?".
-  const [more, setMore] = useState(false)
+  // What the sheet shows: the meal, the ways to add to it, the product search, the AI description.
+  const [view, setView] = useState<'main' | 'add' | 'search' | 'describe'>('main')
   // A logged food being changed: it takes the whole sheet (no inline form pushing the list around).
   const [editing, setEditing] = useState<DiaryEntry | null>(null)
   const eaten = sumMacros(entries)
@@ -56,6 +52,8 @@ export function MealCard({ date, slot, entries, options, suggestedId, fits, now,
   const ordered = fits ? fits.map((f) => options.find((o) => o.id === f.id)!).filter(Boolean) : options
   const featured = entries.length ? null : (options.find((o) => o.id === suggestedId) ?? ordered[0] ?? null)
   const others = ordered.filter((o) => o.id !== featured?.id)
+  // Adding to a meal: the suggested option first, then the others by fit.
+  const suggestedFirst = [...options.filter((o) => o.id === suggestedId), ...ordered.filter((o) => o.id !== suggestedId)]
   // Plan options already logged in this meal (entries keep the option they came from).
   const eatenIds = new Set(entries.map((e) => e.mealOptionId).filter((id) => id !== null))
   // The option's name only while its foods are the ones eaten: once a food is swapped, added or
@@ -79,192 +77,530 @@ export function MealCard({ date, slot, entries, options, suggestedId, fits, now,
   const close = () => {
     setOpen(false)
     setEating(null)
-    setOffPlan(false)
-    setShowOthers(false)
-    setMore(false)
+    setView('main')
     setEditing(null)
   }
 
-  // One compact row per meal (Oggi fits one screen); the meal itself opens in a sheet.
+  // The plan's option, ready to log: the sheet opens on its review.
+  const eatFeatured = () => {
+    if (!featured) return
+    setOpen(true)
+    eat(featured)
+  }
+
+  // Oggi is one screen: compact rows, and the meal of now open with each food; the meal itself opens in a sheet.
+  // Back one step: from the add page to the meal, from search or describe to the add page.
+  const back = (to: 'main' | 'add') => (
+    <button type="button" className="hit -mt-1 text-sm font-semibold text-neutral-500" onClick={() => setView(to)}>
+      ‹ {to === 'main' ? t.labels.slots[slot] : t.common.back}
+    </button>
+  )
+  const addChoices = (
+    <AddChoices
+      options={suggestedFirst}
+      suggestedId={suggestedId}
+      scale={k}
+      fitOf={fitOf}
+      eatenIds={eatenIds}
+      onEat={eat}
+      onSearch={() => setView('search')}
+      onDescribe={() => setView('describe')}
+    />
+  )
+
+  /*
+    The meal's sheet. Logged: the meal's total, each food with its quantity and kcal (a tap opens it to
+    change or remove), "+ Aggiungi a …". Still to eat: the suggested option with "Mangiato", the other
+    options as rows, then "Fuori piano" and "Salto". Adding: the plan's options (suggested first), then
+    off plan a product search or "Descrivi". One primary button per screen; deleting only inside a food.
+  */
+  const sheet = (
+    <>
+      {open && (
+        <Sheet title={view === 'main' || editing || eating ? t.labels.slots[slot] : t.nutrition.meal.addTo(slot)} onClose={close}>
+          <div className="space-y-3">
+            {editing ? (
+              <EditEntry key={editing.id} entry={editing} slot={slot} onClose={() => setEditing(null)} />
+            ) : eating ? (
+              <EatOption date={date} slot={slot} option={eating} scale={k} onDone={close} />
+            ) : view === 'describe' ? (
+              <>
+                {back('add')}
+                <OffPlan date={date} slot={slot} onClose={close} />
+              </>
+            ) : view === 'search' ? (
+              <>
+                {back('add')}
+                <AddFoods date={date} slot={slot} onDone={close} />
+              </>
+            ) : view === 'add' ? (
+              <>
+                {back('main')}
+                {addChoices}
+              </>
+            ) : entries.length > 0 ? (
+              <>
+                <p className="-mt-2">
+                  <Macros {...eaten} />
+                </p>
+                <ul className="divide-y divide-neutral-200">
+                  {entries.map((e) => (
+                    <li key={e.id}>
+                      <button type="button" className="flex w-full items-center gap-3 py-3 text-left" onClick={() => setEditing(e)}>
+                        <span className="min-w-0 flex-1">
+                          <span className="block text-[15px] text-neutral-900">
+                            {e.estimated && (
+                              <span className="mr-1.5 rounded-full bg-neutral-200 px-1.5 py-0.5 align-middle text-[10px] font-semibold text-neutral-600 uppercase">
+                                {t.nutrition.meal.estimate}
+                              </span>
+                            )}
+                            {e.label}
+                          </span>
+                          {entryQty(e) && <span className="block text-xs text-neutral-500">{entryQty(e)}</span>}
+                        </span>
+                        <span className="shrink-0 font-semibold text-neutral-700 tabular-nums">{Math.round(e.kcal)}</span>
+                        <Chevron />
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+                <Button variant="secondary" className="w-full" onClick={() => setView('add')}>
+                  + {t.nutrition.meal.addTo(slot)}
+                </Button>
+              </>
+            ) : skipped ? (
+              <div className="flex items-center justify-between gap-3 text-sm">
+                <p className="text-neutral-500">{t.nutrition.meal.skippedHint}</p>
+                <button
+                  type="button"
+                  className="hit shrink-0 font-semibold text-accent-700"
+                  disabled={skip.isPending}
+                  onClick={() => skip.mutate({ mealSlot: slot, skipped: false })}
+                >
+                  {t.nutrition.meal.restore}
+                </button>
+              </div>
+            ) : featured ? (
+              <>
+                {k > 1 && <p className="text-xs font-medium text-accent-700">{t.nutrition.meal.catchUp(Math.round((k - 1) * 100))}</p>}
+                <div className="space-y-1.5 rounded-2xl bg-accent-50 p-3.5 ring-1 ring-accent-200">
+                  <p className="flex gap-2 text-[10px] font-bold tracking-wider text-accent-700 uppercase">
+                    {featured.id === suggestedId ? t.nutrition.meal.suggested : t.nutrition.meal.options}
+                    {fitOf(featured.id)?.exceeds && <span className="text-amber-700">{t.nutrition.meal.exceeds}</span>}
+                  </p>
+                  <p className="flex items-baseline justify-between gap-3">
+                    <span className="min-w-0 font-semibold text-neutral-900">{featured.name}</span>
+                    <span className="shrink-0 font-display text-lg leading-none font-extrabold tabular-nums">
+                      {Math.round(featured.totals.kcal * k)} <span className="font-sans text-xs font-medium text-neutral-500">kcal</span>
+                    </span>
+                  </p>
+                  <FoodsLine items={featured.items} scale={k} />
+                  <Button className="mt-1 w-full" disabled={!featured.items.length} onClick={() => eat(featured)}>
+                    {t.nutrition.meal.ate} ✓
+                  </Button>
+                </div>
+                {others.length > 0 && (
+                  <>
+                    <p className="pt-1 text-[11px] font-bold tracking-wider text-neutral-500 uppercase">{t.nutrition.meal.otherOptions}</p>
+                    <ul className="divide-y divide-neutral-200">
+                      {others.map((o) => (
+                        <li key={o.id}>
+                          <OptionRow option={o} scale={k} fit={fitOf(o.id)} onEat={() => eat(o)} />
+                        </li>
+                      ))}
+                    </ul>
+                  </>
+                )}
+                <div className="flex items-center justify-between gap-3 pt-1 text-sm">
+                  <button type="button" className="hit font-semibold text-accent-700" onClick={() => setView('add')}>
+                    {t.nutrition.meal.offPlan}
+                  </button>
+                  <button
+                    type="button"
+                    className="hit font-semibold text-neutral-500"
+                    disabled={skip.isPending}
+                    onClick={() => skip.mutate({ mealSlot: slot, skipped: true })}
+                  >
+                    {t.nutrition.meal.skipMeal}
+                  </button>
+                </div>
+              </>
+            ) : (
+              addChoices
+            )}
+          </div>
+        </Sheet>
+      )}
+    </>
+  )
+
+  if (focus)
+    return (
+      <FocusMeal
+        slot={slot}
+        entries={entries}
+        kcal={eaten.kcal}
+        skipped={skipped}
+        featured={featured}
+        scale={k}
+        restoring={skip.isPending}
+        onOpen={() => setOpen(true)}
+        onAdd={() => {
+          setOpen(true)
+          setView('add')
+        }}
+        onEat={eatFeatured}
+        onRestore={() => skip.mutate({ mealSlot: slot, skipped: false })}
+      >
+        {sheet}
+      </FocusMeal>
+    )
   return (
-    <Row
+    <MealRow
       title={t.labels.slots[slot]}
-      dim={skipped}
+      state={entries.length > 0 ? 'eaten' : skipped ? 'skipped' : 'open'}
       mark={now ? t.nutrition.meal.now : undefined}
       detail={
         entries.length > 0
-          ? summary.join(', ')
+          ? today
+            ? t.nutrition.meal.foods(entries.length)
+            : summary.join(', ')
           : skipped
             ? t.nutrition.meal.skipped
             : featured
               ? t.nutrition.meal.suggestedName(featured.name)
               : t.nutrition.meal.nothingPlanned
       }
-      value={
-        entries.length > 0 ? (
-          <span className="shrink-0 text-sm font-semibold">
-            <span className="text-accent-700">✓</span> {Math.round(eaten.kcal)} kcal
-          </span>
-        ) : (
-          featured && !skipped && <span className="shrink-0 text-xs text-neutral-500">{Math.round(featured.totals.kcal * k)} kcal</span>
-        )
-      }
+      kcal={entries.length > 0 ? eaten.kcal : featured && !skipped ? featured.totals.kcal * k : null}
+      planned={entries.length === 0}
       onClick={() => setOpen(true)}
     >
-      {open && (
-        <Sheet title={t.labels.slots[slot]} onClose={close}>
-          <div className="space-y-2">
-            {editing ? (
-              <EditEntry key={editing.id} entry={editing} onClose={() => setEditing(null)} />
-            ) : (
-              <>
-                {eatenNames.length > 0 && (
-                  <p className="rounded-2xl bg-accent-50 px-3 py-2 text-sm text-accent-800 ring-1 ring-accent-200">
-                    <span className="font-bold">✓ {t.nutrition.meal.logged}</span> {eatenNames.join(', ')}
-                  </p>
-                )}
-                {entries.length > 0 && (
-                  <ul className="divide-y divide-neutral-200">
-                    {entries.map((e) => (
-                      <EntryRow key={e.id} entry={e} onEdit={() => setEditing(e)} />
-                    ))}
-                  </ul>
-                )}
-
-                {skipped ? (
-                  <div className="flex items-center justify-between gap-3 text-sm">
-                    <p className="text-neutral-500">{t.nutrition.meal.skippedHint}</p>
-                    <button
-                      type="button"
-                      className="shrink-0 py-1 font-medium text-accent-700"
-                      disabled={skip.isPending}
-                      onClick={() => skip.mutate({ mealSlot: slot, skipped: false })}
-                    >
-                      {t.nutrition.meal.restore}
-                    </button>
-                  </div>
-                ) : eating ? (
-                  <EatOption date={date} slot={slot} option={eating} scale={k} onDone={close} />
-                ) : offPlan ? (
-                  <OffPlan date={date} slot={slot} onClose={() => setOffPlan(false)} />
-                ) : entries.length > 0 && !more ? (
-                  <Button
-                    variant="secondary"
-                    className="w-full"
-                    onClick={() => {
-                      setMore(true)
-                      setShowOthers(true)
-                    }}
-                  >
-                    {t.nutrition.meal.eatenMore}
-                  </Button>
-                ) : (
-                  <>
-                    {k > 1 && <p className="text-xs font-medium text-accent-700">{t.nutrition.meal.catchUp(Math.round((k - 1) * 100))}</p>}
-                    {featured && (
-                      <OptionLine
-                        option={featured}
-                        scale={k}
-                        fit={fitOf(featured.id)}
-                        suggested={featured.id === suggestedId}
-                        onEat={() => eat(featured)}
-                        highlight
-                      />
-                    )}
-                    <div className="flex items-center gap-4 text-sm">
-                      {others.length > 0 && (
-                        <button type="button" className="py-1 text-neutral-500" onClick={() => setShowOthers((v) => !v)}>
-                          {showOthers ? '▾' : '▸'} {featured ? t.nutrition.meal.others : t.nutrition.meal.options} ({others.length})
-                        </button>
-                      )}
-                      <span className="flex-1" />
-                      {entries.length === 0 && (
-                        <button
-                          type="button"
-                          className="py-1 font-medium text-neutral-500"
-                          disabled={skip.isPending}
-                          onClick={() => skip.mutate({ mealSlot: slot, skipped: true })}
-                        >
-                          {t.nutrition.meal.skip}
-                        </button>
-                      )}
-                      <button type="button" className="py-1 font-medium text-accent-700" onClick={() => setOffPlan(true)}>
-                        {t.nutrition.meal.offPlan}
-                      </button>
-                    </div>
-                    {showOthers && (
-                      <div className="space-y-2">
-                        {others.map((o) => (
-                          <OptionLine
-                            key={o.id}
-                            option={o}
-                            scale={k}
-                            fit={fitOf(o.id)}
-                            suggested={o.id === suggestedId}
-                            eaten={eatenIds.has(o.id)}
-                            onEat={() => eat(o)}
-                          />
-                        ))}
-                      </div>
-                    )}
-                  </>
-                )}
-              </>
-            )}
-          </div>
-        </Sheet>
-      )}
-    </Row>
+      {sheet}
+    </MealRow>
   )
 }
 
-function OptionLine({
+const Chevron = () => (
+  <svg
+    aria-hidden
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="2.5"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    className="size-5 shrink-0 text-neutral-400"
+  >
+    <path d="m9 6 6 6-6 6" />
+  </svg>
+)
+
+/*
+  A meal in one line: whether it is done (✓ eaten, – skipped, an empty ring still to eat), its name, a
+  short detail (how many foods today, the foods another day, what the plan suggests), its kcal (grey when
+  only planned) and the chevron; a tap opens the meal's sheet (`children`).
+*/
+function MealRow({
+  title,
+  state,
+  mark,
+  detail,
+  kcal,
+  planned,
+  onClick,
+  children,
+}: {
+  title: string
+  state: 'eaten' | 'skipped' | 'open'
+  mark?: string
+  detail: string
+  kcal: number | null
+  planned: boolean
+  onClick: () => void
+  children: React.ReactNode
+}) {
+  return (
+    <div className="shrink-0 transition-transform duration-100 has-[>button:active]:scale-[0.98]">
+      <button
+        type="button"
+        aria-haspopup="dialog"
+        className="flex min-h-11 w-full items-center gap-3 rounded-2xl bg-neutral-50 px-3.5 py-2 text-left short:min-h-10 short:py-1.5"
+        onClick={onClick}
+      >
+        <span
+          aria-hidden
+          className={
+            state === 'eaten'
+              ? 'grid size-6 shrink-0 place-items-center rounded-full bg-accent-600/15 text-xs font-bold text-accent-700'
+              : state === 'skipped'
+                ? 'grid size-6 shrink-0 place-items-center rounded-full bg-neutral-100 text-xs font-bold text-neutral-400'
+                : 'size-6 shrink-0 rounded-full border-2 border-neutral-300'
+          }
+        >
+          {state === 'eaten' ? '✓' : state === 'skipped' ? '–' : null}
+        </span>
+        <span className={`shrink-0 font-display text-lg leading-none font-extrabold uppercase ${state === 'skipped' ? 'text-neutral-400' : ''}`}>{title}</span>
+        {mark && <span className="shrink-0 text-[10px] font-bold tracking-wider text-accent-700 uppercase">{mark}</span>}
+        <span className="line-clamp-2 min-w-0 flex-1 text-xs text-neutral-500">{detail}</span>
+        {kcal !== null && (
+          <span className={`shrink-0 font-display text-base leading-none font-extrabold tabular-nums ${planned ? 'text-neutral-400' : ''}`}>
+            {Math.round(kcal)} <span className="font-sans text-[11px] font-medium text-neutral-500">kcal</span>
+          </span>
+        )}
+        <Chevron />
+      </button>
+      {children}
+    </div>
+  )
+}
+
+/*
+  The meal of now, open on the page like the set to do in a workout: its name and kcal, then each food
+  eaten with its kcal (the list scrolls inside when long, the page does not; adding is in the sheet); still to
+  eat, the plan's suggestion with its foods and "Mangiato" (which opens the review of the portions);
+  skipped, why and "Ripristina". The header and "Altro" open the meal's sheet (`children`).
+*/
+function FocusMeal({
+  slot,
+  entries,
+  kcal,
+  skipped,
+  featured,
+  scale,
+  restoring,
+  onOpen,
+  onAdd,
+  onEat,
+  onRestore,
+  children,
+}: {
+  slot: MealSlot
+  entries: DiaryEntry[]
+  kcal: number
+  skipped: boolean
+  featured: PlanOption | null
+  scale: number
+  restoring: boolean
+  onOpen: () => void
+  onAdd: () => void
+  onEat: () => void
+  onRestore: () => void
+  children: React.ReactNode
+}) {
+  return (
+    <div className="flex min-h-28 flex-1 flex-col gap-2 rounded-2xl bg-neutral-50 p-3.5 ring-1 ring-accent-600/60 short:gap-1.5 short:p-3">
+      <div className="flex shrink-0 items-center gap-2">
+        <button type="button" aria-haspopup="dialog" className="flex min-w-0 flex-1 items-center gap-2 text-left" onClick={onOpen}>
+          <span className={`font-display text-xl leading-none font-extrabold uppercase ${skipped ? 'text-neutral-400' : ''}`}>{t.labels.slots[slot]}</span>
+          <span className="text-[10px] font-bold tracking-wider text-accent-700 uppercase">{t.nutrition.meal.now}</span>
+          <span className="flex-1" />
+          {entries.length > 0 && (
+            <span className="font-display text-xl leading-none font-extrabold tabular-nums">
+              {Math.round(kcal)} <span className="font-sans text-xs font-medium text-neutral-500">kcal</span>
+            </span>
+          )}
+        </button>
+        <Chevron />
+      </div>
+
+      {entries.length > 0 ? (
+        <>
+          <ul className="min-h-0 flex-1 divide-y divide-neutral-200 overflow-y-auto">
+            {entries.map((e) => (
+              <li key={e.id} className="flex items-baseline justify-between gap-3 py-[3px] text-sm">
+                <span className="min-w-0 text-neutral-800">
+                  {e.label}
+                  {e.kind === 'product' && e.quantity !== null && (
+                    <span className="text-neutral-400">
+                      {' '}
+                      · {Math.round(e.quantity)} {e.product?.baseUnit ?? ''}
+                    </span>
+                  )}
+                </span>
+                <span className="shrink-0 font-semibold text-neutral-600 tabular-nums">{Math.round(e.kcal)}</span>
+              </li>
+            ))}
+          </ul>
+        </>
+      ) : skipped ? (
+        <div className="flex flex-1 items-center justify-between gap-3 text-sm">
+          <p className="text-neutral-500">{t.nutrition.meal.skippedHint}</p>
+          <button type="button" className="hit shrink-0 font-semibold text-accent-700" disabled={restoring} onClick={onRestore}>
+            {t.nutrition.meal.restore}
+          </button>
+        </div>
+      ) : featured ? (
+        <>
+          <div className="min-h-0 flex-1 overflow-y-auto">
+            <p className="flex items-baseline justify-between gap-3">
+              <span className="min-w-0 text-sm font-semibold text-neutral-900">
+                <span className="mr-1.5 text-[10px] font-bold tracking-wider text-neutral-500 uppercase">{t.nutrition.meal.suggested}</span>
+                {featured.name}
+              </span>
+              <span className="shrink-0 text-sm font-semibold text-neutral-600 tabular-nums">{Math.round(featured.totals.kcal * scale)} kcal</span>
+            </p>
+            {/* The foods on lines that wrap, not one per line: all of them fit above the button. */}
+            <FoodsLine items={featured.items} scale={scale} />
+          </div>
+          <div className="flex shrink-0 items-center gap-3">
+            <Button className="flex-1 py-2.5" disabled={!featured.items.length} onClick={onEat}>
+              {t.nutrition.meal.ate} ✓
+            </Button>
+            <button type="button" className="hit shrink-0 px-2 text-sm font-semibold text-neutral-600" onClick={onOpen}>
+              {t.nutrition.meal.otherChoice}
+            </button>
+          </div>
+        </>
+      ) : (
+        <div className="flex flex-1 items-center justify-between gap-3 text-sm">
+          <p className="text-neutral-500">{t.nutrition.meal.nothingPlanned}</p>
+          <button type="button" className="hit shrink-0 font-semibold text-accent-700" onClick={onAdd}>
+            {t.nutrition.meal.add}
+          </button>
+        </div>
+      )}
+      {children}
+    </div>
+  )
+}
+
+// A plan option as a row: its name (with "Suggerita" / "Già inserita" / "Sfora il target"), its foods and
+// kcal; a tap opens the review of the portions (EatOption).
+function OptionRow({
   option,
   scale,
   fit,
   suggested,
-  highlight,
   eaten,
   onEat,
 }: {
   option: PlanOption
   scale: number
   fit: OptionFit | undefined
-  suggested: boolean
-  highlight?: boolean
-  // Already logged in this meal: marked, and logging it again asks first.
+  suggested?: boolean
   eaten?: boolean
   onEat: () => void
 }) {
   return (
-    <div
-      className={
-        eaten
-          ? 'flex items-center gap-3 rounded-2xl bg-accent-50 p-3 ring-1 ring-accent-600/60'
-          : fit?.exceeds
-            ? 'flex items-center gap-3 rounded-lg border border-amber-300 bg-amber-50 p-2.5'
-            : highlight
-              ? 'flex items-center gap-3 rounded-2xl bg-accent-50 p-3 ring-1 ring-accent-200'
-              : 'flex items-center gap-3 rounded-2xl bg-neutral-100 p-3'
-      }
-    >
-      <div className="min-w-0 flex-1">
-        {(eaten || suggested || fit?.exceeds) && (
-          <p className="text-xs">
-            {eaten && <span className="mr-2 font-bold text-accent-700">✓ {t.nutrition.meal.alreadyLogged}</span>}
-            {suggested && !eaten && <span className="mr-2 text-accent-700">{t.nutrition.meal.suggested}</span>}
+    <button type="button" disabled={!option.items.length} className="flex w-full items-center gap-3 py-3 text-left" onClick={onEat}>
+      <span className="min-w-0 flex-1 space-y-0.5">
+        {(suggested || eaten || fit?.exceeds) && (
+          <span className="flex gap-2 text-[10px] font-bold tracking-wider uppercase">
+            {eaten ? (
+              <span className="text-accent-700">✓ {t.nutrition.meal.alreadyLogged}</span>
+            ) : (
+              suggested && <span className="text-accent-700">{t.nutrition.meal.suggested}</span>
+            )}
             {fit?.exceeds && <span className="text-amber-700">{t.nutrition.meal.exceeds}</span>}
-          </p>
+          </span>
         )}
-        <p className="truncate text-sm font-medium">{option.name}</p>
-        <Macros {...scaled(option.totals, scale)} />
-        <OptionItems items={option.items} scale={scale} />
-      </div>
-      <Button variant={eaten ? 'secondary' : 'primary'} className="shrink-0 px-3.5! py-2! text-xs!" disabled={!option.items.length} onClick={onEat}>
-        {eaten ? t.nutrition.meal.again : t.nutrition.meal.ate}
+        <span className="block font-semibold text-neutral-900">{option.name}</span>
+        <FoodsLine items={option.items} scale={scale} />
+      </span>
+      <span className="shrink-0 font-display text-lg leading-none font-extrabold tabular-nums">
+        {Math.round(option.totals.kcal * scale)} <span className="font-sans text-xs font-medium text-neutral-500">kcal</span>
+      </span>
+      <Chevron />
+    </button>
+  )
+}
+
+// The ways to add to a meal: the plan's options, then off plan a product search or "Descrivi" (AI).
+function AddChoices({
+  options,
+  suggestedId,
+  scale,
+  fitOf,
+  eatenIds,
+  onEat,
+  onSearch,
+  onDescribe,
+}: {
+  options: PlanOption[]
+  suggestedId: number | null
+  scale: number
+  fitOf: (id: number) => OptionFit | undefined
+  eatenIds: Set<number | null>
+  onEat: (o: PlanOption) => void
+  onSearch: () => void
+  onDescribe: () => void
+}) {
+  const label = 'text-[11px] font-bold tracking-wider text-neutral-500 uppercase'
+  const action = (icon: string, title: string, hint: string, onClick: () => void) => (
+    <button type="button" className="flex w-full items-center gap-3 py-3 text-left" onClick={onClick}>
+      <span aria-hidden className="grid size-9 shrink-0 place-items-center rounded-xl bg-neutral-100 text-base text-neutral-600">
+        {icon}
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block font-semibold text-neutral-900">{title}</span>
+        <span className="block text-xs text-neutral-500">{hint}</span>
+      </span>
+      <Chevron />
+    </button>
+  )
+  return (
+    <div className="space-y-1">
+      {options.length > 0 && (
+        <>
+          <p className={label}>{t.nutrition.meal.fromPlan}</p>
+          <ul className="divide-y divide-neutral-200">
+            {options.map((o) => (
+              <li key={o.id}>
+                <OptionRow option={o} scale={scale} fit={fitOf(o.id)} suggested={o.id === suggestedId} eaten={eatenIds.has(o.id)} onEat={() => onEat(o)} />
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+      <p className={`${label} pt-2`}>{t.nutrition.meal.offPlanTitle}</p>
+      <ul className="divide-y divide-neutral-200">
+        <li>{action('⌕', t.nutrition.meal.searchFood, t.nutrition.meal.searchFoodHint, onSearch)}</li>
+        <li>{action('✦', t.nutrition.meal.describe, t.nutrition.meal.describeHint, onDescribe)}</li>
+      </ul>
+    </div>
+  )
+}
+
+// Off plan, by product: search the foods, set each quantity, log them.
+function AddFoods({ date, slot, onDone }: { date: string; slot: MealSlot; onDone: () => void }) {
+  const [rows, setRows] = useState<ItemRow[]>([])
+  const add = useAddEntries(date)
+  const totals = sumMacros(rows.map(rowMacros))
+  return (
+    <div className="space-y-3">
+      {rows.length > 0 && <Macros {...totals} />}
+      <ItemsEditor rows={rows} onChange={setRows} />
+      {add.error && <p className="text-sm text-red-600">{add.error.message}</p>}
+      <Button
+        className="w-full"
+        disabled={!rowsValid(rows) || add.isPending}
+        onClick={() =>
+          add.mutate(
+            { mealSlot: slot, items: rows.map((r) => ({ kind: 'product' as const, productId: r.productId, quantity: r.quantity! })) },
+            {
+              onSuccess: () => {
+                buzz(15)
+                onDone()
+              },
+            },
+          )
+        }
+      >
+        {t.common.confirm}
       </Button>
     </div>
   )
+}
+
+// A logged food's quantity in words: "2 uova · 100 g" for whole pieces, else "100 g"; nothing for a quick entry.
+function entryQty(e: DiaryEntry) {
+  if (e.kind !== 'product' || e.quantity === null) return null
+  const unit = e.product?.baseUnit ?? ''
+  const base = `${Math.round(e.quantity)} ${unit}`.trim()
+  const size = e.product?.pieceSize
+  if (!size) return base
+  const pieces = e.quantity / size
+  return Number.isInteger(pieces) ? `${pieces} ${e.product?.pieceLabel || t.nutrition.pieceShort} · ${base}` : base
 }
 
 // Review the option's items (change quantities, drop or add products) before logging them.
@@ -319,53 +655,13 @@ function OffPlan({ date, slot, onClose }: { date: string; slot: MealSlot; onClos
   )
 }
 
-// A logged food: name and macros, then two 44 pt buttons (Modifica, ✕).
-function EntryRow({ entry, onEdit }: { entry: DiaryEntry; onEdit: () => void }) {
-  const remove = useDeleteEntry()
-
-  return (
-    <li className="flex items-center gap-2 py-2">
-      <div className="min-w-0 flex-1">
-        <p className="truncate text-sm">
-          {entry.estimated && (
-            <span className="mr-1.5 rounded-full bg-neutral-200 px-1.5 py-0.5 text-[10px] font-semibold text-neutral-600 uppercase">
-              {t.nutrition.meal.estimate}
-            </span>
-          )}
-          {entry.label}
-          {entry.kind === 'product' && entry.quantity !== null && (
-            <span className="text-neutral-500">
-              {' '}
-              · {Math.round(entry.quantity)} {entry.product?.baseUnit ?? ''}
-            </span>
-          )}
-        </p>
-        <Macros {...entry} />
-      </div>
-      {/* Icons, not labels: two small round buttons that leave the food its width. */}
-      <button
-        type="button"
-        aria-label={`${t.common.edit} ${entry.label}`}
-        className="grid size-9 shrink-0 place-items-center rounded-full bg-neutral-100 text-neutral-700 active:bg-neutral-200"
-        onClick={onEdit}
-      >
-        <IconPencil className="size-4" />
-      </button>
-      <button
-        type="button"
-        aria-label={t.nutrition.removeItem(entry.label)}
-        className="-mr-1 grid size-9 shrink-0 place-items-center rounded-full bg-neutral-100 text-red-600 active:bg-neutral-200 disabled:opacity-40"
-        disabled={remove.isPending}
-        onClick={() => ask(t.nutrition.removeAsk(entry.label), { confirmLabel: t.nutrition.remove }).then((ok) => void (ok && remove.mutate(entry.id)))}
-      >
-        <IconTrash className="size-4" />
-      </button>
-    </li>
-  )
-}
-
-function EditEntry({ entry, onClose }: { entry: DiaryEntry; onClose: () => void }) {
+/*
+  A logged food, opened from its row: the quantity (or, for a quick entry, its name and values), the
+  macros it makes in boxes, "Salva", and "Togli da …" at the bottom: the one place a food is removed.
+*/
+function EditEntry({ entry, slot, onClose }: { entry: DiaryEntry; slot: MealSlot; onClose: () => void }) {
   const update = useUpdateEntry()
+  const remove = useDeleteEntry()
   const [quantity, setQuantity] = useState<number | null>(entry.quantity)
   const [quick, setQuick] = useState({
     label: entry.label,
@@ -418,7 +714,6 @@ function EditEntry({ entry, onClose }: { entry: DiaryEntry; onClose: () => void 
         save()
       }}
     >
-      <p className="text-xs font-semibold tracking-wider text-neutral-500 uppercase">{t.common.edit}</p>
       {entry.kind === 'product' ? (
         <>
           <p className="text-base font-semibold text-neutral-900">{entry.label}</p>
@@ -427,7 +722,7 @@ function EditEntry({ entry, onClose }: { entry: DiaryEntry; onClose: () => void 
             <QuantityInput product={measured} initial={entry.quantity ? { amount: entry.quantity, unit: 'base' } : undefined} onChange={setQuantity} />
           </Field>
           {/* Macros follow the quantity: the entry's snapshot is linear in it. */}
-          {preview && <Macros {...preview} />}
+          <MacroBoxes {...(preview || entry)} />
         </>
       ) : (
         <>
@@ -451,12 +746,40 @@ function EditEntry({ entry, onClose }: { entry: DiaryEntry; onClose: () => void 
         </>
       )}
       {update.error && <p className="text-sm text-red-600">{update.error.message}</p>}
-      <div className="flex gap-2 pt-3">
-        {/* A real submit: "Invio" on the keyboard saves too. */}
-        <Button type="submit" className="flex-1" disabled={update.isPending}>
-          {t.common.save}
-        </Button>
-      </div>
+      {/* A real submit: "Invio" on the keyboard saves too. */}
+      <Button type="submit" className="w-full" disabled={update.isPending}>
+        {t.common.save}
+      </Button>
+      <button
+        type="button"
+        className="hit w-full py-1 text-center text-sm font-semibold text-red-600 disabled:opacity-40"
+        disabled={remove.isPending}
+        onClick={() =>
+          ask(t.nutrition.removeAsk(entry.label), { confirmLabel: t.nutrition.remove }).then(
+            (ok) => void (ok && remove.mutate(entry.id, { onSuccess: onClose })),
+          )
+        }
+      >
+        {t.nutrition.meal.removeFrom(slot)}
+      </button>
     </form>
+  )
+}
+
+// Kcal and macros of a food in four boxes, big numbers as in the rest of the app.
+function MacroBoxes({ kcal, protein, carbs, fat }: { kcal: number; protein: number; carbs: number; fat: number }) {
+  const box = (value: number, label: string) => (
+    <div className="rounded-2xl bg-neutral-100 py-2 text-center">
+      <p className="font-display text-2xl leading-none font-extrabold tabular-nums">{Math.round(value)}</p>
+      <p className="mt-0.5 text-[11px] text-neutral-500">{label}</p>
+    </div>
+  )
+  return (
+    <div className="grid grid-cols-4 gap-1.5">
+      {box(kcal, 'kcal')}
+      {box(protein, t.nutrition.macros.protein)}
+      {box(carbs, t.nutrition.macros.carbs)}
+      {box(fat, t.nutrition.macros.fat)}
+    </div>
   )
 }

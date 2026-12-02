@@ -7,7 +7,7 @@ import { mealOptionItems, mealOptions, planSchedule, plans, products } from '../
 import { FOOD_BY_NAME, byAisle } from '../coach/foods'
 import { shoppingList } from '../../shared/shopping'
 import { loadPlan } from '../plans'
-import { MEAL_SLOTS } from '../../shared/nutrition'
+import { MEAL_SLOTS, dailyRange } from '../../shared/nutrition'
 import { uid } from '../auth/user'
 import { locale } from '../i18n'
 
@@ -76,7 +76,22 @@ function missingProducts(items: { productId: number }[]) {
 }
 
 export const planRoutes = new Hono()
-  .get('/', (c) => c.json(db.select().from(plans).where(mine()).orderBy(desc(plans.isActive), asc(plans.name)).all()))
+  // Every plan, the active one first, each with what it is in one line: kcal a day (cheapest to richest option) and how many options.
+  .get('/', (c) =>
+    c.json(
+      db
+        .select()
+        .from(plans)
+        .where(mine())
+        .orderBy(desc(plans.isActive), desc(plans.updatedAt), asc(plans.name))
+        .all()
+        .map((p) => {
+          const slots = loadPlan(p.id)?.slots ?? []
+          const range = dailyRange(slots.map((s) => ({ slot: s.slot, options: s.options.map((o) => ({ id: o.id, kcal: o.totals.kcal })) })))
+          return { ...p, options: slots.reduce((n, s) => n + s.options.length, 0), kcalMin: Math.round(range.min), kcalMax: Math.round(range.max) }
+        }),
+    ),
+  )
   // The active plan in full, or null when none exists yet.
   .get('/active', (c) => {
     const active = db

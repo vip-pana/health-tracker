@@ -1,8 +1,8 @@
 import { Link, createFileRoute, useNavigate } from '@tanstack/react-router'
 import { useState } from 'react'
 import { MealCard } from '@/web/components/MealCard'
-import { Arrow, CenterHeader, OneScreen, OneScreenSkeleton, Rows } from '@/web/components/OneScreen'
-import { MACRO_BG, Metric, Ring } from '@/web/components/ui'
+import { Arrow, CenterHeader, OneScreen, OneScreenSkeleton } from '@/web/components/OneScreen'
+import { MACRO_BG, MacroBar, Metric, PillSelect, Ring } from '@/web/components/ui'
 import { MEAL_SLOTS, addDays, catchUpFactor, rankOptions, sumMacros, weekdayOf, type MealSlot } from '@/shared/nutrition'
 import { useCoachStatus } from '@/web/lib/coach'
 import { dayQuery, formatDay, todayISO, useDay, useSetDayType, type DayView } from '@/web/lib/diary'
@@ -95,33 +95,24 @@ function Day({ day }: { day: DayView }) {
                 {remaining! < 0 ? t.nutrition.today.over : t.nutrition.today.left}
               </p>
             </Ring>
-            <div className="min-w-0 flex-1 space-y-2">
+            <div className="min-w-0 flex-1 space-y-1.5">
               <div>
                 <p className="text-[11px] font-semibold tracking-wider text-neutral-500 uppercase">{t.nutrition.today.eaten}</p>
+                {/* Eaten of target on one line: the target needs no line of its own. */}
                 <p className="text-sm text-neutral-500">
-                  <b className="font-display text-3xl leading-none font-extrabold text-neutral-900">{Math.round(eaten.kcal)}</b> kcal
+                  <b className="font-display text-3xl leading-none font-extrabold text-neutral-900">{Math.round(eaten.kcal)}</b>{' '}
+                  {t.nutrition.today.eatenOf(target.kcal)}
                 </p>
               </div>
-              <p className="text-xs text-neutral-500">
-                {t.nutrition.target} <b className="font-semibold text-neutral-800">{target.kcal} kcal</b>
-              </p>
-              {/* The target depends on the kind of day: the switch sits under it. */}
-              <div className="flex rounded-full bg-neutral-100 p-0.5 text-xs">
-                {DAY_TYPES.map((value) => (
-                  <button
-                    key={value}
-                    type="button"
-                    onClick={() => setType.mutate(value)}
-                    className={
-                      day.dayType === value
-                        ? 'flex-1 rounded-full bg-neutral-900 py-1 font-semibold text-neutral-50'
-                        : 'flex-1 rounded-full py-1 font-semibold text-neutral-500'
-                    }
-                  >
-                    {t.nutrition.today.dayTypes[value]}
-                  </button>
-                ))}
-              </div>
+              {/* The target depends on the kind of day: a small pill, as "Medio ▾" in Allenamento (the black
+                  switch it replaces was the loudest thing on the page). */}
+              <PillSelect
+                size="sm"
+                label={t.nutrition.today.dayType}
+                value={day.dayType}
+                options={DAY_TYPES.map((value) => ({ value, label: t.nutrition.today.dayTypeLong[value] }))}
+                onChange={(value) => setType.mutate(value)}
+              />
             </div>
           </div>
           {/* Full names: P, C and G alone were not clear. */}
@@ -145,7 +136,8 @@ function Day({ day }: { day: DayView }) {
 
       {day.date === todayISO() && weekdayOf(day.date) === 7 && <ReviewReminder />}
 
-      <Rows count={MEAL_SLOTS.length}>
+      {/* Today the meal of now is open with each food (it takes the room left), the others are one line each. */}
+      <div className="flex min-h-0 flex-1 flex-col gap-2 short:gap-1.5">
         {MEAL_SLOTS.map((slot) => (
           <MealCard
             key={`${day.date}-${slot}`}
@@ -158,9 +150,11 @@ function Day({ day }: { day: DayView }) {
             now={slot === likely}
             skipped={day.skipped.includes(slot)}
             scale={scale}
+            focus={slot === likely}
+            today={day.date === todayISO()}
           />
         ))}
-      </Rows>
+      </div>
     </>
   )
 }
@@ -182,25 +176,6 @@ function ReviewReminder() {
 
 // One macro of the day: full name, eaten of target in grams (amber past 100%), a thin bar in the
 // macro's color (the same colors split the bars of Storico).
-function MacroBar({ label, color, value, target }: { label: string; color: string; value: number; target: number }) {
-  const over = value > target
-  return (
-    <div className="min-w-0 space-y-1">
-      <p className="flex items-center gap-1.5 truncate text-[11px] font-semibold text-neutral-500">
-        <span className={`size-1.5 shrink-0 rounded-full ${color}`} />
-        {label}
-      </p>
-      <p className="text-xs leading-none">
-        <b className={over ? 'font-semibold text-amber-600' : 'font-semibold text-neutral-900'}>{Math.round(value)}</b>
-        <span className="text-neutral-400">{t.nutrition.today.ofGrams(Math.round(target))}</span>
-      </p>
-      <div className="h-1.5 overflow-hidden rounded-full bg-neutral-200">
-        <div className={`h-full rounded-full ${color}`} style={{ width: `${Math.min(100, (value / target) * 100)}%` }} />
-      </div>
-    </div>
-  )
-}
-
 // The meal you are most likely logging at this hour.
 function slotAt(hour: number): MealSlot {
   if (hour >= 5 && hour < 10) return 'colazione'

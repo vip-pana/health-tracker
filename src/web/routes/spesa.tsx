@@ -47,7 +47,7 @@ function Shopping({ planId, items }: { planId: number | null; items: ShoppingIte
 
   return (
     <section className="space-y-4">
-      <Link to="/piano" className="text-sm font-semibold text-accent-700">
+      <Link {...(planId ? { to: '/piano/$planId', params: { planId: String(planId) } } : { to: '/piano' })} className="text-sm font-semibold text-accent-700">
         {t.nutrition.plan.back}
       </Link>
       <h1>{t.nutrition.shopping.title}</h1>
@@ -71,7 +71,7 @@ function Shopping({ planId, items }: { planId: number | null; items: ShoppingIte
       ) : list.data.meals === 0 ? (
         <p className="text-sm text-neutral-500">
           {t.nutrition.shopping.noMeals}{' '}
-          <Link to="/piano/settimana" className="font-semibold text-accent-700">
+          <Link to="/piano/$planId" params={{ planId: String(planId) }} className="font-semibold text-accent-700">
             {t.nutrition.shopping.assign}
           </Link>
           .

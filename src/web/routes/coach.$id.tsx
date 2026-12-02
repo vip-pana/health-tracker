@@ -125,7 +125,9 @@ function ProposalPage() {
               onClick={() =>
                 approve.mutate(data.id, {
                   onSuccess: (r) =>
-                    r.kind === 'scheda' ? navigate({ to: '/allenamento/schede/$id', params: { id: String(r.appliedId) } }) : navigate({ to: '/piano' }),
+                    r.kind === 'scheda'
+                      ? navigate({ to: '/allenamento/schede/$id', params: { id: String(r.appliedId) } })
+                      : navigate({ to: '/piano/$planId', params: { planId: String(r.appliedId) } }),
                 })
               }
             >
@@ -136,8 +138,9 @@ function ProposalPage() {
       )}
       {data.status === 'approvata' && (
         <Link
-          to={data.kind === 'scheda' ? '/allenamento/schede/$id' : '/piano'}
-          params={data.kind === 'scheda' ? { id: String(data.appliedId) } : undefined}
+          {...(data.kind === 'scheda'
+            ? { to: '/allenamento/schede/$id', params: { id: String(data.appliedId) } }
+            : { to: '/piano/$planId', params: { planId: String(data.appliedId) } })}
           className="block rounded-full bg-neutral-100 py-3 text-center text-sm font-bold tracking-wide uppercase"
         >
           {t.coach.proposal.approved(data.kind === 'scheda')}

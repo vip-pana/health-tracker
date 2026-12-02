@@ -5,7 +5,7 @@ export const shell = {
   // Bottom bar items.
   nav: {
     today: 'Oggi',
-    plan: 'Piano',
+    plan: 'Piani',
     history: 'Storico',
     trend: 'Andamento',
     measures: 'Misure',

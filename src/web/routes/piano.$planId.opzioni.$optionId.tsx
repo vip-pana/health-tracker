@@ -17,17 +17,17 @@ function OptionPage() {
 
   if (isLoading) return <Loading />
   if (!option) return <p className="text-sm text-red-600">{t.nutrition.plan.optionNotFound}</p>
-  return <OptionEditor key={option.id} option={option} />
+  return <OptionEditor key={option.id} option={option} planId={planId} />
 }
 
-function OptionEditor({ option }: { option: PlanOption }) {
+function OptionEditor({ option, planId }: { option: PlanOption; planId: string }) {
   const navigate = useNavigate()
   const [name, setName] = useState(option.name)
   const [rows, setRows] = useState(() => rowsFromItems(option.items))
   const save = useSaveOption(option.id)
   const duplicate = useDuplicateOption()
   const remove = useDeleteOption()
-  const back = () => navigate({ to: '/piano' })
+  const back = () => navigate({ to: '/piano/$planId', params: { planId: planId } })
 
   const totals = sumMacros(rows.map(rowMacros))
   // An empty option is allowed while building the plan.
@@ -35,7 +35,7 @@ function OptionEditor({ option }: { option: PlanOption }) {
 
   return (
     <section className="space-y-5">
-      <Link to="/piano" className="text-sm text-neutral-500">
+      <Link to="/piano/$planId" params={{ planId: planId }} className="text-sm text-neutral-500">
         {t.nutrition.plan.back} · {t.labels.slots[option.mealSlot]}
       </Link>
       <Field label={t.nutrition.plan.optionName}>

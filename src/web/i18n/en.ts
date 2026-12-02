@@ -187,6 +187,16 @@ export const en: Messages = {
         body: 'The exercise screen now shows only what you need while training: a bigger photo with how to get into position written on it, one box per set with what you did, and the numbers to do in big type. Under each set to do you see what you did last time, and an ↑ when you beat it. On the photo a small body figure shows which muscles you are working: tap it to see it large. “Swap” shows the alternatives with their photo and the equipment they need.',
         action: 'Go to training',
       },
+      cleanerToday: {
+        title: 'A clearer Today',
+        body: 'In Nutrition the meal of now is open with each food and its kcal: tap it to add or log the suggested one; the other meals sit on one line with ✓, how many foods and the kcal. The kind of day is a small pill under the kcal eaten. Inside a meal you see its total, tap a food to change its amount or remove it, and "Add" lists the plan\'s options, a food search and Describe.',
+        action: 'Go to Today',
+      },
+      plansList: {
+        title: 'All your plans',
+        body: "Plans now works like Programs: at the top the plan you follow, below the earlier ones, to reopen or make active again with one tap. Inside a plan you find the week's overview (average, macros, each day against your target) and the days one by one: tap a meal to pick what to suggest that day.",
+        action: 'Go to plans',
+      },
     },
   },
   reminders: {
