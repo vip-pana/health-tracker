@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.45.0](https://github.com/vip-pana/health-tracker/compare/v1.44.1...v1.45.0) (2026-12-02)
+
+
+### Features
+
+* a cleaner exercise card in the session, muscle map and new swap sheet ([#135](https://github.com/vip-pana/health-tracker/issues/135)) ([1fcbb0a](https://github.com/vip-pana/health-tracker/commit/1fcbb0a47098db9f7e7c8962e9c7f1c257bfa291))
+
 ## [1.44.1](https://github.com/vip-pana/health-tracker/compare/v1.44.0...v1.44.1) (2026-12-02)
 
 
