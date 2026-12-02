@@ -20,6 +20,8 @@ export const programExerciseInput = z.object({
   repsBySet: z.array(z.number().int().min(1).max(600)).max(20).nullish(),
   // Ramp-up sets before the work sets, suggested on the session card.
   warmupSets: z.number().int().min(0).max(5).nullish(),
+  // Done alternating with the next row, resting after the round (a superset; chained rows = a giant set).
+  supersetWithNext: z.boolean().default(false),
   targetLoadKg: optNum,
   targetRpe: z.number().min(1).max(10).nullish(),
   restSec: z.number().int().min(0).max(900).nullish(),
@@ -95,7 +97,17 @@ export function writeDays(tx: Tx, programId: number, days: ProgramInput['days'])
     }
     if (d.exercises.length)
       tx.insert(programExercises)
-        .values(d.exercises.map((e, i) => ({ ...setReps(e), warmupSets: e.warmupSets || null, userId: uid(), dayId, position: i })))
+        .values(
+          d.exercises.map((e, i, all) => ({
+            ...setReps(e),
+            warmupSets: e.warmupSets || null,
+            // The last row has no next one to pair with.
+            supersetWithNext: !!e.supersetWithNext && i < all.length - 1,
+            userId: uid(),
+            dayId,
+            position: i,
+          })),
+        )
         .run()
   })
 }

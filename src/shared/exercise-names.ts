@@ -72,9 +72,27 @@ export function nameTokens(text: string): Set<string> {
 const keysOf = (e: Named) => [e.name, ...(e.aliases ?? [])].map(nameTokens).filter((k) => k.size > 0)
 const within = (key: Set<string>, text: Set<string>) => [...key].every((t) => text.has(t))
 
+// The longest of the exercise's names found whole in the text, null if none.
+const foundKey = (text: Set<string>, e: Named) =>
+  keysOf(e)
+    .filter((k) => within(k, text))
+    .sort((a, b) => b.size - a.size)[0] ?? null
+
 /** How surely the text names this exercise: the tokens of its longest name found whole in the text, 0 if none. */
 export function nameScore(text: Set<string>, e: Named) {
-  return Math.max(0, ...keysOf(e).map((k) => (within(k, text) ? k.size : 0)))
+  return foundKey(text, e)?.size ?? 0
+}
+
+/**
+ * The text names `specific` as a variant of `general`: the name of `general` found in it is part of
+ * the one of `specific` ("curl concentrato man.": Curl concentrato refines Curl con manubri). Not when
+ * the text names two different exercises (a circuit line: "burpees 10, mountain climber 30\"").
+ */
+export function refines(text: string, specific: Named, general: Named) {
+  const tokens = nameTokens(text)
+  const a = foundKey(tokens, specific)
+  const b = foundKey(tokens, general)
+  return !!a && (!b || within(b, a))
 }
 
 /**

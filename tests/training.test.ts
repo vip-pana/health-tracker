@@ -4,7 +4,19 @@ import { db } from '@/server/db/client'
 import { bodyWeights, diaryDays, exercises, plans, trainingPrograms, userProfile, workoutSessions } from '@/server/db/schema'
 import { profileSnapshot } from '@/server/profile'
 import { seedExercises } from '@/server/exercise-seed'
-import { fatigueAlert, oneRepMax, pace, progression, repsForSet, sessionKcal, setReps, warmupLadder } from '@/shared/training'
+import {
+  estimateMinutes,
+  fatigueAlert,
+  oneRepMax,
+  pace,
+  progression,
+  repsForSet,
+  sessionKcal,
+  setReps,
+  supersetGroups,
+  supersetStep,
+  warmupLadder,
+} from '@/shared/training'
 import { eq } from 'drizzle-orm'
 
 const req = (method: string, path: string, body?: unknown) =>
@@ -702,5 +714,68 @@ describe('reps set by set and ramp-up sets', () => {
       .run()
     const changed = await json<View>(req('GET', `/training/sessions/${s2.id}`))
     expect(changed.items[0]!.target).toMatchObject({ repsBySet: null, warmupSets: 2 })
+  })
+})
+
+describe('supersets', () => {
+  test('rows chained to the next make one superset; a version that leaves a row out breaks the pair', () => {
+    const r = (supersetWithNext: boolean, position: number) => ({ supersetWithNext, position })
+    expect(supersetGroups([r(false, 0), r(true, 1), r(false, 2), r(false, 3)])).toEqual([null, [1, 2], [1, 2], null])
+    // Three in a row: a giant set.
+    expect(supersetGroups([r(true, 0), r(true, 1), r(false, 2)])).toEqual([
+      [0, 2],
+      [0, 2],
+      [0, 2],
+    ])
+    // Row 1 is not in this version: 0 does not pair with 2.
+    expect(supersetGroups([r(true, 0), r(false, 2)])).toEqual([null, null])
+    // An off-plan card never pairs; the last row has no partner.
+    expect(supersetGroups([r(true, 0), null])).toEqual([null, null])
+    expect(supersetGroups([r(true, 0)])).toEqual([null])
+  })
+
+  test('a set leads to the partner, then rest and the next round, then out', () => {
+    const left = (sets: Record<number, number>) => (k: number) => (sets[k] ?? 0) > 0
+    // A then B, 3 rounds: after A → B; after B (A has sets left) → rest, back to A.
+    expect(supersetStep([0, 1], 0, left({ 0: 2, 1: 3 }))).toEqual({ to: 'partner', at: 1 })
+    expect(supersetStep([0, 1], 1, left({ 0: 2, 1: 2 }))).toEqual({ to: 'round', at: 0 })
+    // B has a set more than A: the last round is B alone.
+    expect(supersetStep([0, 1], 1, left({ 0: 0, 1: 1 }))).toEqual({ to: 'round', at: 1 })
+    expect(supersetStep([0, 1], 1, left({}))).toEqual({ to: 'done' })
+  })
+
+  test('the rest comes after the round: a paired row rests nothing in the estimate', () => {
+    const kinds = new Map([
+      [1, 'pesi'],
+      [2, 'pesi'],
+    ])
+    const day = (paired: boolean) => ({
+      exercises: [
+        { exerciseId: 1, sets: 3, restSec: 60, supersetWithNext: paired },
+        { exerciseId: 2, sets: 3, restSec: 60 },
+      ],
+    })
+    expect(estimateMinutes(day(false), kinds) - estimateMinutes(day(true), kinds)).toBe(3)
+  })
+
+  test('saved with the program; the last row of a day pairs with nothing', async () => {
+    const a = exId('Croci con manubri')
+    const b = exId('Pushdown ai cavi')
+    const prog = await json<{ id: number }>(
+      req('POST', '/training/programs', {
+        name: 'SS',
+        days: [
+          {
+            name: 'A',
+            exercises: [
+              { exerciseId: a, sets: 3, repsMin: 12, repsMax: 12, supersetWithNext: true },
+              { exerciseId: b, sets: 3, repsMin: 12, repsMax: 12, supersetWithNext: true },
+            ],
+          },
+        ],
+      }),
+    )
+    const full = await json<{ days: { exercises: { supersetWithNext: boolean }[] }[] }>(req('GET', `/training/programs/${prog.id}`))
+    expect(full.days[0]!.exercises.map((e) => e.supersetWithNext)).toEqual([true, false])
   })
 })

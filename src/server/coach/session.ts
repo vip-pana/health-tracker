@@ -113,6 +113,7 @@ function sessionContext(view: NonNullable<ReturnType<typeof sessionView>>, curre
           repsMax: it.target.repsMax,
           repsBySet: it.target.repsBySet,
           warmupSets: it.target.warmupSets,
+          supersetWithNext: it.target.supersetWithNext || undefined,
           targetLoadKg: it.target.targetLoadKg,
           restSec: it.target.restSec,
           durationMin: it.target.durationMin,

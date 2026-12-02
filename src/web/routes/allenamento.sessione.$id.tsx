@@ -12,7 +12,18 @@ import { SessionCoach } from '@/web/components/SessionCoach'
 import { IconChat } from '@/web/components/icons'
 import { Sheet } from '@/web/components/Sheet'
 import { Button, Loading, Metric, Segmented } from '@/web/components/ui'
-import { DEFAULT_HOLD_SEC, doneResult, pace, repsForSet, schemeText, warmupLadder, type ExerciseKind, type Level } from '@/shared/training'
+import {
+  DEFAULT_HOLD_SEC,
+  doneResult,
+  pace,
+  repsForSet,
+  schemeText,
+  supersetGroups,
+  supersetStep,
+  warmupLadder,
+  type ExerciseKind,
+  type Level,
+} from '@/shared/training'
 import { exerciseTips, type ExerciseTips } from '@/shared/exercise-tips'
 import { formatDay } from '@/web/lib/diary'
 import { numText, parseDecimal } from '@/web/lib/num'
@@ -198,6 +209,34 @@ function Story({ view }: { view: SessionView }) {
     if (i !== undefined) return { slide: pre + i, exercise: true }
     return { slide: routines && !session.cooldownDone ? cool : last, exercise: false }
   }
+  // Supersets: exercises done alternating set by set, resting only after each round.
+  const groups = supersetGroups(cards.map((c) => c.target))
+  const supersetOf = (i: number) => {
+    const g = groups[i]
+    if (!g) return undefined
+    const members = Array.from({ length: g[1] - g[0] + 1 }, (_, k) => g[0] + k)
+    const afterSet = () => {
+      // Sets still to do in each exercise of the superset, counting the one just logged on this card.
+      const left = (k: number) =>
+        !cards[k]!.missing && !isSkipped(cards[k]!, session) && (cards[k]!.target?.sets ?? 0) - cards[k]!.sets.length - (k === i ? 1 : 0) > 0
+      // The rest after a round: the longest the trainer gave the exercises of the superset.
+      const sec = Math.max(0, ...members.map((k) => cards[k]!.target?.restSec ?? 0)) || 90
+      const rest = (k: number | null) => setRest({ key: k == null ? '' : itemKey(cards[k]!), until: Date.now() + sec * 1000, total: sec })
+      const step = supersetStep(members, i, left)
+      // Straight on to the partner, no rest; or, the round over, rest and back to the first with sets left.
+      if (step.to !== 'done') {
+        if (step.to === 'round') rest(step.at)
+        go(pre + step.at)
+        return true
+      }
+      // Superset done: rest, then on to what comes after it.
+      const next = cards.findIndex((c, k) => k > g[1] && !isDone(c) && !c.missing && !isSkipped(c, session))
+      rest(next >= 0 ? next : null)
+      go(pre + g[1] + 1)
+      return true
+    }
+    return { partners: members.filter((k) => k !== i).map((k) => cards[k]!.exercise.name), afterSet }
+  }
   const onScreen = active >= pre && active < pre + cards.length ? cards[active - pre]!.exercise : null
   const go = (i: number, behavior: ScrollBehavior = 'smooth') => track.current?.scrollTo({ left: i * track.current.clientWidth, behavior })
   useLayoutEffect(() => {
@@ -339,6 +378,7 @@ function Story({ view }: { view: SessionView }) {
                 setRest(sec > 0 ? { key, until: Date.now() + sec * 1000, total: sec } : null)
                 go(pre + i + 1)
               }}
+              superset={supersetOf(i)}
               startedAt={session.startedAt}
               onAskCoach={() => setCoach(true)}
             />
@@ -579,9 +619,13 @@ function ExerciseCard({
   onDoneNext,
   doneNextLast,
   onComplete,
+  superset,
   startedAt,
   onAskCoach,
 }: {
+  // In a superset: the other exercises of it, and what happens after a set (the session moves on to
+  // the partner, or rests after the round). Returns false to leave it to the card.
+  superset?: { partners: string[]; afterSet: () => boolean }
   startedAt: string | null
   onAskCoach: () => void
   sessionId: number
@@ -666,6 +710,8 @@ function ExerciseCard({
         if (isCardio) saveRun(runKey, null)
         setMore(false)
         setEditing(false)
+        // A superset alternates its exercises set by set: the session decides where to go (an extra set stays here).
+        if (!isCardio && !more && superset?.afterSet()) return
         const nowDone = planned ? sets.length + 1 >= planned : isCardio
         // Between sets: rest here. After the last planned one (not an extra set): straight to the
         // next exercise, resting before it.
@@ -730,6 +776,7 @@ function ExerciseCard({
         </div>
         <p className="mt-0.5 line-clamp-2 font-display text-4xl leading-[0.95] font-extrabold uppercase">{exercise.name}</p>
         {original && <p className="truncate text-xs text-accent-700">{t.training.instead(original.name)}</p>}
+        {superset && <p className="truncate text-xs font-bold text-accent-700">{w.supersetWith(superset.partners)}</p>}
       </div>
 
       {missing && <p className="rounded-2xl bg-amber-500/10 px-3 py-2 text-xs text-amber-600">{w.missing}</p>}

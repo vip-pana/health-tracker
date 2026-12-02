@@ -231,10 +231,17 @@ function ImportReview({ p, byId }: { p: Proposal; byId: Map<number, Exercise> })
             {day.exercises.map((e, j) => {
               const ex = info(e.exerciseId)
               const isNew = e.exerciseId < 0
+              // Rows the trainer pairs: the superset joins this one to the next.
+              const paired = !!e.supersetWithNext || !!day.exercises[j - 1]?.supersetWithNext
               return (
                 <li key={j} className="space-y-0.5 py-2.5">
                   <div className="flex items-center gap-2">
                     <span className="min-w-0 flex-1 truncate text-sm font-semibold">{ex?.name ?? t.coach.proposal.exercise(e.exerciseId)}</span>
+                    {paired && (
+                      <span className="shrink-0 rounded-full bg-neutral-200 px-2 py-0.5 text-[10px] font-bold tracking-wider text-neutral-700 uppercase">
+                        {t.training.program.supersetTag}
+                      </span>
+                    )}
                     {isNew && (
                       <span className="shrink-0 rounded-full bg-accent-600/15 px-2 py-0.5 text-[10px] font-bold tracking-wider text-accent-700 uppercase">
                         {im.fresh}

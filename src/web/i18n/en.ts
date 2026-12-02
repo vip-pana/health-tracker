@@ -177,6 +177,11 @@ export const en: Messages = {
         body: 'Programs can now have different reps in each set, like 12-10-8: during the workout every set suggests its own reps and the load you used in that set, and once you complete them all the app moves each one up. The warm-up sets your trainer writes show on the card before the first set, with the loads already worked out. Imported programs get them by themselves; by hand: tap an exercise’s reps → Set by set.',
         action: 'Go to programs',
       },
+      supersets: {
+        title: 'Supersets',
+        body: 'Exercises in a superset are now done the way your trainer writes them: after a set you go straight to the other exercise, with no rest, and the rest starts only at the end of the round. Tri-sets and circuits too. Imported programs pick them up by themselves; by hand: open an exercise and choose “In a superset with the next exercise”.',
+        action: 'Go to programs',
+      },
     },
   },
   reminders: {

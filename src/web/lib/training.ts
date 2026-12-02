@@ -170,6 +170,7 @@ export function programToInput(full: FullProgram): ProgramInput {
         repsMax: e.repsMax,
         repsBySet: e.repsBySet,
         warmupSets: e.warmupSets,
+        supersetWithNext: e.supersetWithNext,
         targetLoadKg: e.targetLoadKg,
         targetRpe: e.targetRpe,
         restSec: e.restSec,

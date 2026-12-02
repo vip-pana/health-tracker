@@ -8,7 +8,7 @@ import type { ChatMessage } from './llm'
 import { askForDraft, startInBackground } from './generation'
 import { coachText, replyLanguage, type Problem } from './texts'
 import type { TrainingDraft } from './training'
-import { findExercise, nameScore, nameTokens, sameExercise } from '@/shared/exercise-names'
+import { findExercise, nameScore, nameTokens, refines, sameExercise } from '@/shared/exercise-names'
 import { setReps } from '@/shared/training'
 
 /*
@@ -84,7 +84,7 @@ function vocabulary(all: ReturnType<typeof catalog>) {
 export const importSystem = (
   lang: string,
 ) => `You copy a training program written by a personal trainer into a fitness app. You TRANSCRIBE, you do not design: keep the trainer's days, exercises, order, sets, reps, rest and notes exactly as written, even where you would do otherwise. Never add, drop or reorder exercises; never add warm-up or stretching rows (the app adds its own warm-up and cool-down), but keep the trainer's warm-up instructions in the program "notes". The program "notes" hold only the trainer's general instructions as written (warm-up, cool-down, how to progress), never a summary of your own: null when there are none.
-Two exercises written together ("v crunch + russian twist 3x20+30", "in superserie con") are two rows, one per exercise, in that order, each with its own numbers (20 for the first, 30 for the second); say in "doubt" that the trainer pairs them.
+Supersets: exercises the trainer pairs ("v crunch + russian twist 3x20+30", "in superserie con", "superserie", "SS", "triserie", "giant set", a brace or letters like A1/A2) are one row each, in that order, each with its own numbers (20 for the first, 30 for the second), and "supersetWithNext": true on every row of the superset except its last (the app alternates them set by set and rests only after the round). The rest written for the superset goes on each of its rows. Otherwise "supersetWithNext": false.
 The text comes from a PDF: lines may be broken or columns mixed. Rebuild the table as the trainer meant it.
 For every exercise:
 - "source": the exercise's line as written in the text (short).
@@ -95,12 +95,12 @@ For every exercise:
 - Reps that change set by set (a pyramid, "12-10-8", "8-6-6-4"): "scheme" = the sequence exactly as written; the app makes one target per set from it. Otherwise "scheme": null.
 - Ramp-up sets ("con set di avvicinamento", "2 serie di avvicinamento", "2 serie di riscaldamento"): "warmupSets" = how many (2 when no number is written), on the row they are written for (a general instruction such as "prima del primo multiarticolare", if the text has one, goes on the one row it means). They are not work sets: never count them in "sets". Only where the trainer asks for them: never add ramp-up sets to other rows. Otherwise "warmupSets": null.
 - "notes": only what the trainer wrote for that exercise beyond its name and numbers (technique, tempo, bench angle, "versione avanzata"), in ${lang}; null when nothing. Never describe the exercise or repeat its name.
-- "doubt": one short sentence in ${lang} when something is unclear or approximated (an unreadable number, an exercise matched to a similar one, a technique the app cannot track such as a superset or a drop set); null otherwise. Plain words for the person: never name JSON fields (no "repsMin", "perSide"). A per-side count, a pyramid or ramp-up sets alone are not a doubt.
+- "doubt": one short sentence in ${lang} when something is unclear or approximated (an unreadable number, an exercise matched to a similar one, a technique the app cannot track such as a drop set, rest-pause or a circuit timed by the clock); null otherwise. Plain words for the person: never name JSON fields (no "repsMin", "perSide"). A per-side count, a pyramid or ramp-up sets alone are not a doubt.
 Instructions the trainer writes once for many rows (for example, if the text says "recuperi 2-3' sui fondamentali, 60-90" il resto" or "tutto a 3 serie") apply to each row they cover; never invent one the text does not contain: set each row's value from them, the range's upper end when a range is given (and say so in "doubt" only if unsure which rows they cover).
 Days: keep the trainer's names (e.g. "A", "Scheda B — Tirata"); "weekday" (1 = Monday) only if the trainer or the person's note says which day.
 "explanation" in ${lang}: 2-4 short sentences addressed to the person, saying what you understood (days, how many exercises, anything you approximated) and asking them to check it.
 Reply with ONE JSON object only, no prose, matching:
-{"explanation": string, "program": {"name": string, "goal": string|null, "weeks": number|null, "notes": string|null, "days": [{"name": string, "weekday": 1-7|null, "exercises": [{"source": string, "exerciseId": number|null, "newExercise": {"name": string, "aliases": string[], "kind": "pesi"|"corpo_libero"|"cardio", "pattern": string|null, "muscles": string[], "equipment": string[], "compound": boolean, "timed": boolean, "sided": boolean}|null, "sets": number|null, "repsMin": number|null, "repsMax": number|null, "restSec": number|null, "targetLoadKg": number|null, "durationMin": number|null, "distanceKm": number|null, "perSide": boolean, "scheme": string|null, "warmupSets": number|null, "notes": string|null, "doubt": string|null}]}]}}`
+{"explanation": string, "program": {"name": string, "goal": string|null, "weeks": number|null, "notes": string|null, "days": [{"name": string, "weekday": 1-7|null, "exercises": [{"source": string, "exerciseId": number|null, "newExercise": {"name": string, "aliases": string[], "kind": "pesi"|"corpo_libero"|"cardio", "pattern": string|null, "muscles": string[], "equipment": string[], "compound": boolean, "timed": boolean, "sided": boolean}|null, "sets": number|null, "repsMin": number|null, "repsMax": number|null, "restSec": number|null, "targetLoadKg": number|null, "durationMin": number|null, "distanceKm": number|null, "perSide": boolean, "scheme": string|null, "warmupSets": number|null, "supersetWithNext": boolean, "notes": string|null, "doubt": string|null}]}]}}`
 
 export function importMessages(text: string, note: string | null): ChatMessage[] {
   const all = catalog()
@@ -186,14 +186,15 @@ const withoutAngle = (name: string) =>
   The code checks the model's matches with the catalog's names and other names (shared/exercise-names.ts):
   - a line that names a catalog exercise more fully than the model's pick is that exercise ("spinte ai cavi"
     is Spinte ai cavi, not the Croci ai cavi the model picked; "curl concentrato man." is Curl concentrato,
-    not Curl con manubri). A single word is not enough to overrule the model.
+    not Curl con manubri). A single word is not enough to overrule the model, nor a line that names the
+    model's pick as something else (a circuit: "burpees 10, mountain climber 30\"" stays Burpees).
   - a "new" exercise that is another name of a catalog one ("Glute bridge" = Ponte glutei) is that one.
 */
 type CatalogRow = ReturnType<typeof catalog>[number]
 function recognise(line: string, picked: CatalogRow, all: CatalogRow[]) {
   const byLine = findExercise(line, all)
   if (!byLine || byLine.exercise.id === picked.id || byLine.score < 2) return null
-  return byLine.score > nameScore(nameTokens(line), picked) ? byLine.exercise : null
+  return byLine.score > nameScore(nameTokens(line), picked) && refines(line, byLine.exercise, picked) ? byLine.exercise : null
 }
 
 export function validateImport(out: z.infer<typeof importOutput>) {

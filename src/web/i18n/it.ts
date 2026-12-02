@@ -185,6 +185,11 @@ export const it = {
         body: 'Le schede ora possono avere ripetizioni diverse a ogni serie, come 12-10-8: durante l’allenamento ogni serie ti propone le sue ripetizioni e il carico che avevi usato in quella serie, e quando le chiudi tutte l’app ti fa salire su ognuna. Le serie di avvicinamento che scrive il PT compaiono sulla card prima della prima serie, con i carichi già calcolati. Le schede importate le prendono da sole; a mano: tocca le ripetizioni di un esercizio → Serie per serie.',
         action: 'Vai alle schede',
       },
+      supersets: {
+        title: 'Superserie',
+        body: 'Gli esercizi in superserie ora si fanno come li scrive il PT: dopo una serie passi subito all’altro esercizio, senza recupero, e il recupero parte solo a fine giro. Vale anche per triserie e circuiti. Le schede importate le riconoscono da sole; a mano: apri un esercizio e scegli “In superserie con l’esercizio dopo”.',
+        action: 'Vai alle schede',
+      },
     },
   },
   reminders: {

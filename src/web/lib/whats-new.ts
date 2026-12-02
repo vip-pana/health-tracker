@@ -14,6 +14,7 @@ export const NEWS: { id: NewsId; to: '/impostazioni' | '/allenamento/schede/impo
   { id: 'trainerProgram', to: '/allenamento/schede/importa' },
   { id: 'moreExercises', to: '/allenamento/schede' },
   { id: 'pyramids', to: '/allenamento/schede' },
+  { id: 'supersets', to: '/allenamento/schede' },
 ]
 
 const KEY = 'ht.news-seen'

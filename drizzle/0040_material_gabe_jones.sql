@@ -1,0 +1,1 @@
+ALTER TABLE `program_exercises` ADD `superset_with_next` integer DEFAULT false NOT NULL;

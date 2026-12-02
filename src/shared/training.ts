@@ -330,17 +330,19 @@ type DayLike = {
     distanceKm?: number | null
     minLevel?: number
     maxLevel?: number
+    supersetWithNext?: boolean | null
   }[]
 }
 
 // Rough session length of one version of a day: ~45 s per set plus rest, cardio as planned, plus
-// 10 min for the warm-up and cool-down the app adds (shared/routines.ts: ~4–6 min each).
+// 10 min for the warm-up and cool-down the app adds (shared/routines.ts: ~4–6 min each). In a
+// superset the rest comes only after the round, so a row paired with the next one rests nothing.
 export function estimateMinutes(day: DayLike, kinds: Map<number, string>, level: Level = 3) {
   let sec = 600
   for (const e of day.exercises) {
     if (!inLevel({ minLevel: e.minLevel ?? 1, maxLevel: e.maxLevel ?? 3 }, level)) continue
     if (kinds.get(e.exerciseId) === 'cardio') sec += (e.durationMin ?? (e.distanceKm ? e.distanceKm * 6.5 : 20)) * 60
-    else sec += (e.sets ?? 3) * (45 + (e.restSec ?? 90))
+    else sec += (e.sets ?? 3) * (45 + (e.supersetWithNext ? 0 : (e.restSec ?? 90)))
   }
   return Math.round(sec / 60)
 }
@@ -437,4 +439,40 @@ export function doneResult(kind: ExerciseKind, timed: boolean, sets: DoneSetLike
   else if (last.length && total !== sum(before)) delta = { reps: total - sum(before) }
   const volume = Math.round(sum(sets.map((x) => (x.reps ?? 0) * (x.loadKg ?? 0))) * 10) / 10
   return { kind: 'reps', reps, loads: loads.sort((a, b) => a - b), total, volume, delta }
+}
+
+/**
+ * The supersets of a day, rows in order: for each row the [first, last] index of its superset, null
+ * when done alone. A row paired with the next (`supersetWithNext`) chains to it only when that one is
+ * really the next row of the day (`position`, when known): a version that leaves a row out breaks the
+ * pair rather than pairing with whatever comes after.
+ */
+export function supersetGroups(rows: ({ supersetWithNext?: boolean | null; position?: number } | null)[]) {
+  const linked = (i: number) => {
+    const a = rows[i]
+    const b = rows[i + 1]
+    return !!a?.supersetWithNext && !!b && (a.position == null || b.position == null || b.position === a.position + 1)
+  }
+  const out: ([number, number] | null)[] = rows.map(() => null)
+  for (let i = 0; i < rows.length; i++) {
+    if (!linked(i)) continue
+    let end = i
+    while (linked(end)) end++
+    for (let k = i; k <= end; k++) out[k] = [i, end]
+    i = end
+  }
+  return out
+}
+
+/**
+ * Where a superset goes after a set of exercise `i` (indices of its exercises in `members`, in order;
+ * `left(k)`: exercise k still has sets to do, the one just logged counted): straight on to the next
+ * partner with sets left (no rest); else, the round over, rest and start the next round from the
+ * first one with sets left; else the superset is done.
+ */
+export function supersetStep(members: number[], i: number, left: (k: number) => boolean): { to: 'partner' | 'round'; at: number } | { to: 'done' } {
+  const partner = members.find((k) => k > i && left(k))
+  if (partner !== undefined) return { to: 'partner', at: partner }
+  const round = members.find(left)
+  return round !== undefined ? { to: 'round', at: round } : { to: 'done' }
 }

@@ -42,6 +42,8 @@ const copy = () => ({
             restSec: 90,
             notes: null,
             warmupSets: 2,
+            // Paired with the French press that follows.
+            supersetWithNext: true,
             doubt: null,
           },
           {
@@ -155,6 +157,8 @@ describe('importing the trainer’s program', () => {
               row("lat pull down singolo 4 10/10 60''", 'Lat machine', { perSide: true }),
               row("affondi bulgari 3 8/8 90''", 'Affondi con manubri', { repsMin: 8, repsMax: 8, perSide: true }),
               row("affondi indietro 4 12 60''", 'Affondi', { repsMin: 12, repsMax: 12, perSide: true }),
+              // A circuit on one line: the model's pick is named there, the other exercise is not a refinement of it.
+              row('circuito 3 giri: burpees 10, mountain climber 30"', 'Burpees'),
               // Right already: kept.
               row("alzate laterali p.45° 4 10/10 60''", 'Alzate laterali'),
               row('Glute bridge 4x15', null, { newExercise: { name: 'Glute bridge', kind: 'corpo_libero', muscles: ['glutei'] } }),
@@ -183,6 +187,7 @@ describe('importing the trainer’s program', () => {
       'Lat machine a un braccio',
       'Squat bulgaro',
       'Affondi indietro',
+      'Burpees',
       'Alzate laterali',
       'Ponte glutei',
       'Croci su panca inclinata con manubri',
@@ -292,7 +297,14 @@ describe('importing the trainer’s program', () => {
       days: {
         name: string
         weekday: number | null
-        exercises: { exerciseId: number; notes: string | null; sets: number | null; repsBySet: number[] | null; warmupSets: number | null }[]
+        exercises: {
+          exerciseId: number
+          notes: string | null
+          sets: number | null
+          repsBySet: number[] | null
+          warmupSets: number | null
+          supersetWithNext: boolean
+        }[]
       }[]
     }
     const saved = await json<Program>(req('GET', `/training/programs/${approved.appliedId}`))
@@ -306,6 +318,8 @@ describe('importing the trainer’s program', () => {
       { warmupSets: 2, repsBySet: null },
       { sets: 3, repsBySet: [12, 10, 8] },
     ])
+    // The superset too.
+    expect(saved.days[0]!.exercises.map((e) => e.supersetWithNext)).toEqual([true, false, false])
   })
 
   test('photos are read into text by the coach, at most four, counted as a short call', async () => {

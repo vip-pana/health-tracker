@@ -309,6 +309,9 @@ export const training = {
       warmup: 'Prima {warmup} di avvicinamento.',
       warmupSets: (n: number) => (n === 1 ? '1 serie' : `${n} serie`),
       noWarmup: 'nessuna serie',
+      superset: 'In superserie con l’esercizio dopo: {superset}.',
+      supersetYes: 'sì',
+      supersetNo: 'no',
       notes: 'Note: {notes}',
       noLoad: 'senza peso',
       minutes: (n: string) => `${n} minuti`,
@@ -347,6 +350,7 @@ export const training = {
     backToExercise: '← Indietro',
     reps: 'Ripetizioni',
     repsSame: 'Uguali in ogni serie',
+    supersetTag: 'Superserie',
     repsBySet: 'Serie per serie',
     setN: (n: number) => `${n}ª serie`,
     warmupSets: 'Serie di avvicinamento',
@@ -461,6 +465,8 @@ export const training = {
     perSide: (n: number) => `${n} per lato`,
     // The trainer's ramp-up sets, before the first work set.
     warmupTitle: 'Avvicinamento',
+    // A superset: done alternating with these, resting after each round.
+    supersetWith: (names: string[]) => `Superserie con ${names.join(' e ')}`,
     warmupLight: (reps: number[]) => `${reps.length === 1 ? '1 serie leggera' : `${reps.length} serie leggere`} da ${reps.join(', ')} rip., carico che sale`,
     nextExercise: 'Prossimo esercizio →',
     closeWorkout: 'Chiudi l’allenamento →',

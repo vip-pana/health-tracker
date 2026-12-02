@@ -301,6 +301,9 @@ export const programExercises = sqliteTable(
     repsBySet: text('reps_by_set', { mode: 'json' }).$type<number[]>(),
     // Ramp-up sets before the work sets ("con 2 serie di avvicinamento"): suggested, not logged.
     warmupSets: integer('warmup_sets'),
+    // Done in a superset with the next row of the day ("A + B", "in superserie con"): the two (or more, chained)
+    // alternate set by set, resting only after the round. The last row of a chain has it false.
+    supersetWithNext: integer('superset_with_next', { mode: 'boolean' }).notNull().default(false),
     targetLoadKg: real('target_load_kg'),
     targetRpe: real('target_rpe'),
     restSec: integer('rest_sec'),
