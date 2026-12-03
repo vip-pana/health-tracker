@@ -234,6 +234,10 @@ export const en: Messages = {
         title: 'Change email',
         body: 'In Settings → Account tap your email to use another one: you confirm it with a code.',
       },
+      devices: {
+        title: 'Where you are signed in',
+        body: 'In Settings → Account → Devices you see where your account is open and sign out wherever you like. Every new sign-in sends you an email.',
+      },
     },
   },
   reminders: {

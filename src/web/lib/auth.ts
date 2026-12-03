@@ -97,7 +97,24 @@ export function useChangeEmail() {
   })
 }
 
-export const useLogoutOthers = () => useMutation({ mutationFn: async () => unwrap(await a['logout-others'].$post()) })
+// "Dispositivi": where the account is signed in; sign out one of them, or all the others.
+export const useSessions = (enabled = true) => useQuery({ queryKey: ['auth', 'sessions'], queryFn: async () => unwrap(await a.sessions.$get()), enabled })
+
+export function useEndSession() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async (id: number) => unwrap(await a.sessions[':id'].$delete({ param: { id: String(id) } })),
+    onSettled: () => qc.invalidateQueries({ queryKey: ['auth', 'sessions'] }),
+  })
+}
+
+export function useLogoutOthers() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async () => unwrap(await a['logout-others'].$post()),
+    onSettled: () => qc.invalidateQueries({ queryKey: ['auth', 'sessions'] }),
+  })
+}
 
 /** Ends the session on the server and forgets it here; the caller then goes to /accedi. */
 export async function logout() {

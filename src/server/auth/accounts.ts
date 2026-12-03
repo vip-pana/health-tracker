@@ -4,6 +4,7 @@ import { emailTokens, invites, sessions, userIdentities, users } from '../db/sch
 import type { GoogleIdentity } from './google'
 import { seedExercises } from '../exercise-seed'
 import { PRIVACY_VERSION } from './privacy'
+import { deviceLabel } from './device'
 
 /*
   Accounts without passwords (since 2026-11-04): you get in with a code sent to your email (or its link),
@@ -45,22 +46,58 @@ function newSession(userId: number) {
   return token
 }
 
-/** The user behind a bearer token, or null. Extends the session while it is used (sliding 180 days). */
-export function userForToken(token: string) {
+/**
+ * The user behind a bearer token, or null. Extends the session while it is used (sliding 180 days), and
+ * names its device if it has none yet (sessions from before devices were recorded).
+ */
+export function userForToken(token: string, userAgent?: string) {
   const row = db
-    .select({ id: sessions.id, userId: sessions.userId, lastUsedAt: sessions.lastUsedAt })
+    .select({ id: sessions.id, userId: sessions.userId, lastUsedAt: sessions.lastUsedAt, device: sessions.device })
     .from(sessions)
     .where(and(eq(sessions.tokenHash, hash(token)), gt(sessions.expiresAt, new Date())))
     .get()
   if (!row) return null
-  // At most one write a day per session.
-  if (Date.now() - row.lastUsedAt.getTime() > DAY)
+  // At most one write a day per session (plus, once, its device).
+  const stale = Date.now() - row.lastUsedAt.getTime() > DAY
+  const device = row.device ? null : deviceLabel(userAgent)
+  if (stale || device)
     db.update(sessions)
-      .set({ lastUsedAt: new Date(), expiresAt: new Date(Date.now() + SESSION_DAYS * DAY) })
+      .set({ ...(stale && { lastUsedAt: new Date(), expiresAt: new Date(Date.now() + SESSION_DAYS * DAY) }), ...(device && { device }) })
       .where(eq(sessions.id, row.id))
       .run()
   return row.userId
 }
+
+/** A session just started: which device it is (from the request's User-Agent). Returns its user. */
+export function nameSession(token: string, userAgent: string | undefined) {
+  const device = deviceLabel(userAgent)
+  return db
+    .update(sessions)
+    .set({ device })
+    .where(eq(sessions.tokenHash, hash(token)))
+    .returning({ userId: sessions.userId, device: sessions.device })
+    .get()
+}
+
+/** Where the user is signed in ("Dispositivi"), the most recently used first; `current` is this request's. */
+export function listSessions(userId: number, currentToken: string) {
+  const current = hash(currentToken)
+  return db
+    .select({ id: sessions.id, device: sessions.device, createdAt: sessions.createdAt, lastUsedAt: sessions.lastUsedAt, tokenHash: sessions.tokenHash })
+    .from(sessions)
+    .where(and(eq(sessions.userId, userId), gt(sessions.expiresAt, new Date())))
+    .orderBy(desc(sessions.lastUsedAt), desc(sessions.id))
+    .all()
+    .map(({ tokenHash, ...s }) => ({ ...s, current: tokenHash === current }))
+}
+
+/** Sign out one other device. False when it is not one of the user's sessions, or it is this one (that is "Esci"). */
+export const endSessionById = (userId: number, id: number, currentToken: string) =>
+  db
+    .delete(sessions)
+    .where(and(eq(sessions.id, id), eq(sessions.userId, userId), ne(sessions.tokenHash, hash(currentToken))))
+    .returning({ id: sessions.id })
+    .all().length > 0
 
 export const endSession = (token: string) =>
   db
@@ -237,7 +274,7 @@ export function startSignUp(code: string, email: string): 'invalid' | 'taken' | 
 }
 
 /** The account the confirmed signup row describes: created now, consented and verified, with its exercises. */
-function finishSignUp(row: { email: string; inviteId: number | null }): 'invalid' | 'taken' | { token: string } {
+function finishSignUp(row: { email: string; inviteId: number | null }): Finished {
   return db.transaction(() => {
     const invite = row.inviteId ? db.select().from(invites).where(eq(invites.id, row.inviteId)).get() : undefined
     if (!invite || invite.usedBy || invite.expiresAt < new Date()) return 'invalid'
@@ -252,16 +289,19 @@ function finishSignUp(row: { email: string; inviteId: number | null }): 'invalid
       .where(eq(invites.id, invite.id))
       .run()
     seedExercises(user.id)
-    return { token: newSession(user.id) }
+    return { token: newSession(user.id), signUp: true }
   })
 }
 
-function finish(row: typeof emailTokens.$inferSelect | null): 'invalid' | 'taken' | { token: string } {
+// A session from a code or link; `signUp` when it also created the account (no "new sign-in" email then).
+type Finished = 'invalid' | 'taken' | { token: string; signUp: boolean }
+
+function finish(row: typeof emailTokens.$inferSelect | null): Finished {
   if (!row) return 'invalid'
   if (row.kind === 'signup') return finishSignUp(row)
   if (row.kind === 'login' && row.userId) {
     db.update(users).set({ emailVerifiedAt: new Date() }).where(eq(users.id, row.userId)).run()
-    return { token: newSession(row.userId) }
+    return { token: newSession(row.userId), signUp: false }
   }
   return 'invalid'
 }

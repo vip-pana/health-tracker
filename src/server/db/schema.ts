@@ -593,6 +593,9 @@ export const sessions = sqliteTable(
       .notNull()
       .default(sql`(unixepoch())`),
     expiresAt: integer('expires_at', { mode: 'timestamp' }).notNull(),
+    // What signed in, read from the User-Agent ("iPhone · App", "Mac · Safari"; auth/device.ts): only this
+    // label is kept, never the raw header. Null when it could not be told.
+    device: text('device'),
   },
   (t) => [uniqueIndex('sessions_token').on(t.tokenHash), index('sessions_user').on(t.userId)],
 )

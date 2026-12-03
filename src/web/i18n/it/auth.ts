@@ -184,7 +184,7 @@ export const auth = {
         },
         {
           b: 'Dati tecnici',
-          text: ': l’indirizzo IP, usato solo per limitare i tentativi di accesso sbagliati (tenuto in memoria 15 minuti); la sessione di accesso (salvata cifrata); se attivi le notifiche, l’indirizzo del servizio di notifica del tuo dispositivo e gli orari dei promemoria che scegli.',
+          text: ': l’indirizzo IP, usato solo per limitare i tentativi di accesso sbagliati (tenuto in memoria 15 minuti); la sessione di accesso (salvata cifrata), con il tipo di dispositivo e browser (per esempio «iPhone · Safari», niente di più preciso), per mostrarti in Impostazioni dove sei connesso e avvisarti via email a ogni nuovo accesso; se attivi le notifiche, l’indirizzo del servizio di notifica del tuo dispositivo e gli orari dei promemoria che scegli.',
         },
       ],
       note: 'Non ci sono pubblicità, statistiche di navigazione, tracciamento né cookie di profilazione: l’app salva nel tuo dispositivo solo la sessione, le preferenze (tema, suoni) e una copia dei dati di allenamento e del profilo, per funzionare anche senza connessione; la copia sparisce quando esci dall’account.',
@@ -216,7 +216,7 @@ export const auth = {
         },
         {
           b: 'Resend, Inc.',
-          text: ' (USA): invia le email dell’app (i codici per entrare, iscriversi o eliminare l’account). Riceve solo il tuo indirizzo email e il testo del messaggio. Trasferimento coperto dalle clausole contrattuali standard.',
+          text: ' (USA): invia le email dell’app (i codici per entrare, iscriversi o eliminare l’account e gli avvisi di nuovo accesso). Riceve solo il tuo indirizzo email e il testo del messaggio. Trasferimento coperto dalle clausole contrattuali standard.',
         },
         {
           b: 'Regolo.ai',

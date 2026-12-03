@@ -14,7 +14,7 @@ import { emailTokens, invites, sessions, users } from '../db/schema'
 */
 
 /** Date of the privacy notice in force. Changing it asks every user for consent again. */
-export const PRIVACY_VERSION = '2026-12-02'
+export const PRIVACY_VERSION = '2026-12-03'
 
 // Account tables handled apart: the user row itself, its sessions and email links (secrets, never exported),
 // and the invites it created.
@@ -39,6 +39,12 @@ export function exportData(userId: number) {
     .select({ createdAt: invites.createdAt, expiresAt: invites.expiresAt, usedAt: invites.usedAt })
     .from(invites)
     .where(eq(invites.userId, userId))
+    .all()
+  // Where the account is signed in, without the tokens.
+  data.sessions = db
+    .select({ device: sessions.device, createdAt: sessions.createdAt, lastUsedAt: sessions.lastUsedAt, expiresAt: sessions.expiresAt })
+    .from(sessions)
+    .where(eq(sessions.userId, userId))
     .all()
   return { exportedAt: new Date().toISOString(), privacyVersion: PRIVACY_VERSION, account, data }
 }

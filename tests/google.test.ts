@@ -5,7 +5,7 @@ import { app } from '@/server/app'
 import { db } from '@/server/db/client'
 import { exercises, invites, userIdentities, users } from '@/server/db/schema'
 import { useGoogleKeysForTests } from '@/server/auth/google'
-import { lastCode, loginWithCode, settle } from './helpers'
+import { lastCode, loginWithCode, outbox, settle } from './helpers'
 
 // Tokens signed with a key of ours, accepted in place of Google's for these tests.
 const WEB = 'web-client.apps.googleusercontent.com'
@@ -72,10 +72,16 @@ describe('Continua con Google', () => {
     const { token } = (await signup.json()) as { token: string }
     const me = (await (await app.request('/api/auth/me', { headers: { authorization: `Bearer ${token}` } })).json()) as Record<string, unknown>
     expect(me).toMatchObject({ email: 'friend@gmail.com', isAdmin: false, google: 'friend@gmail.com' })
+    await settle()
+    // Signing up is no "new sign-in": no email.
+    expect(outbox.some((e) => e.to === 'friend@gmail.com')).toBe(false)
 
-    // The iOS app's token (other audience) signs in too.
+    // The iOS app's token (other audience) signs in too, and the account hears about it.
     const fromIos = await sign({ sub: 'friend-1', email: 'friend@gmail.com', aud: 'ios-client.apps.googleusercontent.com' })
     expect((await call('/auth/google', { idToken: fromIos }, null)).status).toBe(200)
+    await settle()
+    expect(outbox.findLast((e) => e.to === 'friend@gmail.com')).toMatchObject({ subject: 'Nuovo accesso al tuo account NunMollapp' })
+    expect(outbox.findLast((e) => e.to === 'friend@gmail.com')!.text).toContain('con Google')
     // Unlinking is always allowed: the emailed code still gets them in.
     expect(await (await call('/auth/google/link', {}, token, 'DELETE')).json()).toMatchObject({ google: null })
     expect(await loginWithCode('friend@gmail.com')).toBeTruthy()
