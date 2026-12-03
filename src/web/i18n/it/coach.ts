@@ -4,6 +4,7 @@ export const coach = {
   status: { in_corso: 'In preparazione…', bozza: 'Da approvare', errore: 'Errore', approvata: 'Approvata', scartata: 'Scartata' },
   review: 'revisione',
   fromPdf: 'dal PDF del PT',
+  fromDietitian: 'dal nutrizionista',
   // A draft that never came back (the server stores the code 'expired').
   expired: 'Tempo scaduto: il servizio AI non ha risposto in tempo',
   somethingWrong: 'Qualcosa è andato storto.',
@@ -73,6 +74,35 @@ export const coach = {
       freshHint: 'Esercizio nuovo: lo aggiungo al tuo catalogo',
       inPdf: (line: string) => `Nel PDF: ${line}`,
       trainerNotes: 'Note del PT',
+    },
+    // The nutritionist's meal plan copied by the coach: the same review, with meals instead of days.
+    importedPlan: {
+      kicker: 'Dal piano del tuo nutrizionista',
+      counts: (meals: number, options: number, estimated: number, doubts: number) =>
+        [
+          meals === 1 ? '1 pasto' : `${meals} pasti`,
+          options === 1 ? '1 alternativa' : `${options} alternative`,
+          estimated && (estimated === 1 ? '1 alimento stimato' : `${estimated} alimenti stimati`),
+          doubts && `${doubts} da controllare`,
+        ]
+          .filter(Boolean)
+          .join(' · '),
+      planKcal: (kcal: number) => `Il piano vale ${kcal} kcal al giorno`,
+      yourTarget: (kcal: number) => `il tuo obiettivo è ${kcal}`,
+      inLine: 'In linea con il tuo obiettivo.',
+      intro: 'Ho copiato la tua dieta così com’è scritta. Scorri i pasti: se va bene, la creo e la trovi in Piani.',
+      estimatedHint: 'Gli alimenti segnati «Stimato» non li conoscevo: i loro valori li ho stimati io.',
+      useDietitian: (kcal: number) => `Usa l’obiettivo del nutrizionista (${kcal} kcal)`,
+      useDietitianHint: 'Cambia l’obiettivo dell’app: lo vedi e lo annulli da Modifica profilo.',
+      question: 'L’ho capito bene?',
+      yes: 'Sì, crea il piano',
+      correctHint: 'Scrivilo come lo diresti al tuo nutrizionista: rifaccio la copia con la tua correzione.',
+      correctPlaceholder: 'es. A colazione l’avena è 40 g, non 30',
+      correctSend: 'Correggi il piano',
+      estimated: 'Stimato',
+      notes: 'Note del nutrizionista',
+      days: (list: string) => `Suggerito: ${list}`,
+      everyDay: 'Suggerito tutti i giorni',
     },
     notFound: 'Proposta non trovata.',
     backToChat: '← Chat',
@@ -157,6 +187,10 @@ export const coach = {
     importazione: {
       title: 'Il coach copia la scheda del PT',
       steps: ['Legge il testo della scheda', 'Riconosce giorni ed esercizi', 'Li abbina al tuo catalogo', 'L’app controlla gli esercizi'],
+    },
+    importazionePiano: {
+      title: 'Il coach copia il piano del nutrizionista',
+      steps: ['Legge il testo del piano', 'Riconosce pasti e alternative', 'Abbina gli alimenti', 'L’app calcola calorie e macro'],
     },
     revisione: {
       title: 'Il coach prepara piano e scheda',

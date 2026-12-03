@@ -5,7 +5,7 @@ import { Chevron, Prep } from '@/web/components/Prep'
 import { Sheet } from '@/web/components/Sheet'
 import { Button, Kicker, Loading, MacroLine, Segmented } from '@/web/components/ui'
 import { shopAmount } from '@/shared/shopping'
-import { WAITS, Waiting } from '@/web/components/Waiting'
+import { Waiting, waitFor } from '@/web/components/Waiting'
 import type { MealSlot } from '@/shared/nutrition'
 import { LEVELS, inLevel, type Level, type Place } from '@/shared/training'
 import {
@@ -67,7 +67,7 @@ function ProposalPage() {
       <Screen title={title} action={back}>
         {data.status === 'in_corso' ? (
           <div className="space-y-3">
-            <Waiting {...WAITS[imported ? 'importazione' : data.kind]} startedAt={data.createdAt} />
+            <Waiting {...waitFor(data)} startedAt={data.createdAt} />
             <p className="text-center text-xs text-neutral-500">{t.coach.proposal.canLeave}</p>
           </div>
         ) : (
@@ -80,7 +80,7 @@ function ProposalPage() {
   if (imported)
     return (
       <Screen title={title} action={back}>
-        <ImportReview p={data} byId={byId} />
+        {data.kind === 'piano_alimentare' ? <PlanImportReview p={data} /> : <ImportReview p={data} byId={byId} />}
       </Screen>
     )
   const summary: Page = {
@@ -338,6 +338,220 @@ function ImportReview({ p, byId }: { p: Proposal; byId: Map<number, Exercise> })
             }
           >
             {im.correctSend}
+          </Button>
+        </Sheet>
+      )}
+    </>
+  )
+}
+
+// --- A meal plan read from the nutritionist's document
+
+const ip = t.coach.proposal.importedPlan
+
+/*
+  The coach's copy of the nutritionist's plan, to check before it exists: the summary (what it understood,
+  how many alternatives, what it estimated) with the plan's daily kcal against the person's target, then
+  one card per meal with its alternatives as written ("Nel PDF: …"), estimated foods and doubts marked.
+  When the plan is more than 10% off the target, the person can take the nutritionist's kcal as the
+  target on approval (an adjustment, undone from the profile). Then "L'ho capito bene?", as the program.
+*/
+function PlanImportReview({ p }: { p: Proposal }) {
+  const d = p.draft as NutritionDraft
+  const navigate = useNavigate()
+  const approve = useApprove()
+  const discard = useDiscard()
+  const correct = useCorrectImport()
+  const target = useProfile().data?.targets?.kcalTarget ?? null
+  const planKcal = d.dietitianKcal ?? null
+  const off = !!target && !!planKcal && Math.abs(planKcal - target) > target * 0.1
+  const [useDietitian, setUseDietitian] = useState(true)
+  const [fixing, setFixing] = useState(false)
+  const [message, setMessage] = useState('')
+  const items = d.options.flatMap((o) => o.items)
+  const counts = ip.counts(
+    d.slots.length,
+    d.options.length,
+    (d.newFoods ?? []).length,
+    items.filter((i) => i.doubt).length + d.options.filter((o) => o.doubt).length,
+  )
+  const error = approve.error ?? discard.error ?? correct.error
+  const daysOf = (index: number) => {
+    const days = d.schedule.filter((c) => c.option === index).map((c) => c.weekday)
+    return days.length === 7 ? ip.everyDay : days.length ? ip.days(days.map((n) => dayName(n, 'short')).join(' · ')) : null
+  }
+
+  const pages: Page[] = [
+    {
+      key: 'summary',
+      label: t.coach.proposal.summary,
+      content: (
+        <div className="flex h-full flex-col rounded-3xl bg-neutral-50 p-4">
+          <div className="shrink-0 space-y-1">
+            <p className="text-[11px] font-bold tracking-wider text-accent-600 uppercase">{ip.kicker}</p>
+            <p className="font-display text-3xl leading-none font-extrabold uppercase">{d.name}</p>
+            <p className="text-sm text-neutral-500">{[d.weeks && t.coach.proposal.weeks(d.weeks), counts].filter(Boolean).join(' · ')}</p>
+          </div>
+          <div className="mt-3 min-h-0 flex-1 space-y-4 overflow-y-auto border-t border-neutral-200 pt-3 text-sm leading-relaxed">
+            {planKcal && target && (
+              <div className="space-y-2 rounded-2xl bg-neutral-100 p-3">
+                <p className="text-neutral-700">
+                  <b className="font-semibold text-neutral-900">{ip.planKcal(planKcal)}</b>, {ip.yourTarget(target)}.
+                </p>
+                {off ? (
+                  p.status === 'bozza' && (
+                    <label className="flex items-start gap-3">
+                      <input
+                        type="checkbox"
+                        className="mt-0.5 size-5 shrink-0 accent-[var(--color-accent-600)]"
+                        checked={useDietitian}
+                        onChange={(e) => setUseDietitian(e.target.checked)}
+                      />
+                      <span>
+                        <span className="block font-semibold text-neutral-900">{ip.useDietitian(planKcal)}</span>
+                        <span className="block text-xs text-neutral-500">{ip.useDietitianHint}</span>
+                      </span>
+                    </label>
+                  )
+                ) : (
+                  <p className="text-xs text-accent-700">{ip.inLine}</p>
+                )}
+              </div>
+            )}
+            <p className="text-neutral-700">{ip.intro}</p>
+            {(d.newFoods ?? []).length > 0 && <p className="text-neutral-700">{ip.estimatedHint}</p>}
+            {p.warnings.length > 0 && (
+              <ul className="space-y-1 text-amber-600">
+                {p.warnings.map((w) => (
+                  <li key={w}>
+                    <Marked text={w} />
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        </div>
+      ),
+    },
+    ...d.slots.map((slot) => ({
+      key: slot,
+      label: t.labels.slots[slot],
+      content: (
+        <div className="space-y-2">
+          <p className="font-display text-3xl leading-none font-extrabold uppercase">{t.labels.slots[slot]}</p>
+          {d.options.map((o, index) =>
+            o.mealSlot !== slot ? null : (
+              <div key={index} className="space-y-1.5 rounded-3xl bg-neutral-50 p-4">
+                <div className="flex items-baseline justify-between gap-3">
+                  <p className="text-sm font-semibold">{o.name}</p>
+                  <p className="shrink-0 text-xs text-neutral-500">
+                    <b className="font-display text-lg leading-none font-extrabold text-neutral-900 tabular-nums">{Math.round(o.totals.kcal)}</b> kcal
+                  </p>
+                </div>
+                <ul className="space-y-1">
+                  {o.items.map((it, j) => (
+                    <li key={j} className="text-xs">
+                      <p className="flex items-center gap-2">
+                        <span className="min-w-0 flex-1 text-neutral-700">
+                          {it.name} <b className="font-semibold text-neutral-900">{`${Math.round(it.quantity)} ${it.unit}`}</b>
+                        </span>
+                        {it.newFood && (
+                          <span className="shrink-0 rounded-full bg-accent-600/15 px-2 py-0.5 text-[10px] font-bold tracking-wider text-accent-700 uppercase">
+                            {ip.estimated}
+                          </span>
+                        )}
+                      </p>
+                      {it.doubt && <p className="text-amber-600">{it.doubt}</p>}
+                      {it.source && (it.doubt || it.newFood) && <p className="truncate text-[11px] text-neutral-400">{im.inPdf(it.source)}</p>}
+                    </li>
+                  ))}
+                </ul>
+                {o.notes && (
+                  <p className="text-xs text-neutral-600">
+                    <span className="font-semibold text-neutral-800">{ip.notes}:</span> {o.notes}
+                  </p>
+                )}
+                {o.doubt && <p className="text-xs text-amber-600">{o.doubt}</p>}
+                {daysOf(index) && <p className="text-[10px] font-bold tracking-wider text-accent-700 uppercase">{daysOf(index)}</p>}
+              </div>
+            ),
+          )}
+        </div>
+      ),
+    })),
+  ]
+
+  return (
+    <>
+      <Pager pages={pages} maxTabs={9} />
+      {p.status === 'bozza' && (
+        <div className="space-y-2">
+          <p className="text-center font-display text-2xl leading-none font-extrabold uppercase">{ip.question}</p>
+          {error && <p className="text-sm text-red-600">{error.message}</p>}
+          <div className="flex gap-2">
+            <Button variant="secondary" disabled={correct.isPending} onClick={() => setFixing(true)}>
+              {im.no}
+            </Button>
+            <Button
+              className="flex-1"
+              disabled={approve.isPending}
+              onClick={() =>
+                approve.mutate(
+                  { id: p.id, dietitianTarget: off && useDietitian },
+                  { onSuccess: (r) => void navigate({ to: '/piano/$planId', params: { planId: String(r.appliedId) } }) },
+                )
+              }
+            >
+              {ip.yes}
+            </Button>
+          </div>
+          <button
+            type="button"
+            className="hit w-full py-1 text-center text-sm text-neutral-500"
+            disabled={discard.isPending}
+            onClick={() => discard.mutate(p.id)}
+          >
+            {t.coach.proposal.discard}
+          </button>
+        </div>
+      )}
+      {p.status === 'approvata' && (
+        <Link
+          to="/piano/$planId"
+          params={{ planId: String(p.appliedId) }}
+          className="block rounded-full bg-neutral-100 py-3 text-center text-sm font-bold tracking-wide uppercase"
+        >
+          {t.coach.proposal.approved(false)}
+        </Link>
+      )}
+      {p.status === 'scartata' && <p className="text-center text-sm text-neutral-500">{t.coach.proposal.discarded}</p>}
+      {fixing && (
+        <Sheet title={im.correctTitle} onClose={() => setFixing(false)}>
+          <p className="mb-3 text-sm text-neutral-500">{ip.correctHint}</p>
+          <textarea
+            className="min-h-28 w-full rounded-xl border border-neutral-200 bg-neutral-50 px-4 py-3 text-base text-neutral-900 outline-none placeholder:text-neutral-400 focus:border-accent-600"
+            value={message}
+            maxLength={1000}
+            placeholder={ip.correctPlaceholder}
+            onChange={(e) => setMessage(e.target.value)}
+          />
+          {correct.error && <p className="mt-2 text-sm text-red-600">{correct.error.message}</p>}
+          <Button
+            className="mt-3 w-full"
+            disabled={!message.trim() || correct.isPending}
+            onClick={() =>
+              correct.mutate(
+                { proposalId: p.id, message: message.trim() },
+                {
+                  onSuccess: (r) => {
+                    setFixing(false)
+                    void navigate({ to: '/coach/$id', params: { id: String(r.id) } })
+                  },
+                },
+              )
+            }
+          >
+            {ip.correctSend}
           </Button>
         </Sheet>
       )}

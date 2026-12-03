@@ -80,7 +80,13 @@ export const WAITS = {
   scheda: { ...t.coach.waiting.scheda, expectedSec: 60, topics: ['allenamento'] as FactTopic[] },
   // The trainer's program, copied from its PDF.
   importazione: { ...t.coach.waiting.importazione, expectedSec: 30, topics: ['allenamento'] as FactTopic[] },
+  // The nutritionist's meal plan, copied the same way.
+  importazionePiano: { ...t.coach.waiting.importazionePiano, expectedSec: 45, topics: ['cibo'] as FactTopic[] },
   // A weekly review: plan and program are drafted side by side, shown as one wait.
   revisione: { ...t.coach.waiting.revisione, expectedSec: 120, topics: ['cibo', 'allenamento'] as FactTopic[] },
   stima: { ...t.coach.waiting.stima, expectedSec: 3, topics: ['cibo'] as FactTopic[] },
 } as const
+
+// The wait of a draft: an import shows what it copies, the others what they make.
+export const waitFor = (p: { kind: 'piano_alimentare' | 'scheda'; origin: string }) =>
+  WAITS[p.origin === 'importazione' ? (p.kind === 'piano_alimentare' ? 'importazionePiano' : 'importazione') : p.kind]

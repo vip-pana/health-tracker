@@ -11,7 +11,7 @@ export const Route = createFileRoute('/privacy')({ component: Privacy })
   (server/auth/privacy.ts) and the date below, so everyone is asked for consent again. The texts are in
   t.auth.privacy, Italian and English: the English one is a translation, change both together.
 */
-const UPDATED = new Date(2026, 10, 30)
+const UPDATED = new Date(2026, 11, 2)
 
 function Privacy() {
   const p = t.auth.privacy

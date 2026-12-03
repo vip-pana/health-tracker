@@ -6,6 +6,7 @@ export const coach: typeof It = {
   status: { in_corso: 'Preparing…', bozza: 'To approve', errore: 'Error', approvata: 'Approved', scartata: 'Discarded' },
   review: 'review',
   fromPdf: 'from the trainer’s PDF',
+  fromDietitian: 'from your nutritionist',
   expired: 'Timed out: the AI service did not answer in time',
   somethingWrong: 'Something went wrong.',
   chat: {
@@ -71,6 +72,34 @@ export const coach: typeof It = {
       freshHint: 'New exercise: I will add it to your catalog',
       inPdf: (line) => `In the PDF: ${line}`,
       trainerNotes: 'Trainer’s notes',
+    },
+    importedPlan: {
+      kicker: 'From your nutritionist’s plan',
+      counts: (meals: number, options: number, estimated: number, doubts: number) =>
+        [
+          meals === 1 ? '1 meal' : `${meals} meals`,
+          options === 1 ? '1 alternative' : `${options} alternatives`,
+          estimated && (estimated === 1 ? '1 estimated food' : `${estimated} estimated foods`),
+          doubts && `${doubts} to check`,
+        ]
+          .filter(Boolean)
+          .join(' · '),
+      planKcal: (kcal: number) => `The plan is ${kcal} kcal a day`,
+      yourTarget: (kcal: number) => `your target is ${kcal}`,
+      inLine: 'In line with your target.',
+      intro: 'I copied your diet as it is written. Go through the meals: if it looks right, I create it and you find it in Plans.',
+      estimatedHint: 'Foods marked “Estimated” were new to me: I estimated their values.',
+      useDietitian: (kcal: number) => `Use your nutritionist’s target (${kcal} kcal)`,
+      useDietitianHint: 'It changes the app’s target: you see it and undo it in Edit profile.',
+      question: 'Did I get it right?',
+      yes: 'Yes, create the plan',
+      correctHint: 'Say it as you would to your nutritionist: I redo the copy with your correction.',
+      correctPlaceholder: 'e.g. At breakfast the oats are 40 g, not 30',
+      correctSend: 'Fix the plan',
+      estimated: 'Estimated',
+      notes: 'Nutritionist’s notes',
+      days: (list: string) => `Suggested: ${list}`,
+      everyDay: 'Suggested every day',
     },
     notFound: 'Proposal not found.',
     backToChat: '← Chat',
@@ -153,6 +182,10 @@ export const coach: typeof It = {
     importazione: {
       title: 'The coach is copying your trainer’s program',
       steps: ['Reading the program’s text', 'Finding days and exercises', 'Matching them to your catalog', 'The app checks the exercises'],
+    },
+    importazionePiano: {
+      title: 'The coach is copying your nutritionist’s plan',
+      steps: ['Reading the plan’s text', 'Finding meals and alternatives', 'Matching the foods', 'The app works out calories and macros'],
     },
     revisione: {
       title: 'The coach is preparing the plan and the program',

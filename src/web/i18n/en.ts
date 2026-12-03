@@ -221,6 +221,10 @@ export const en: Messages = {
         title: 'When to change program and plan',
         body: 'See which week you are in and until when; in the last one Today reminds you.',
       },
+      dietitianPlan: {
+        title: 'Your nutritionist’s plan',
+        body: 'Import it in Plans from a PDF, photos or text: the coach copies it as it is and you check it before saving.',
+      },
       nutritionInsights: {
         title: 'What your diary says',
         body: 'History shows weekends, meals off plan and protein; Progress what you really burn.',

@@ -54,10 +54,12 @@ export const useRequestProposal = () =>
 
 // The trainer's program read from a PDF: a draft to check (coach/import.ts on the server).
 export const useImportProgram = () => useCoachMutation(async (json: { text: string; note?: string | null }) => unwrap(await c.import.$post({ json })))
+export const useImportPlan = () => useCoachMutation(async (json: { text: string; note?: string | null }) => unwrap(await c.import.plan.$post({ json })))
 
 // Photos of the program (or a scanned PDF's pages) read into text, to check before the import.
 // Nothing to refresh afterwards: a plain mutation.
-export const useReadImport = () => useMutation({ mutationFn: async (images: string[]) => unwrap(await c.import.read.$post({ json: { images } })) })
+export const useReadImport = (kind: 'program' | 'plan' = 'program') =>
+  useMutation({ mutationFn: async (images: string[]) => unwrap(await c.import.read.$post({ json: { images, kind } })) })
 
 // "No, it's not right": a corrected draft from what the person says.
 export const useCorrectImport = () =>
@@ -65,7 +67,12 @@ export const useCorrectImport = () =>
     unwrap(await c.proposals[':id'].correct.$post({ ...id(proposalId), json: { message } })),
   )
 
-export const useApprove = () => useCoachMutation(async (proposalId: number) => unwrap(await c.proposals[':id'].approve.$post(id(proposalId))))
+// `dietitianTarget`: an imported meal plan also brings the nutritionist's daily kcal as the target.
+export const useApprove = () =>
+  useCoachMutation(async (v: number | { id: number; dietitianTarget: boolean }) => {
+    const [proposalId, dietitian] = typeof v === 'number' ? [v, false] : [v.id, v.dietitianTarget]
+    return unwrap(await c.proposals[':id'].approve.$post({ ...id(proposalId), query: dietitian ? { target: 'dietitian' } : {} }))
+  })
 
 export const useRetry = () => useCoachMutation(async (proposalId: number) => unwrap(await c.proposals[':id'].retry.$post(id(proposalId))))
 

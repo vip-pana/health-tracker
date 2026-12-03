@@ -26,6 +26,7 @@ import { Route as CoachChatRouteImport } from './routes/coach.chat'
 import { Route as EntraTokenRouteImport } from './routes/entra.$token'
 import { Route as InvitoCodeRouteImport } from './routes/invito.$code'
 import { Route as PianoIndexRouteImport } from './routes/piano.index'
+import { Route as PianoImportaRouteImport } from './routes/piano.importa'
 import { Route as ProfiloIndexRouteImport } from './routes/profilo.index'
 import { Route as ProfiloModificaRouteImport } from './routes/profilo.modifica'
 import { Route as ProgressiIndexRouteImport } from './routes/progressi.index'
@@ -124,6 +125,11 @@ const PianoIndexRoute = PianoIndexRouteImport.update({
   path: '/piano/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const PianoImportaRoute = PianoImportaRouteImport.update({
+  id: '/piano/importa',
+  path: '/piano/importa',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ProfiloIndexRoute = ProfiloIndexRouteImport.update({
   id: '/profilo/',
   path: '/profilo/',
@@ -202,6 +208,7 @@ export interface FileRoutesByFullPath {
   '/coach/chat': typeof CoachChatRoute
   '/entra/$token': typeof EntraTokenRoute
   '/invito/$code': typeof InvitoCodeRoute
+  '/piano/importa': typeof PianoImportaRoute
   '/profilo/modifica': typeof ProfiloModificaRoute
   '/allenamento/': typeof AllenamentoIndexRoute
   '/coach/': typeof CoachIndexRoute
@@ -233,6 +240,7 @@ export interface FileRoutesByTo {
   '/coach/chat': typeof CoachChatRoute
   '/entra/$token': typeof EntraTokenRoute
   '/invito/$code': typeof InvitoCodeRoute
+  '/piano/importa': typeof PianoImportaRoute
   '/profilo/modifica': typeof ProfiloModificaRoute
   '/allenamento': typeof AllenamentoIndexRoute
   '/coach': typeof CoachIndexRoute
@@ -265,6 +273,7 @@ export interface FileRoutesById {
   '/coach/chat': typeof CoachChatRoute
   '/entra/$token': typeof EntraTokenRoute
   '/invito/$code': typeof InvitoCodeRoute
+  '/piano/importa': typeof PianoImportaRoute
   '/profilo/modifica': typeof ProfiloModificaRoute
   '/allenamento/': typeof AllenamentoIndexRoute
   '/coach/': typeof CoachIndexRoute
@@ -298,6 +307,7 @@ export interface FileRouteTypes {
     | '/coach/chat'
     | '/entra/$token'
     | '/invito/$code'
+    | '/piano/importa'
     | '/profilo/modifica'
     | '/allenamento/'
     | '/coach/'
@@ -329,6 +339,7 @@ export interface FileRouteTypes {
     | '/coach/chat'
     | '/entra/$token'
     | '/invito/$code'
+    | '/piano/importa'
     | '/profilo/modifica'
     | '/allenamento'
     | '/coach'
@@ -360,6 +371,7 @@ export interface FileRouteTypes {
     | '/coach/chat'
     | '/entra/$token'
     | '/invito/$code'
+    | '/piano/importa'
     | '/profilo/modifica'
     | '/allenamento/'
     | '/coach/'
@@ -392,6 +404,7 @@ export interface RootRouteChildren {
   CoachChatRoute: typeof CoachChatRoute
   EntraTokenRoute: typeof EntraTokenRoute
   InvitoCodeRoute: typeof InvitoCodeRoute
+  PianoImportaRoute: typeof PianoImportaRoute
   ProfiloModificaRoute: typeof ProfiloModificaRoute
   AllenamentoIndexRoute: typeof AllenamentoIndexRoute
   CoachIndexRoute: typeof CoachIndexRoute
@@ -530,6 +543,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PianoIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/piano/importa': {
+      id: '/piano/importa'
+      path: '/piano/importa'
+      fullPath: '/piano/importa'
+      preLoaderRoute: typeof PianoImportaRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/profilo/': {
       id: '/profilo/'
       path: '/profilo'
@@ -632,6 +652,7 @@ const rootRouteChildren: RootRouteChildren = {
   CoachChatRoute: CoachChatRoute,
   EntraTokenRoute: EntraTokenRoute,
   InvitoCodeRoute: InvitoCodeRoute,
+  PianoImportaRoute: PianoImportaRoute,
   ProfiloModificaRoute: ProfiloModificaRoute,
   AllenamentoIndexRoute: AllenamentoIndexRoute,
   CoachIndexRoute: CoachIndexRoute,

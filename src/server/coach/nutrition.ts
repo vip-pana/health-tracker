@@ -3,6 +3,7 @@ import { db } from '../db/client'
 import { mealOptionItems, mealOptions, planSchedule, plans } from '../db/schema'
 import { FOOD_BY_ID, FOOD_BY_NAME, SAME_KIND, byAisle, currentMonth, inSeason, monthName, seasonOf, type Aisle, type Food } from './foods'
 import { productFor } from '../food-products'
+import type { NewFood } from './plan-import'
 import { activatePlan } from '../plans'
 import { MEAL_SLOTS, macrosFor, slotBudgets, sumMacros, type MealSlot } from '../../shared/nutrition'
 import { shoppingList } from '../../shared/shopping'
@@ -53,9 +54,13 @@ export type NutritionDraft = {
     mealSlot: MealSlot
     name: string
     prep?: string | null
-    // `food` = FOODS id (drafts made before 2026-10-31 carry a catalog `productId` instead).
-    items: { food?: string; productId?: number; name: string; quantity: number; unit: string }[]
+    // `food` = FOODS id (drafts made before 2026-10-31 carry a catalog `productId` instead); `newFood` = the
+    // key of one of `newFoods` (an imported plan's food the table lacks). `source`/`doubt`: imports only.
+    items: { food?: string; productId?: number; newFood?: string; name: string; quantity: number; unit: string; source?: string; doubt?: string | null }[]
     totals: ReturnType<typeof sumMacros>
+    // An imported plan: the nutritionist's notes for the meal and what the coach is unsure about.
+    notes?: string | null
+    doubt?: string | null
   }[]
   schedule: { weekday: number; mealSlot: MealSlot; option: number }[]
   // "autunno · novembre": the season the plan was made for (Italian, also in the prompts).
@@ -63,6 +68,11 @@ export type NutritionDraft = {
   // The month behind `season` (1-12), so the app can name it in the user's language (drafts since 2026-11-09).
   month?: number
   missingProducts: { name: string; why: string }[]
+  // A plan copied from the person's nutritionist (plan-import.ts): the foods the table lacks, with the
+  // coach's estimated values, and the daily kcal the plan states (else its average).
+  imported?: true
+  newFoods?: NewFood[]
+  dietitianKcal?: number | null
 }
 
 // The week's shopping list of a draft, before it becomes a plan: the same lines as the plan's
@@ -322,6 +332,12 @@ export function validateNutrition(out: NutritionOutput, targets: EnergyResult, e
   return { draft, problems, warnings }
 }
 
+// An imported food the table lacks, as a table food: the product gets the coach's estimate.
+const estimatedFood = (d: NutritionDraft, key: string): Food => {
+  const n = d.newFoods!.find((x) => x.key === key)!
+  return { id: n.key, name: n.name, unit: n.unit, kcal: n.kcal, protein: n.protein, carbs: n.carbs, fat: n.fat, aisle: 'Altro' }
+}
+
 // Approve: the draft becomes the active plan (the previous one is kept, inactive). Targets are not
 // copied: they live in the profile (see profileSnapshot).
 export function applyNutrition(d: NutritionDraft) {
@@ -343,7 +359,7 @@ export function applyNutrition(d: NutritionDraft) {
           o.items.map((i) => ({
             userId: uid(),
             mealOptionId: row.id,
-            productId: i.productId ?? productFor(tx, FOOD_BY_ID.get(i.food!)!),
+            productId: i.productId ?? productFor(tx, i.newFood ? estimatedFood(d, i.newFood) : FOOD_BY_ID.get(i.food!)!),
             quantity: i.quantity,
           })),
         )

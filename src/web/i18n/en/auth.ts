@@ -177,7 +177,7 @@ export const auth: typeof It = {
         },
         {
           b: 'What you record',
-          text: ': meal diary, meal plans and shopping list, training programs and sessions, effort and notes, messages exchanged with the coach and its proposals; if you import your personal trainer’s program, its text (read from the PDF or the photos, or pasted by you; it may include the trainer’s name), saved with the draft. Photos are not saved.',
+          text: ': meal diary, meal plans and shopping list, training programs and sessions, effort and notes, messages exchanged with the coach and its proposals; if you import your personal trainer’s program or your nutritionist’s meal plan, its text (read from the PDF or the photos, or pasted by you; it may include the trainer’s or nutritionist’s name), saved with the draft. Photos are not saved.',
         },
         {
           b: 'Technical data',
@@ -216,7 +216,7 @@ export const auth: typeof It = {
         },
         {
           b: 'Regolo.ai',
-          text: ' (European provider, servers in the EU): the coach’s artificial intelligence model. When you use the coach it receives the data needed to answer (profile, goals, the last few weeks of diary and workouts, your messages) and, if you import your personal trainer’s program, its text; if you import it from photos, screenshots or a scanned PDF, those images too, for the model to read them (a PDF with text is read by your device instead and is not sent). Regolo keeps nothing after the answer.',
+          text: ' (European provider, servers in the EU): the coach’s artificial intelligence model. When you use the coach it receives the data needed to answer (profile, goals, the last few weeks of diary and workouts, your messages) and, if you import your personal trainer’s program or your nutritionist’s meal plan, its text; if you import it from photos, screenshots or a scanned PDF, those images too, for the model to read them (a PDF with text is read by your device instead and is not sent). Regolo keeps nothing after the answer.',
         },
       ],
     },
