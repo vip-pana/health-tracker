@@ -82,8 +82,6 @@ export const nutrition = {
     removeFrom: (slot: MealSlot) => `Togli ${fromSlot[slot]}`,
     fromPlan: 'Dal piano',
     offPlanTitle: 'Fuori piano',
-    searchFood: 'Cerca un alimento',
-    searchFoodHint: 'Tra gli alimenti del supermercato, con la quantità',
     describe: 'Descrivi cosa hai mangiato',
     describeHint: 'L’AI stima piatto per piatto',
     otherOptions: 'Altre opzioni',

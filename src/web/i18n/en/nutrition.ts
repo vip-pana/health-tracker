@@ -80,8 +80,6 @@ export const nutrition: typeof It = {
     removeFrom: (slot) => `Remove ${fromSlot[slot]}`,
     fromPlan: 'From the plan',
     offPlanTitle: 'Off plan',
-    searchFood: 'Search a food',
-    searchFoodHint: 'Among supermarket foods, with the quantity',
     describe: 'Describe what you ate',
     describeHint: 'The AI estimates it dish by dish',
     otherOptions: 'Other options',

@@ -39,11 +39,12 @@ type Props = {
 export function MealCard({ date, slot, entries, options, suggestedId, fits, now, skipped, scale, focus, today }: Props) {
   const [open, setOpen] = useState(false)
   const [eating, setEating] = useState<PlanOption | null>(null)
-  // What the sheet shows: the meal, the ways to add to it (plan options + off plan), off plan only (from
-  // "+ Fuori piano", under options the user has just seen), the product search, the AI description.
-  const [view, setView] = useState<'main' | 'add' | 'offPlan' | 'search' | 'describe'>('main')
-  // Where search and describe go back to: the page that opened them.
-  const [via, setVia] = useState<'add' | 'offPlan'>('add')
+  // What the sheet shows: the meal, the ways to add to it (plan options + "Descrivi"), the AI description.
+  // Off plan there is only "Descrivi cosa hai mangiato" (the product search was dropped on 2026-12-03:
+  // meals are always described), so "+ Fuori piano" opens it straight away.
+  const [view, setView] = useState<'main' | 'add' | 'describe'>('main')
+  // Where "Descrivi" goes back to: the page that opened it.
+  const [via, setVia] = useState<'main' | 'add'>('add')
   // A logged food being changed: it takes the whole sheet (no inline form pushing the list around).
   const [editing, setEditing] = useState<DiaryEntry | null>(null)
   const eaten = sumMacros(entries)
@@ -92,37 +93,32 @@ export function MealCard({ date, slot, entries, options, suggestedId, fits, now,
   }
 
   // Oggi is one screen: compact rows, and the meal of now open with each food; the meal itself opens in a sheet.
-  // Back one step: from the add page to the meal, from search or describe to the page that opened them.
-  const back = (to: 'main' | 'add' | 'offPlan') => (
+  // Back one step: from the add page to the meal, from "Descrivi" to the page that opened it.
+  const back = (to: 'main' | 'add') => (
     <button type="button" className="hit -mt-1 text-sm font-semibold text-neutral-500" onClick={() => setView(to)}>
       ‹ {to === 'main' ? t.labels.slots[slot] : t.common.back}
     </button>
   )
-  const choices = (from: 'add' | 'offPlan') => (
+  const addChoices = (
     <AddChoices
-      options={from === 'add' ? suggestedFirst : []}
+      options={suggestedFirst}
       suggestedId={suggestedId}
       scale={k}
       fitOf={fitOf}
       eatenIds={eatenIds}
       onEat={eat}
-      onSearch={() => {
-        setVia(from)
-        setView('search')
-      }}
       onDescribe={() => {
-        setVia(from)
+        setVia('add')
         setView('describe')
       }}
     />
   )
-  const addChoices = choices('add')
 
   /*
     The meal's sheet. Logged: the meal's total, each food with its quantity and kcal (a tap opens it to
     change or remove), "+ Aggiungi a …". Still to eat: the suggested option with "Mangiato", the other
     options as rows, then "Fuori piano" and "Salto". Adding: the plan's options (suggested first), then
-    off plan a product search or "Descrivi"; "Fuori piano" opens only those two (the options were just shown). One primary button per screen; deleting only inside a food.
+    off plan "Descrivi" (the AI estimate); "+ Fuori piano" opens "Descrivi" directly. One primary button per screen; deleting only inside a food.
   */
   const sheet = (
     <>
@@ -138,20 +134,10 @@ export function MealCard({ date, slot, entries, options, suggestedId, fits, now,
                 {back(via)}
                 <OffPlan date={date} slot={slot} onClose={close} />
               </>
-            ) : view === 'search' ? (
-              <>
-                {back(via)}
-                <AddFoods date={date} slot={slot} onDone={close} />
-              </>
             ) : view === 'add' ? (
               <>
                 {back('main')}
                 {addChoices}
-              </>
-            ) : view === 'offPlan' ? (
-              <>
-                {back('main')}
-                {choices('offPlan')}
               </>
             ) : entries.length > 0 ? (
               <>
@@ -227,8 +213,15 @@ export function MealCard({ date, slot, entries, options, suggestedId, fits, now,
                   </>
                 )}
                 <div className="flex items-center justify-between gap-3 pt-1 text-sm">
-                  {/* The plan's options are right above: off plan shows only search and describe. */}
-                  <button type="button" className="hit font-semibold text-accent-700" onClick={() => setView('offPlan')}>
+                  {/* Off plan is only "Descrivi": straight to it. */}
+                  <button
+                    type="button"
+                    className="hit font-semibold text-accent-700"
+                    onClick={() => {
+                      setVia('main')
+                      setView('describe')
+                    }}
+                  >
                     {t.nutrition.meal.offPlan}
                   </button>
                   <button
@@ -521,7 +514,7 @@ function OptionRow({
   )
 }
 
-// The ways to add to a meal: the plan's options, then off plan a product search or "Descrivi" (AI).
+// The ways to add to a meal: the plan's options, then off plan "Descrivi" (AI).
 function AddChoices({
   options,
   suggestedId,
@@ -529,7 +522,6 @@ function AddChoices({
   fitOf,
   eatenIds,
   onEat,
-  onSearch,
   onDescribe,
 }: {
   options: PlanOption[]
@@ -538,7 +530,6 @@ function AddChoices({
   fitOf: (id: number) => OptionFit | undefined
   eatenIds: Set<number | null>
   onEat: (o: PlanOption) => void
-  onSearch: () => void
   onDescribe: () => void
 }) {
   const label = 'text-[11px] font-bold tracking-wider text-neutral-500 uppercase'
@@ -570,40 +561,8 @@ function AddChoices({
       )}
       <p className={`${label} pt-2`}>{t.nutrition.meal.offPlanTitle}</p>
       <ul className="divide-y divide-neutral-200">
-        <li>{action('⌕', t.nutrition.meal.searchFood, t.nutrition.meal.searchFoodHint, onSearch)}</li>
         <li>{action('✦', t.nutrition.meal.describe, t.nutrition.meal.describeHint, onDescribe)}</li>
       </ul>
-    </div>
-  )
-}
-
-// Off plan, by product: search the foods, set each quantity, log them.
-function AddFoods({ date, slot, onDone }: { date: string; slot: MealSlot; onDone: () => void }) {
-  const [rows, setRows] = useState<ItemRow[]>([])
-  const add = useAddEntries(date)
-  const totals = sumMacros(rows.map(rowMacros))
-  return (
-    <div className="space-y-3">
-      {rows.length > 0 && <Macros {...totals} />}
-      <ItemsEditor rows={rows} onChange={setRows} />
-      {add.error && <p className="text-sm text-red-600">{add.error.message}</p>}
-      <Button
-        className="w-full"
-        disabled={!rowsValid(rows) || add.isPending}
-        onClick={() =>
-          add.mutate(
-            { mealSlot: slot, items: rows.map((r) => ({ kind: 'product' as const, productId: r.productId, quantity: r.quantity! })) },
-            {
-              onSuccess: () => {
-                buzz(15)
-                onDone()
-              },
-            },
-          )
-        }
-      >
-        {t.common.confirm}
-      </Button>
     </div>
   )
 }
