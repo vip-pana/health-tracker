@@ -1,13 +1,13 @@
 import { Link } from '@tanstack/react-router'
 import { useState } from 'react'
-import { Sheet } from '@/web/components/Sheet'
+import { Modal } from '@/web/components/Modal'
 import { markNewsSeen, unseenNews } from '@/web/lib/whats-new'
 import { t } from '@/web/lib/i18n'
 
 /*
   The features added since this device last opened the app, once (lib/whats-new.ts): a row each, its
   title and one or two lines; a small button on the right only when the feature needs you to do
-  something. Closing the sheet or following a button both count as seen.
+  something. A card in the middle of the screen (Modal), not a sheet. Closing it or following a button both count as seen.
 */
 export function WhatsNew() {
   const [news, setNews] = useState(unseenNews)
@@ -17,7 +17,7 @@ export function WhatsNew() {
     setNews([])
   }
   return (
-    <Sheet title={t.whatsNew.title} onClose={close}>
+    <Modal title={t.whatsNew.title} onClose={close}>
       <ul className="divide-y divide-neutral-200">
         {news.map(({ id, to }) => {
           const item: { title: string; body: string; action?: string } = t.whatsNew.items[id]
@@ -40,6 +40,6 @@ export function WhatsNew() {
           )
         })}
       </ul>
-    </Sheet>
+    </Modal>
   )
 }

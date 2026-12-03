@@ -395,6 +395,25 @@
 @utility sheet-out {
   animation: sheet-out 0.18s ease-in both;
 }
+/* Modal: the card grows in from slightly smaller and fades; the reverse on close. */
+@keyframes modal-in {
+  from {
+    opacity: 0;
+    transform: scale(0.92) translateY(0.5rem);
+  }
+}
+@keyframes modal-out {
+  to {
+    opacity: 0;
+    transform: scale(0.95);
+  }
+}
+@utility modal-in {
+  animation: modal-in 0.26s cubic-bezier(0.32, 0.72, 0, 1) both;
+}
+@utility modal-out {
+  animation: modal-out 0.16s ease-in both;
+}
 
 /* Reduced motion: the sheet animations still run (Sheet waits for animationend) but take no visible time. */
 /* Swiping between days on Oggi: the next day's card comes in from the side it was pulled from. */
@@ -421,7 +440,9 @@
   .backdrop-in,
   .backdrop-out,
   .sheet-in,
-  .sheet-out {
+  .sheet-out,
+  .modal-in,
+  .modal-out {
     animation-duration: 1ms;
   }
   .day-from-right,
