@@ -2,34 +2,34 @@ import { useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { t } from '@/web/lib/i18n'
 
-// A glass card in the middle of the screen, for announcements (Novità) rather than tasks (those are a
-// Sheet). Like a Sheet: it closes only from its Chiudi or the backdrop, playing its exit animation before
-// onClose, and is rendered into the root layout's element (the area's accent, no transformed ancestor).
+// A big glass card over most of the screen, for announcements (Novità) rather than tasks (those are a
+// Sheet). It stays until the user taps Chiudi (the big button at the bottom; the backdrop does nothing),
+// plays its exit animation before onClose, and is rendered into the root layout's element (the area's
+// accent, no transformed ancestor). The content scrolls inside it when it is long.
 export function Modal({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
   const [leaving, setLeaving] = useState(false)
-  const close = () => setLeaving(true)
   return createPortal(
     <div
-      className={`fixed inset-0 z-30 flex items-center justify-center bg-black/50 p-5 pt-[max(1.25rem,env(safe-area-inset-top))] pb-[max(1.25rem,env(safe-area-inset-bottom))] ${leaving ? 'backdrop-out' : 'backdrop-in'}`}
-      onClick={close}
+      className={`fixed inset-0 z-30 flex items-center justify-center bg-black/50 px-4 pt-[max(1.5rem,env(safe-area-inset-top))] pb-[max(1.5rem,env(safe-area-inset-bottom))] ${leaving ? 'backdrop-out' : 'backdrop-in'}`}
     >
       <div
         role="dialog"
         aria-modal="true"
         aria-label={title}
-        className={`max-h-full w-full max-w-sm space-y-4 overflow-y-auto rounded-3xl p-5 text-sm text-neutral-600 glass-sheet ${leaving ? 'modal-out' : 'modal-in'}`}
-        onClick={(e) => e.stopPropagation()}
+        className={`flex h-full max-h-[48rem] w-full max-w-xl flex-col rounded-[2rem] p-6 glass-sheet ${leaving ? 'modal-out' : 'modal-in'}`}
         onAnimationEnd={(e) => {
           if (leaving && e.target === e.currentTarget) onClose()
         }}
       >
-        <div className="flex items-center justify-between">
-          <h2 className="font-display text-3xl leading-none font-extrabold text-neutral-900 uppercase">{title}</h2>
-          <button type="button" className="rounded-full bg-neutral-100 px-3 py-1.5 text-xs font-bold uppercase" onClick={close}>
-            {t.common.close}
-          </button>
-        </div>
-        {children}
+        <h2 className="shrink-0 font-display text-5xl leading-none font-extrabold text-neutral-900 uppercase">{title}</h2>
+        <div className="-mx-6 mt-5 min-h-0 flex-1 overflow-y-auto px-6">{children}</div>
+        <button
+          type="button"
+          className="mt-5 w-full shrink-0 rounded-full bg-accent-600 py-4 text-sm font-bold tracking-wide text-white uppercase transition active:scale-[0.98]"
+          onClick={() => setLeaving(true)}
+        >
+          {t.common.close}
+        </button>
       </div>
     </div>,
     document.querySelector('[data-section]') ?? document.body,
