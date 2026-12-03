@@ -2,13 +2,26 @@ import { CodeInput } from '@/web/components/CodeInput'
 import { Link, createFileRoute, useNavigate } from '@tanstack/react-router'
 import { useQueryClient } from '@tanstack/react-query'
 import { ask } from '@/web/components/Confirm'
-import { exportMyData, logout, useCreateInvite, useDeleteAccount, useGoogleLink, useInvites, useLogoutOthers, useMe, useSendDeleteCode } from '@/web/lib/auth'
+import {
+  exportMyData,
+  logout,
+  useChangeEmail,
+  useCreateInvite,
+  useDeleteAccount,
+  useGoogleLink,
+  useInvites,
+  useLogoutOthers,
+  useMe,
+  useSendDeleteCode,
+  useSendEmailChangeCode,
+} from '@/web/lib/auth'
+import { looksLikeEmail } from '@/web/components/AuthForm'
 import { GoogleButton } from '@/web/components/GoogleButton'
 import { Sheet } from '@/web/components/Sheet'
 import { webAppUrl } from '@/web/lib/api'
 import { saveFile, shareText } from '@/web/lib/share'
 import { useState, type ReactNode } from 'react'
-import { Button, PillSelect, Skeleton, SkeletonGroup } from '@/web/components/ui'
+import { Button, Field, Input, PillSelect, Skeleton, SkeletonGroup } from '@/web/components/ui'
 import { IconBell, IconDumbbell, IconSettings, IconTheme } from '@/web/components/icons'
 import { hapticsOn, setHaptics } from '@/web/lib/haptics'
 import { isMuted, setMuted } from '@/web/lib/sound'
@@ -304,6 +317,123 @@ function LogoutOthersRow() {
   )
 }
 
+/*
+  "Cambia email": the new address, then the code sent there (proof that it is yours). The old address
+  gets a notice; every other device is signed out, this one stays in.
+*/
+function EmailRow({ email }: { email: string }) {
+  const [open, setOpen] = useState(false)
+  const [done, setDone] = useState(false)
+  return (
+    <>
+      <ButtonRow
+        label={email}
+        hint={done ? s.changeEmail.changed : s.changeEmail.hint}
+        onClick={() => {
+          setDone(false)
+          setOpen(true)
+        }}
+      />
+      {open && (
+        <ChangeEmailSheet
+          onClose={() => setOpen(false)}
+          onDone={() => {
+            setOpen(false)
+            setDone(true)
+          }}
+        />
+      )}
+    </>
+  )
+}
+
+function ChangeEmailSheet({ onClose, onDone }: { onClose: () => void; onDone: () => void }) {
+  const [email, setEmail] = useState('')
+  const [code, setCode] = useState('')
+  const [badEmail, setBadEmail] = useState(false)
+  const [sentTo, setSentTo] = useState<string | null>(null)
+  const [resent, setResent] = useState(false)
+  const send = useSendEmailChangeCode()
+  const change = useChangeEmail()
+  const e = s.changeEmail
+  return (
+    <Sheet title={e.title} onClose={onClose}>
+      {!sentTo ? (
+        <form
+          noValidate
+          className="space-y-4"
+          onSubmit={(ev) => {
+            ev.preventDefault()
+            const address = email.trim()
+            if (!looksLikeEmail(address)) return setBadEmail(true)
+            send.mutate(address, { onSuccess: () => setSentTo(address) })
+          }}
+        >
+          <p className="text-sm text-neutral-700">{e.body}</p>
+          <Field label={e.newEmail}>
+            <Input
+              type="email"
+              inputMode="email"
+              autoComplete="email"
+              autoCapitalize="none"
+              value={email}
+              onChange={(ev) => {
+                setEmail(ev.target.value)
+                setBadEmail(false)
+              }}
+              aria-invalid={badEmail}
+            />
+          </Field>
+          {badEmail && <p className="-mt-2 text-sm text-red-600">{email.trim() ? t.auth.form.badEmail : t.auth.form.noEmail}</p>}
+          {send.error && <p className="text-sm text-red-600">{send.error.message}</p>}
+          <Button type="submit" disabled={send.isPending} className="w-full">
+            {send.isPending ? '…' : e.sendCode}
+          </Button>
+        </form>
+      ) : (
+        <form
+          className="space-y-4"
+          onSubmit={(ev) => {
+            ev.preventDefault()
+            if (code.length === 6) change.mutate({ email: sentTo, code }, { onSuccess: onDone })
+          }}
+        >
+          <p className="text-sm text-neutral-700">{e.codeSent(sentTo)}</p>
+          <CodeInput value={code} onChange={setCode} label={e.code} invalid={!!change.error} />
+          {change.error && <p className="text-sm text-red-600">{change.error.message}</p>}
+          <Button type="submit" disabled={change.isPending || code.length < 6} className="w-full">
+            {change.isPending ? '…' : e.confirm}
+          </Button>
+          <div className="flex justify-between text-sm font-semibold text-accent-700">
+            <button
+              type="button"
+              onClick={() => {
+                setCode('')
+                setResent(false)
+                change.reset()
+                setSentTo(null)
+              }}
+            >
+              {t.auth.form.changeEmail}
+            </button>
+            <button
+              type="button"
+              disabled={send.isPending}
+              onClick={() => {
+                setResent(true)
+                send.mutate(sentTo)
+              }}
+            >
+              {resent && !send.isPending ? t.auth.form.resent : t.auth.form.resend}
+            </button>
+          </div>
+          {send.error && <p className="text-sm text-red-600">{send.error.message}</p>}
+        </form>
+      )}
+    </Sheet>
+  )
+}
+
 // Google linked to this account: sign in with one tap (the email code always works too).
 function GoogleRow({ google }: { google: string | null }) {
   const { link, unlink } = useGoogleLink()
@@ -434,9 +564,13 @@ function AccountGroup() {
   return (
     <>
       <Card title={c.signIn}>
-        <li className="py-2.5">
-          <Text label={me?.email ?? '…'} />
-        </li>
+        {me ? (
+          <EmailRow email={me.email} />
+        ) : (
+          <li className="py-2.5">
+            <Text label="…" />
+          </li>
+        )}
         {me && <GoogleRow google={me.google} />}
         <LogoutOthersRow />
       </Card>

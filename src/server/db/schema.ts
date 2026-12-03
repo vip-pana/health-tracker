@@ -650,7 +650,7 @@ export const emailTokens = sqliteTable(
   {
     id: integer('id').primaryKey({ autoIncrement: true }),
     userId: integer('user_id').references(() => users.id, { onDelete: 'cascade' }),
-    kind: text('kind', { enum: ['login', 'signup', 'delete'] }).notNull(),
+    kind: text('kind', { enum: ['login', 'signup', 'delete', 'email_change'] }).notNull(),
     email: text('email').notNull(),
     inviteId: integer('invite_id').references(() => invites.id, { onDelete: 'cascade' }),
     tokenHash: text('token_hash').notNull(),

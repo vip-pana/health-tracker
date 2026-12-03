@@ -114,6 +114,7 @@ export const it = {
       too_many_attempts: 'Troppi tentativi: riprova tra un quarto d’ora',
       invite_invalid: 'Invito non valido: è già stato usato o è scaduto',
       email_taken: 'Esiste già un account con questa email',
+      email_same: 'È già la tua email',
       already_set_up: 'L’account principale esiste già: accedi',
       forbidden: 'Non hai i permessi per farlo',
       code_invalid: 'Codice sbagliato o scaduto: controlla l’email più recente, o chiedine uno nuovo',
@@ -239,6 +240,10 @@ export const it = {
       nutritionInsights: {
         title: 'Cosa dice il tuo diario',
         body: 'Lo Storico mostra weekend, pasti fuori piano e proteine; Andamento quanto consumi davvero.',
+      },
+      changeEmail: {
+        title: 'Cambia email',
+        body: 'In Impostazioni → Account tocca la tua email per usarne un’altra: confermi con un codice.',
       },
     },
   },

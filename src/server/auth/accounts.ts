@@ -141,7 +141,7 @@ export const endOtherSessions = (userId: number, keepToken: string) =>
     .returning({ id: sessions.id })
     .all().length
 
-// --- Email codes (sign-in, sign-up from an invite, confirming account deletion)
+// --- Email codes (sign-in, sign-up from an invite, confirming account deletion, a new email)
 
 type CodeKind = (typeof emailTokens.$inferInsert)['kind']
 export type EmailCode = { code: string; link: string }
@@ -184,12 +184,12 @@ const live = () => and(isNull(emailTokens.usedAt), gt(emailTokens.expiresAt, new
  * The row behind a typed code: the latest live one for that email and purpose. A wrong code counts an
  * attempt; at the fifth the row is used up and a new email is needed.
  */
-function takeByCode(kind: CodeKind, email: string, code: string) {
+function takeByCode(kind: CodeKind, email: string, code: string, userId?: number) {
   const address = normalizeEmail(email)
   const row = db
     .select()
     .from(emailTokens)
-    .where(and(eq(emailTokens.email, address), eq(emailTokens.kind, kind), live()))
+    .where(and(eq(emailTokens.email, address), eq(emailTokens.kind, kind), live(), userId === undefined ? undefined : eq(emailTokens.userId, userId)))
     .orderBy(desc(emailTokens.id))
     .get()
   if (!row) return null
@@ -283,6 +283,41 @@ export function confirmDelete(userId: number, code: string) {
   const user = getUser(userId)
   const row = user ? takeByCode('delete', user.email, code) : null
   return !!row && row.userId === userId
+}
+
+// --- Changing the account's email
+
+/**
+ * "Cambia email", step 1: a code to the new address (proof that it is yours). The row holds the new
+ * address until the code confirms it; nothing changes yet.
+ */
+export function startEmailChange(userId: number, email: string): 'same' | 'taken' | 'busy' | EmailCode {
+  const user = getUser(userId)
+  const address = normalizeEmail(email)
+  if (!user || user.email === address) return 'same'
+  if (userByEmail(address)) return 'taken'
+  return issueCode('email_change', address, { userId }) ?? 'busy'
+}
+
+/**
+ * Step 2: the code from the new address. The account takes it; codes and links still open for the old
+ * one stop working. Ending the other sessions is up to the route (it knows which one to keep).
+ */
+export function finishEmailChange(userId: number, email: string, code: string): 'invalid' | 'taken' | { from: string; to: string } {
+  const row = takeByCode('email_change', email, code, userId)
+  if (!row) return 'invalid'
+  return db.transaction(() => {
+    const user = getUser(userId)
+    if (!user) return 'invalid'
+    // Someone may have signed up with it while the code was on its way.
+    if (userByEmail(row.email)) return 'taken'
+    db.update(users).set({ email: row.email, emailVerifiedAt: new Date() }).where(eq(users.id, userId)).run()
+    db.update(emailTokens)
+      .set({ usedAt: new Date() })
+      .where(and(isNull(emailTokens.usedAt), sql`(${emailTokens.userId} = ${userId} or ${emailTokens.email} = ${user.email})`))
+      .run()
+    return { from: user.email, to: row.email }
+  })
 }
 
 // --- Google (see google.ts for the token check)

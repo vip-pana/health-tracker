@@ -6,6 +6,7 @@ import {
   createInvite,
   endOtherSessions,
   endSession,
+  finishEmailChange,
   finishWithCode,
   finishWithLink,
   getUser,
@@ -18,6 +19,7 @@ import {
   normalizeEmail,
   setupOwner,
   startDelete,
+  startEmailChange,
   startLogin,
   startSignUp,
   unlinkGoogle,
@@ -26,7 +28,7 @@ import { uid } from '../auth/user'
 import { locale } from '../i18n'
 import { serverToday } from '../profile'
 import { googleConfig, verifyGoogle } from '../auth/google'
-import { sendCodeEmail } from '../auth/emails'
+import { sendCodeEmail, sendEmailChangedNotice } from '../auth/emails'
 import { deleteAccount, exportData, giveConsent } from '../auth/privacy'
 import { attempt, fromTailnet, throttled } from '../auth/throttle'
 
@@ -164,6 +166,34 @@ export const authRoutes = new Hono()
   })
   .delete('/google/link', (c) => {
     unlinkGoogle(uid())
+    return c.json(getUser(uid())!)
+  })
+  // "Cambia email", step 1: a code to the new address. Same limits as signing in: the address counts
+  // as a wrong guess when it belongs to another account (otherwise this would tell who has one).
+  .post('/email-change/start', zValidator('json', z.object({ email })), (c) => {
+    if (throttled(c)) return c.json({ error: 'too_many_attempts' }, 429)
+    const right = attempt(c)
+    const address = normalizeEmail(c.req.valid('json').email)
+    const r = startEmailChange(uid(), address)
+    if (r === 'taken') return c.json({ error: 'email_taken' }, 409)
+    right()
+    if (r === 'same') return c.json({ error: 'email_same' }, 400)
+    if (r === 'busy') return c.json({ error: 'too_many_emails' }, 429)
+    void sendCodeEmail(c, address, 'email_change', r)
+    return c.json({ ok: true })
+  })
+  // Step 2: the code makes it the account's email. Only this device stays signed in, and the old
+  // address hears about it (with whom to write to if it was not you).
+  .post('/email-change', zValidator('json', z.object({ email, code: code6 })), (c) => {
+    const { email: address, code } = c.req.valid('json')
+    if (throttled(c, normalizeEmail(address))) return c.json({ error: 'too_many_attempts' }, 429)
+    const right = attempt(c, normalizeEmail(address))
+    const r = finishEmailChange(uid(), address, code)
+    if (r === 'invalid') return c.json({ error: 'code_invalid' }, 400)
+    right()
+    if (r === 'taken') return c.json({ error: 'email_taken' }, 409)
+    endOtherSessions(uid(), bearer(c.req.header('authorization'))!)
+    void sendEmailChangedNotice(r.from, r.to)
     return c.json(getUser(uid())!)
   })
   // Consent asked after login (accounts made before it existed, or after the notice changed).

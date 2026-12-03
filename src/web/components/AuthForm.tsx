@@ -11,7 +11,7 @@ import { t } from '@/web/lib/i18n'
   `direct` (the owner's first account, from the tailnet) skips the code.
 */
 // name@domain.tld, the shape the server's check (zod's email) accepts; the rest is up to the server.
-const looksLikeEmail = (v: string) => /^[^\s@]+@[^\s@.]+(\.[^\s@.]+)*\.[a-z]{2,}$/i.test(v)
+export const looksLikeEmail = (v: string) => /^[^\s@]+@[^\s@.]+(\.[^\s@.]+)*\.[a-z]{2,}$/i.test(v)
 
 export function AuthForm({
   kicker,

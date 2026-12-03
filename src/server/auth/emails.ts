@@ -17,7 +17,7 @@ const siteUrl = (c: Context) => {
   return `${c.req.header('x-forwarded-proto') ?? url.protocol.replace(':', '')}://${c.req.header('host') ?? url.host}`
 }
 
-type Kind = 'login' | 'signup' | 'delete'
+type Kind = 'login' | 'signup' | 'delete' | 'email_change'
 
 const TEXT: Record<Locale, Record<Kind, { subject: (code: string) => string; intro: string }> & { hello: string; link: string; outro: string }> = {
   it: {
@@ -26,6 +26,10 @@ const TEXT: Record<Locale, Record<Kind, { subject: (code: string) => string; int
     delete: {
       subject: (code) => `${code} è il codice per eliminare il tuo account NunMollapp`,
       intro: 'hai chiesto di eliminare il tuo account NunMollapp e tutti i suoi dati. Il codice per confermare è:',
+    },
+    email_change: {
+      subject: (code) => `${code} è il codice per usare questa email su NunMollapp`,
+      intro: 'hai chiesto di usare questa email per il tuo account NunMollapp. Il codice per confermare è:',
     },
     hello: 'Ciao,',
     link: 'Oppure apri questo link:',
@@ -37,6 +41,10 @@ const TEXT: Record<Locale, Record<Kind, { subject: (code: string) => string; int
     delete: {
       subject: (code) => `${code} is the code to delete your NunMollapp account`,
       intro: 'you asked to delete your NunMollapp account and all its data. The code to confirm is:',
+    },
+    email_change: {
+      subject: (code) => `${code} is the code to use this email on NunMollapp`,
+      intro: 'you asked to use this email for your NunMollapp account. The code to confirm is:',
     },
     hello: 'Hi,',
     link: 'Or open this link:',
@@ -56,10 +64,44 @@ export function sendCodeEmail(c: Context, to: string, kind: Kind, { code, link }
       '',
       `    ${code}`,
       '',
-      ...(kind === 'delete' ? [] : [t.link, `${siteUrl(c)}/entra/${link}`, '']),
+      // No link where the code is typed in an open session (deleting, a new email).
+      ...(kind === 'delete' || kind === 'email_change' ? [] : [t.link, `${siteUrl(c)}/entra/${link}`, '']),
       t.outro,
       '',
       'NunMollapp',
     ].join('\n'),
   })
+}
+
+const CHANGED: Record<Locale, { subject: string; text: (to: string) => string[] }> = {
+  it: {
+    subject: 'L’email del tuo account NunMollapp è cambiata',
+    text: (to) => [
+      'Ciao,',
+      '',
+      `da adesso il tuo account NunMollapp usa l’email ${to}: i codici per entrare arriveranno lì, non più qui.`,
+      '',
+      'Se non sei stato tu, scrivici subito a privacy@nunmollapp.com rispondendo da questo indirizzo.',
+      '',
+      'NunMollapp',
+    ],
+  },
+  en: {
+    subject: 'Your NunMollapp account’s email has changed',
+    text: (to) => [
+      'Hi,',
+      '',
+      `from now on your NunMollapp account uses ${to}: sign-in codes will go there, no longer here.`,
+      '',
+      'If this was not you, write to privacy@nunmollapp.com right away, from this address.',
+      '',
+      'NunMollapp',
+    ],
+  },
+}
+
+/** To the old address once the email has changed: what happened and who to write to if it was not you. */
+export function sendEmailChangedNotice(from: string, to: string) {
+  const t = CHANGED[locale()]
+  return sendEmail({ to: from, subject: t.subject, text: t.text(to).join('\n') })
 }

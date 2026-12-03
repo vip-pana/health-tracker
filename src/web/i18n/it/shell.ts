@@ -70,6 +70,17 @@ export const shell = {
       askMessage: 'Resti connesso solo qui.',
       confirm: 'Esci dagli altri',
     },
+    changeEmail: {
+      hint: 'Tocca per cambiarla',
+      title: 'Cambia email',
+      body: 'Scrivi la nuova email: ti mandiamo lì un codice per confermare che è tua. Alla vecchia arriva un avviso.',
+      newEmail: 'Nuova email',
+      sendCode: 'Mandami il codice',
+      code: 'Codice ricevuto alla nuova email',
+      codeSent: (email: string) => `Codice mandato a ${email}.`,
+      confirm: 'Conferma la nuova email',
+      changed: 'Email cambiata: gli altri dispositivi sono stati disconnessi',
+    },
     google: {
       link: 'Collega Google',
       linked: 'Google collegato',

@@ -22,6 +22,7 @@ export const NEWS: { id: NewsId; to?: '/impostazioni' }[] = [
   { id: 'whenToChange' },
   { id: 'nutritionInsights' },
   { id: 'dietitianPlan' },
+  { id: 'changeEmail' },
 ]
 
 const KEY = 'ht.news-seen'

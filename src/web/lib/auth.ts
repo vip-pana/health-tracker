@@ -86,6 +86,17 @@ export function useDeleteAccount() {
   })
 }
 
+// "Cambia email": a code to the new address, then the code; the server signs out every other device.
+export const useSendEmailChangeCode = () =>
+  useMutation({ mutationFn: async (email: string) => unwrap(await a['email-change'].start.$post({ json: { email } })) })
+export function useChangeEmail() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async (json: { email: string; code: string }) => unwrap(await a['email-change'].$post({ json })),
+    onSuccess: (me) => qc.setQueryData(['auth', 'me'], me),
+  })
+}
+
 export const useLogoutOthers = () => useMutation({ mutationFn: async () => unwrap(await a['logout-others'].$post()) })
 
 /** Ends the session on the server and forgets it here; the caller then goes to /accedi. */

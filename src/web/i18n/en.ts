@@ -106,6 +106,7 @@ export const en: Messages = {
       too_many_attempts: 'Too many attempts: try again in fifteen minutes',
       invite_invalid: 'Invalid invite: it has already been used or has expired',
       email_taken: 'An account with this email already exists',
+      email_same: 'That is already your email',
       already_set_up: 'The main account already exists: sign in',
       forbidden: 'You are not allowed to do this',
       code_invalid: 'Wrong or expired code: check the most recent email, or ask for a new one',
@@ -228,6 +229,10 @@ export const en: Messages = {
       nutritionInsights: {
         title: 'What your diary says',
         body: 'History shows weekends, meals off plan and protein; Progress what you really burn.',
+      },
+      changeEmail: {
+        title: 'Change email',
+        body: 'In Settings → Account tap your email to use another one: you confirm it with a code.',
       },
     },
   },

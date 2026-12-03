@@ -67,6 +67,17 @@ export const shell: typeof It = {
       askMessage: 'You stay signed in only here.',
       confirm: 'Sign out others',
     },
+    changeEmail: {
+      hint: 'Tap to change it',
+      title: 'Change email',
+      body: 'Enter the new email: we send a code there to confirm it is yours. The old one gets a notice.',
+      newEmail: 'New email',
+      sendCode: 'Send me the code',
+      code: 'Code received at the new email',
+      codeSent: (email: string) => `Code sent to ${email}.`,
+      confirm: 'Confirm the new email',
+      changed: 'Email changed: other devices have been signed out',
+    },
     google: {
       link: 'Link Google',
       linked: 'Google linked',
