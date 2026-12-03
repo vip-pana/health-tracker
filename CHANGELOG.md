@@ -1,5 +1,18 @@
 # Changelog
 
+## [1.48.0](https://github.com/vip-pana/health-tracker/compare/v1.47.0...v1.48.0) (2026-12-03)
+
+
+### Features
+
+* change the account email from Settings ([#147](https://github.com/vip-pana/health-tracker/issues/147)) ([d3af9e4](https://github.com/vip-pana/health-tracker/commit/d3af9e4ff46295c62910e58578b044dec8c10e42))
+* devices list, new sign-in email and a blocking CSP ([#148](https://github.com/vip-pana/health-tracker/issues/148)) ([3de7e55](https://github.com/vip-pana/health-tracker/commit/3de7e550e8a8c5286cdd7eb885c27d9df9f8d0db))
+
+
+### Bug Fixes
+
+* bigger body figures on the session's muscle view ([#145](https://github.com/vip-pana/health-tracker/issues/145)) ([27b29d8](https://github.com/vip-pana/health-tracker/commit/27b29d81e78be25b5e432b033d50fe1b76c33b3b))
+
 ## [1.47.0](https://github.com/vip-pana/health-tracker/compare/v1.46.0...v1.47.0) (2026-12-03)
 
 
