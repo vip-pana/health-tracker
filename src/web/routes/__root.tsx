@@ -113,18 +113,30 @@ function AppLayout() {
       */}
       <header className="sticky top-0 z-20 bg-white area-glow [mask-image:linear-gradient(to_bottom,#000_calc(100%-0.75rem),transparent)] px-3 pt-[max(0.75rem,env(safe-area-inset-top))] pb-3 [view-transition-name:app-header]">
         <div className="flex items-center gap-2">
-          <div className="flex flex-1 rounded-full p-1 glass">
+          <div className="relative flex flex-1 rounded-full p-1 glass">
+            {/*
+              One highlight that slides to the area's tab and takes its color (the accent changes with
+              data-section on the root). The header shows live during page transitions (styles.css), so the
+              slide is seen; tabs are equal, so a third of the inner width per step.
+            */}
+            <span
+              aria-hidden
+              className="absolute inset-y-1 left-1 w-[calc((100%-0.5rem)/3)] rounded-full bg-accent-600 transition-[translate,background-color] duration-[380ms] ease-[cubic-bezier(0.32,0.72,0,1)] motion-reduce:transition-none"
+              style={{
+                translate: `${
+                  Math.max(
+                    0,
+                    SECTIONS.findIndex((s) => s.value === section),
+                  ) * 100
+                }% 0`,
+              }}
+            />
             {SECTIONS.map(({ value, label }) => (
               <Link
                 key={value}
                 to={SECTION_HOME[value]}
-                // Each tab wears its own area's color.
-                data-section={value}
-                className={
-                  value === section
-                    ? 'hit flex-1 rounded-full bg-accent-600 py-2.5 text-center text-[11px] font-bold tracking-wide text-white uppercase'
-                    : 'hit flex-1 rounded-full py-2.5 text-center text-[11px] font-semibold tracking-wide text-neutral-600 uppercase transition active:scale-95'
-                }
+                aria-current={value === section ? 'page' : undefined}
+                className={`hit flex-1 rounded-full py-2.5 text-center text-[11px] font-bold tracking-wide uppercase transition-colors duration-300 ${value === section ? 'text-white' : 'text-neutral-600 active:scale-95'}`}
               >
                 {label}
               </Link>

@@ -499,6 +499,14 @@
 ::view-transition-new(root) {
   animation-duration: 0.18s;
 }
+/* The top bar stays live (no snapshot cross-fade) when it is there before and after, so the area tabs'
+   highlight is seen sliding to the new area (__root.tsx). Entering or leaving a full-screen page keeps the fade. */
+::view-transition-old(app-header):not(:only-child) {
+  display: none;
+}
+::view-transition-new(app-header):not(:only-child) {
+  animation: none;
+}
 html:active-view-transition-type(area-next)::view-transition-old(root) {
   animation: vt-out-left 0.22s ease-in both;
 }
