@@ -9,8 +9,10 @@ import { uid } from './auth/user'
   - The only inline script is the theme one in index.html: allowed by its SHA-256, computed at startup
     from the built page, so it stays right when the script changes.
   - Styles allow 'unsafe-inline' (style attributes); scripts never do.
-  - Starts in report-only mode: violations are only reported (to /api/csp-report, visible to the owner
-    at /api/csp-reports and in the logs). CSP_ENFORCE=1 in .env makes it block, with no new release.
+  - Blocks since 2026-12-03 (its first month was report-only). Violations are still
+    reported to /api/csp-report, visible to the owner at /api/csp-reports and in the logs. Should it
+    ever block something real, CSP_REPORT_ONLY=1 in .env turns it back to reporting only, with no new
+    release (restart the app).
 */
 export function cspPolicy(indexHtml: string) {
   const inline = [...indexHtml.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(
@@ -33,7 +35,7 @@ export function cspPolicy(indexHtml: string) {
   ].join('; ')
 }
 
-export const cspHeaderName = () => (process.env.CSP_ENFORCE === '1' ? 'Content-Security-Policy' : 'Content-Security-Policy-Report-Only')
+export const cspHeaderName = () => (process.env.CSP_REPORT_ONLY === '1' ? 'Content-Security-Policy-Report-Only' : 'Content-Security-Policy')
 
 // The last violations, deduplicated (in memory: a restart clears them).
 type Report = { directive: string; blocked: string; page: string; count: number; last: string }

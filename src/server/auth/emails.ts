@@ -1,7 +1,7 @@
 import type { Context } from 'hono'
 import { sendEmail } from '../email'
 import { locale } from '../i18n'
-import type { Locale } from '../../shared/i18n'
+import { intlTag, type Locale } from '../../shared/i18n'
 import type { EmailCode } from './accounts'
 
 /*
@@ -104,4 +104,53 @@ const CHANGED: Record<Locale, { subject: string; text: (to: string) => string[] 
 export function sendEmailChangedNotice(from: string, to: string) {
   const t = CHANGED[locale()]
   return sendEmail({ to: from, subject: t.subject, text: t.text(to).join('\n') })
+}
+
+export type SignInMethod = 'email' | 'google'
+
+const SIGNED_IN: Record<Locale, { subject: string; unknown: string; via: Record<SignInMethod, string>; text: (what: string[]) => string[] }> = {
+  it: {
+    subject: 'Nuovo accesso al tuo account NunMollapp',
+    unknown: 'Dispositivo sconosciuto',
+    via: { email: 'con il codice via email', google: 'con Google' },
+    text: (what) => [
+      'Ciao,',
+      '',
+      'qualcuno è appena entrato nel tuo account NunMollapp:',
+      '',
+      ...what.map((line) => `    ${line}`),
+      '',
+      'Se sei stato tu, non devi fare niente.',
+      '',
+      'Se non sei stato tu: apri l’app, vai in Impostazioni → Account → Dispositivi ed esci da quel dispositivo. Poi metti in sicurezza la tua email (o il tuo account Google) e scrivici a privacy@nunmollapp.com.',
+      '',
+      'NunMollapp',
+    ],
+  },
+  en: {
+    subject: 'New sign-in to your NunMollapp account',
+    unknown: 'Unknown device',
+    via: { email: 'with the emailed code', google: 'with Google' },
+    text: (what) => [
+      'Hi,',
+      '',
+      'someone just signed in to your NunMollapp account:',
+      '',
+      ...what.map((line) => `    ${line}`),
+      '',
+      'If this was you, there is nothing to do.',
+      '',
+      'If it was not: open the app, go to Settings → Account → Devices and sign that device out. Then secure your email (or your Google account) and write to privacy@nunmollapp.com.',
+      '',
+      'NunMollapp',
+    ],
+  },
+}
+
+/** To the account at every new sign-in (not at sign-up): which device, when, how. */
+export function sendNewSignInNotice(to: string, device: string | null, method: SignInMethod) {
+  const lang = locale()
+  const t = SIGNED_IN[lang]
+  const when = new Date().toLocaleString(intlTag(lang), { dateStyle: 'long', timeStyle: 'short', timeZone: 'Europe/Rome' })
+  return sendEmail({ to, subject: t.subject, text: t.text([device ?? t.unknown, when, t.via[method]]).join('\n') })
 }

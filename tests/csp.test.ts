@@ -13,12 +13,12 @@ describe('Content Security Policy', () => {
     expect(policy).toContain("frame-ancestors 'self'")
   })
 
-  test('report-only unless CSP_ENFORCE=1', () => {
-    delete process.env.CSP_ENFORCE
-    expect(cspHeaderName()).toBe('Content-Security-Policy-Report-Only')
-    process.env.CSP_ENFORCE = '1'
+  test('blocks, unless CSP_REPORT_ONLY=1', () => {
+    delete process.env.CSP_REPORT_ONLY
     expect(cspHeaderName()).toBe('Content-Security-Policy')
-    delete process.env.CSP_ENFORCE
+    process.env.CSP_REPORT_ONLY = '1'
+    expect(cspHeaderName()).toBe('Content-Security-Policy-Report-Only')
+    delete process.env.CSP_REPORT_ONLY
   })
 
   test('browsers report without a session; only the owner reads the reports', async () => {

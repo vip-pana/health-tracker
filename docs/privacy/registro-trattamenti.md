@@ -2,7 +2,7 @@
 
 Registro delle attività di trattamento (art. 30 GDPR), tenuto dal titolare. Aggiornarlo quando cambia qualcosa di sostanziale (nuovi dati, nuovi fornitori, nuove finalità) insieme all'informativa (`src/web/routes/privacy.tsx`) e a `PRIVACY_VERSION` (`src/server/auth/privacy.ts`).
 
-Ultimo aggiornamento: 30 novembre 2026.
+Ultimo aggiornamento: 3 dicembre 2026.
 
 ## Titolare
 
@@ -18,7 +18,7 @@ Progetto personale, gratuito, per persone invitate. Nessun responsabile della pr
 | Base giuridica | Art. 6.1.b (servizio richiesto). Dati sulla salute: consenso esplicito, art. 9.2.a (dato all'iscrizione, con data e versione dell'informativa in `users.consent_at` / `consent_version`). |
 | Interessati | Il titolare e le persone che invita (maggiorenni). |
 | Dati | Account (email; nessuna password dal 2026-11-04: si entra con un codice via email o con Google). Salute e corpo: sesso, data di nascita, altezza, peso, misure, livello di attività, obiettivo, preferenze ed esclusioni alimentari, esperienza, attrezzatura, infortuni, note. Diario, piani, voci aggiunte alla lista della spesa, schede, sessioni, fatica, note, chat con il coach e proposte. Schede del personal trainer importate (dal 2026-11-30) e piani alimentari del nutrizionista importati (dal 2026-12-02, stesse modalità; possono contenere il nome del nutrizionista): il testo, estratto sul dispositivo da un PDF (il file non arriva al server), incollato, oppure letto dal modello da foto/screenshot/PDF scansionati (fino a 4 immagini, inoltrate a Regolo e non salvate); il testo è salvato nella bozza (`ai_proposals.sent`) e può contenere dati di terzi (nome del trainer, della palestra). Endpoint delle notifiche push e impostazioni dei promemoria (orari, lingua). |
-| Destinatari (responsabili) | Resend, Inc. (USA) — invio delle email dell'app (codici per entrare, iscriversi, eliminare l'account): riceve indirizzo e testo; clausole contrattuali standard. Google (solo per chi sceglie "Continua con Google": verifica dell'identità, riceviamo email e identificativo dell'account, tabella `user_identities`). Cloudflare, Inc. — rete, HTTPS, protezione, tunnel, DNS; backup cifrati su R2 (cifrati prima dell'invio: Cloudflare non li legge). Regolo.ai — modello AI del coach, server UE, nessuna conservazione dopo la risposta; riceve anche il testo delle schede del PT e dei piani del nutrizionista importati e, se importati da immagini, le immagini (non conservate). |
+| Destinatari (responsabili) | Resend, Inc. (USA) — invio delle email dell'app (codici per entrare, iscriversi, eliminare l'account o cambiare email; avvisi di nuovo accesso e di email cambiata): riceve indirizzo e testo; clausole contrattuali standard. Google (solo per chi sceglie "Continua con Google": verifica dell'identità, riceviamo email e identificativo dell'account, tabella `user_identities`). Cloudflare, Inc. — rete, HTTPS, protezione, tunnel, DNS; backup cifrati su R2 (cifrati prima dell'invio: Cloudflare non li legge). Regolo.ai — modello AI del coach, server UE, nessuna conservazione dopo la risposta; riceve anche il testo delle schede del PT e dei piani del nutrizionista importati e, se importati da immagini, le immagini (non conservate). |
 | Trasferimenti extra-UE | Cloudflare (USA): EU-US Data Privacy Framework e clausole contrattuali standard (DPA incluso nei termini Cloudflare). |
 | Conservazione | Finché l'account esiste. Eliminazione: subito dal database; dai backup entro 30 giorni (R2 30 giorni, locali 14). Sessioni: 180 giorni dall'ultimo uso. |
 | Dove | Server domestico del titolare in Italia (`victus`, Docker), raggiungibile tramite Cloudflare Tunnel; amministrazione solo via Tailscale. Sul dispositivo dell'utente (dal 2026-11-16): una copia dei dati di allenamento, profilo e account e le modifiche all'allenamento non ancora inviate, per usare l'app senza connessione; la copia si cancella all'uscita dall'account. |
@@ -27,13 +27,13 @@ Progetto personale, gratuito, per persone invitate. Nessun responsabile della pr
 
 | Voce | Contenuto |
 |---|---|
-| Finalità | Limitare gli accessi abusivi, proteggere il servizio. |
+| Finalità | Limitare gli accessi abusivi, proteggere il servizio, far vedere all'utente dove è connesso e avvisarlo dei nuovi accessi. |
 | Base giuridica | Legittimo interesse, art. 6.1.f. |
-| Dati | Indirizzo IP (da `CF-Connecting-IP`) ed email tentata, solo in memoria per 15 minuti. |
+| Dati | Indirizzo IP (da `CF-Connecting-IP`) ed email tentata, solo in memoria per 15 minuti. Per ogni sessione (dal 2026-12-03): tipo di dispositivo e browser ricavato dallo User-Agent (`sessions.device`, es. "iPhone · Safari"; l'intestazione non è salvata), data di accesso e ultimo uso; si cancella con la sessione (180 giorni dall'ultimo uso, o quando l'utente esce). A ogni nuovo accesso (non all'iscrizione) un'email all'account con dispositivo, ora e metodo (via Resend). |
 
 ## Misure di sicurezza (art. 32)
 
-HTTPS ovunque (HSTS, TLS ≥ 1.2); nessuna password (codici via email da 6 cifre, 10 minuti, 5 tentativi); token di sessione, codici d'invito e codici via email salvati solo come SHA-256; ogni query filtra per utente (test `tests/isolation.test.ts`); iscrizione solo su invito; limiti ai tentativi (per indirizzo, per email+indirizzo, regola di rate limiting Cloudflare su `/api/auth/`); nessuna porta aperta sul router (tunnel in uscita); backup notturni cifrati (chiave nel password manager); segreti solo nel `.env` di victus.
+HTTPS ovunque (HSTS, TLS ≥ 1.2); nessuna password (codici via email da 6 cifre, 10 minuti, 5 tentativi); token di sessione, codici d'invito e codici via email salvati solo come SHA-256; ogni query filtra per utente (test `tests/isolation.test.ts`); iscrizione solo su invito; limiti ai tentativi (per indirizzo, per email+indirizzo, regola di rate limiting Cloudflare su `/api/auth/`); nessuna porta aperta sul router (tunnel in uscita); backup notturni cifrati (chiave nel password manager); segreti solo nel `.env` di victus; Content Security Policy bloccante sulle pagine (dal 2026-12-03: solo script del sito, così un XSS non legge il token); elenco dei dispositivi connessi con uscita da ciascuno (Impostazioni → Account → Dispositivi) ed email a ogni nuovo accesso.
 
 ## Diritti degli interessati
 

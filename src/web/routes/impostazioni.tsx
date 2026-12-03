@@ -8,12 +8,14 @@ import {
   useChangeEmail,
   useCreateInvite,
   useDeleteAccount,
+  useEndSession,
   useGoogleLink,
   useInvites,
   useLogoutOthers,
   useMe,
   useSendDeleteCode,
   useSendEmailChangeCode,
+  useSessions,
 } from '@/web/lib/auth'
 import { looksLikeEmail } from '@/web/components/AuthForm'
 import { GoogleButton } from '@/web/components/GoogleButton'
@@ -302,18 +304,85 @@ async function forceUpdate() {
   }
 }
 
-// Sign out every device but this one (a lost phone, a shared computer).
-function LogoutOthersRow() {
-  const logoutOthers = useLogoutOthers()
-  const l = s.logoutOthers
-  const note = logoutOthers.data ? (logoutOthers.data.ended ? l.ended(logoutOthers.data.ended) : l.none) : null
+/*
+  "Dispositivi": where the account is signed in (this device first), each with when it was last used;
+  any other one signs out with a tap (a lost phone, a shared computer), or all of them at once. Every new
+  sign-in also sends an email, which points here.
+*/
+function DevicesRow() {
+  const [open, setOpen] = useState(false)
+  const sessions = useSessions()
+  const d = s.devices
   return (
-    <ButtonRow
-      label={l.label}
-      hint={note ?? logoutOthers.error?.message}
-      disabled={logoutOthers.isPending}
-      onClick={() => ask(l.ask, { message: l.askMessage, confirmLabel: l.confirm, danger: false }).then((ok) => ok && logoutOthers.mutate())}
-    />
+    <>
+      <ButtonRow label={d.label} hint={sessions.data ? d.hint(sessions.data.length) : '…'} onClick={() => setOpen(true)} />
+      {open && <DevicesSheet onClose={() => setOpen(false)} />}
+    </>
+  )
+}
+
+// "Usato oggi / ieri / il 3 dic": lastUsedAt moves at most once a day, so the day is all it can tell.
+function usedWhen(iso: string) {
+  const day = new Date(iso).toDateString()
+  if (day === new Date().toDateString()) return s.devices.usedToday
+  if (day === new Date(Date.now() - 86_400_000).toDateString()) return s.devices.usedYesterday
+  return s.devices.usedOn(shortDay(iso))
+}
+
+const shortDay = (iso: string) => new Date(iso).toLocaleDateString(intl, { day: 'numeric', month: 'short' })
+
+function DevicesSheet({ onClose }: { onClose: () => void }) {
+  const sessions = useSessions()
+  const end = useEndSession()
+  const others = useLogoutOthers()
+  const d = s.devices
+  const list = sessions.data ?? []
+  const error = (end.error ?? others.error ?? sessions.error)?.message
+  return (
+    <Sheet title={d.title} onClose={onClose}>
+      <div className="space-y-4">
+        <p className="text-sm text-neutral-700">{d.body}</p>
+        {sessions.isPending ? (
+          <SkeletonGroup className="space-y-2 rounded-3xl bg-neutral-50 px-4 py-3">
+            <Skeleton className="h-4 w-40" />
+            <Skeleton className="h-3 w-56 max-w-full" />
+          </SkeletonGroup>
+        ) : (
+          <ul className="divide-y divide-neutral-200 rounded-3xl bg-neutral-50 px-4">
+            {list.map((session) => (
+              <li key={session.id} className="flex items-center gap-3 py-2.5">
+                <Text
+                  label={session.device ?? d.unknown}
+                  hint={`${session.current ? d.thisDevice : usedWhen(session.lastUsedAt)} · ${d.since(shortDay(session.createdAt))}`}
+                />
+                {!session.current && (
+                  <button
+                    type="button"
+                    disabled={end.isPending}
+                    onClick={() => end.mutate(session.id)}
+                    className="hit shrink-0 rounded-full bg-neutral-100 px-3 py-2 text-[11px] font-bold tracking-wide text-red-600 uppercase transition active:scale-95"
+                  >
+                    {d.signOut}
+                  </button>
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
+        {error && <p className="text-sm text-red-600">{error}</p>}
+        {list.filter((x) => !x.current).length > 1 && (
+          <Button
+            type="button"
+            variant="secondary"
+            disabled={others.isPending}
+            onClick={() => ask(d.ask, { message: d.askMessage, confirmLabel: d.logoutOthers, danger: false }).then((ok) => ok && others.mutate())}
+            className="w-full"
+          >
+            {d.logoutOthers}
+          </Button>
+        )}
+      </div>
+    </Sheet>
   )
 }
 
@@ -572,7 +641,7 @@ function AccountGroup() {
           </li>
         )}
         {me && <GoogleRow google={me.google} />}
-        <LogoutOthersRow />
+        <DevicesRow />
       </Card>
       {me?.isAdmin && (
         <Card title={c.invites}>

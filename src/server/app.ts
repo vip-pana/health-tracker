@@ -67,7 +67,7 @@ const api = new Hono()
   // as that user (see auth/user.ts).
   .use(async (c, next) => {
     const token = c.req.header('authorization')?.match(/^Bearer (.+)$/)?.[1]
-    const userId = token ? userForToken(token) : null
+    const userId = token ? userForToken(token, c.req.header('user-agent')) : null
     if (!userId) return c.json({ error: 'unauthorized' }, 401)
     return asUser(userId, next)
   })
@@ -85,8 +85,8 @@ const api = new Hono()
   .route('/shopping', shoppingRoutes)
 
 // Every response, pages included (index.ts serves them on this same app): no framing by other sites,
-// HTTPS only from the first visit on (HSTS), no MIME sniffing, no referrer to other sites. No CSP: the
-// theme script in index.html is inline.
+// HTTPS only from the first visit on (HSTS), no MIME sniffing, no referrer to other sites. The Content
+// Security Policy is not set here: index.ts adds it to the pages only (see csp.ts).
 export const app = new Hono().use(secureHeaders({ contentSecurityPolicy: undefined, crossOriginEmbedderPolicy: false })).route('/api', api)
 
 // Imported by the web client for end-to-end types (Hono RPC).

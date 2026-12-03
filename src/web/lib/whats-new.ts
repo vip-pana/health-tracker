@@ -23,6 +23,7 @@ export const NEWS: { id: NewsId; to?: '/impostazioni' }[] = [
   { id: 'nutritionInsights' },
   { id: 'dietitianPlan' },
   { id: 'changeEmail' },
+  { id: 'devices' },
   { id: 'glass' },
   { id: 'andamento' },
 ]
