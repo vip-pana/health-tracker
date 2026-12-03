@@ -8,8 +8,8 @@ import { Sheet } from '@/web/components/Sheet'
 import { webAppUrl } from '@/web/lib/api'
 import { saveFile, shareText } from '@/web/lib/share'
 import { useState, type ReactNode } from 'react'
-import { Screen } from '@/web/components/Pager'
-import { Button, Segmented } from '@/web/components/ui'
+import { Button, PillSelect, Skeleton, SkeletonGroup } from '@/web/components/ui'
+import { IconBell, IconDumbbell, IconSettings, IconTheme } from '@/web/components/icons'
 import { hapticsOn, setHaptics } from '@/web/lib/haptics'
 import { isMuted, setMuted } from '@/web/lib/sound'
 import { holdOverrun, setHoldOverrun } from '@/web/lib/workout-prefs'
@@ -42,75 +42,95 @@ export const Route = createFileRoute('/impostazioni')({
 })
 
 const s = t.shell.settings
+const c = s.cards
 
 /*
-  Like a phone's settings: a short list of groups (Aspetto, Allenamento, Promemoria, Account, App),
-  each with a line saying what is set; a tap opens that group on its own page. Reached from "Opzioni".
+  Like a phone's settings, in the look of Schede and Piani: the account as a card on top, then one row
+  per group (Aspetto, Allenamento, Promemoria, Altro) with what is set now; a tap opens that group on its
+  own page, made of cards with a small title each. Reached from "Opzioni".
 */
 function Settings() {
   const { s: section } = Route.useSearch()
   if (!section) return <SettingsList />
   const titles: Record<Section, string> = { aspetto: s.appearance, allenamento: s.training, promemoria: t.reminders.title, account: s.account, app: s.other }
   return (
-    <Screen
-      title={titles[section]}
-      action={
-        <Link to="/impostazioni" className="shrink-0 rounded-full bg-neutral-100 px-4 py-2 text-xs font-bold tracking-wide uppercase">
-          {s.back}
-        </Link>
-      }
-    >
-      {/* The group runs down under the bottom bar (main's pb-28), so it scrolls behind it instead of stopping at a black strip. */}
-      <div className="-mb-28 no-scrollbar min-h-0 flex-1 overflow-y-auto pb-[calc(7rem+env(safe-area-inset-bottom))]">
-        {section === 'aspetto' && <AppearanceGroup />}
-        {section === 'allenamento' && <TrainingGroup />}
-        {section === 'promemoria' && <RemindersGroup />}
-        {section === 'account' && <AccountGroup />}
-        {section === 'app' && <AppGroup />}
-      </div>
-    </Screen>
+    <section className="flex flex-col gap-3">
+      <h1 className="truncate">{titles[section]}</h1>
+      {/* Back as on a program's page: a small link under the title (the phone's back gesture works too). */}
+      <Link to="/impostazioni" className="hit -mt-1 self-start text-[11px] font-bold tracking-wider text-neutral-500 uppercase">
+        {s.back}
+      </Link>
+      {section === 'aspetto' && <AppearanceGroup />}
+      {section === 'allenamento' && <TrainingGroup />}
+      {section === 'promemoria' && <RemindersGroup />}
+      {section === 'account' && <AccountGroup />}
+      {section === 'app' && <AppGroup />}
+    </section>
   )
 }
 
-// The list of groups, each with what is set now (theme and language, reminders on, the account's email).
+// The groups, each with what is set now (theme and language, reminders on).
 function SettingsList() {
-  const me = useMe()
   const reminders = useReminders()
   const on = reminders.data ? REMINDER_KINDS.filter((k) => reminders.data.config[k].on).length : null
-  const rows: { section: Section; title: string; detail: string }[] = [
-    { section: 'aspetto', title: s.appearance, detail: `${s.themes[themeMode()]} · ${t.settings.languages[languageMode()]}` },
-    { section: 'allenamento', title: s.training, detail: s.trainingDetail },
-    { section: 'promemoria', title: t.reminders.title, detail: on === null ? '…' : s.remindersOn(on) },
-    { section: 'account', title: s.account, detail: me.data?.email ?? '…' },
-    { section: 'app', title: s.other, detail: s.otherDetail },
+  const rows: { section: Section; title: string; detail: string; Icon: (p: { className?: string }) => ReactNode }[] = [
+    { section: 'aspetto', title: s.appearance, detail: `${s.themes[themeMode()]} · ${t.settings.languages[languageMode()]}`, Icon: IconTheme },
+    { section: 'allenamento', title: s.training, detail: s.trainingDetail, Icon: IconDumbbell },
+    { section: 'promemoria', title: t.reminders.title, detail: on === null ? '…' : s.remindersOn(on), Icon: IconBell },
+    { section: 'app', title: s.other, detail: s.otherDetail, Icon: IconSettings },
   ]
   return (
-    <Screen title={s.title}>
-      <ul className="divide-y divide-neutral-200 rounded-3xl bg-neutral-50 px-4">
-        {rows.map((r) => (
-          <li key={r.section}>
-            <Link to="/impostazioni" search={{ s: r.section }} className="flex items-center gap-3 py-3.5 transition active:opacity-60">
-              <span className="min-w-0 flex-1">
-                <span className="block font-semibold">{r.title}</span>
-                <span className="block truncate text-xs text-neutral-500">{r.detail}</span>
+    <section className="space-y-3">
+      <h1>{s.title}</h1>
+      <AccountCard />
+      <ul className="space-y-2">
+        {rows.map(({ section, title, detail, Icon }) => (
+          <li key={section}>
+            <Link
+              to="/impostazioni"
+              search={{ s: section }}
+              className="flex items-center gap-3 rounded-2xl bg-neutral-50 px-3.5 py-3 transition-transform duration-100 active:scale-[0.98]"
+            >
+              <span className="grid size-10 shrink-0 place-items-center rounded-2xl bg-neutral-100 text-neutral-700">
+                <Icon className="size-5" />
               </span>
-              <svg
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2.5"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                aria-hidden
-                className="size-5 shrink-0 text-neutral-400"
-              >
-                <path d="m9 6 6 6-6 6" />
-              </svg>
+              <span className="min-w-0 flex-1">
+                <span className="block font-display text-xl leading-none font-extrabold uppercase">{title}</span>
+                <span className="mt-1 block truncate text-xs text-neutral-500">{detail}</span>
+              </span>
+              <Chevron />
             </Link>
           </li>
         ))}
       </ul>
-    </Screen>
+    </section>
+  )
+}
+
+// Who is signed in, as the big card on Schede and Piani: a tap opens the account's page.
+function AccountCard() {
+  const { data: me } = useMe()
+  return (
+    <Link to="/impostazioni" search={{ s: 'account' }} className="block space-y-3 rounded-3xl bg-neutral-50 p-5 transition active:opacity-80">
+      <p className="text-[11px] font-bold tracking-wider text-accent-600 uppercase">{s.account}</p>
+      <div className="flex items-center gap-3">
+        <span className="grid size-12 shrink-0 place-items-center rounded-full bg-accent-100 font-display text-2xl font-extrabold text-accent-700 uppercase">
+          {me?.email.charAt(0)}
+        </span>
+        {me ? (
+          <span className="min-w-0 flex-1">
+            <span className="block truncate text-base font-semibold text-neutral-900">{me.email}</span>
+            <span className="block text-xs text-neutral-500">{me.google ? s.google.linked : s.emailOnly}</span>
+          </span>
+        ) : (
+          <SkeletonGroup className="min-w-0 flex-1 space-y-2">
+            <Skeleton className="h-4 w-44 max-w-full" />
+            <Skeleton className="h-3 w-32" />
+          </SkeletonGroup>
+        )}
+      </div>
+      <p className="text-xs font-semibold text-neutral-700">{s.manage} ›</p>
+    </Link>
   )
 }
 
@@ -118,26 +138,32 @@ function AppearanceGroup() {
   const [theme, setTheme] = useState<ThemeMode>(themeMode)
   const [language, setLanguage] = useState<LanguageMode>(languageMode)
   return (
-    <Group>
-      <p className="text-xs font-semibold text-neutral-500">{s.theme}</p>
-      <Segmented
-        value={theme}
-        options={(['dark', 'light', 'auto'] as const).map((value) => ({ value, label: s.themes[value] }))}
-        onChange={(v) => {
-          setTheme(v)
-          setThemeMode(v)
-        }}
-      />
-      <p className="pt-2 text-xs font-semibold text-neutral-500">{t.settings.language}</p>
-      <Segmented
-        value={language}
-        options={(['it', 'en', 'auto'] as const).map((value) => ({ value, label: t.settings.languages[value] }))}
-        onChange={(v) => {
-          setLanguage(v)
-          setLanguageMode(v)
-        }}
-      />
-    </Group>
+    <Card>
+      <li className="flex items-center gap-3 py-2.5">
+        <Text label={s.theme} />
+        <PillSelect
+          label={s.theme}
+          value={theme}
+          options={(['dark', 'light', 'auto'] as const).map((value) => ({ value, label: s.themes[value] }))}
+          onChange={(v) => {
+            setTheme(v)
+            setThemeMode(v)
+          }}
+        />
+      </li>
+      <li className="flex items-center gap-3 py-2.5">
+        <Text label={t.settings.language} />
+        <PillSelect
+          label={t.settings.language}
+          value={language}
+          options={(['it', 'en', 'auto'] as const).map((value) => ({ value, label: t.settings.languages[value] }))}
+          onChange={(v) => {
+            setLanguage(v)
+            setLanguageMode(v)
+          }}
+        />
+      </li>
+    </Card>
   )
 }
 
@@ -148,55 +174,59 @@ function TrainingGroup() {
   const [push, setPushState] = useState(pushEnabled)
   const [pushNote, setPushNote] = useState('')
   return (
-    <Group>
-      <Toggle
-        label={s.sound.label}
-        hint={s.sound.hint}
-        on={sound}
-        onChange={(v) => {
-          setSound(v)
-          setMuted(!v)
-        }}
-      />
-      <Toggle
-        label={s.haptics.label}
-        hint={s.haptics.hint}
-        on={haptics}
-        onChange={(v) => {
-          setHapticsState(v)
-          setHaptics(v)
-        }}
-      />
-      <Toggle
-        label={s.restPush.label}
-        hint={pushNote || (pushSupported() ? s.restPush.hint : s.restPush.homeOnly)}
-        on={push}
-        onChange={(v) => {
-          if (!v) {
-            disablePush()
-            setPushState(false)
-            return
-          }
-          setPushNote('…')
-          enablePush()
-            .then(async (r) => {
-              setPushState(r === 'ok')
-              if (r === 'ok') await testPush()
-              setPushNote(r === 'ok' ? s.restPush.on : r === 'denied' ? s.restPush.denied : s.restPush.addToHome)
-            })
-            .catch(() => setPushNote(s.restPush.failed))
-        }}
-      />
-      <Toggle
-        label={s.overrun.label}
-        hint={overrun ? s.overrun.on : s.overrun.off}
-        on={overrun}
-        onChange={(v) => {
-          setOverrunState(v)
-          setHoldOverrun(v)
-        }}
-      />
-    </Group>
+    <>
+      <Card title={c.timers}>
+        <Toggle
+          label={s.sound.label}
+          hint={s.sound.hint}
+          on={sound}
+          onChange={(v) => {
+            setSound(v)
+            setMuted(!v)
+          }}
+        />
+        <Toggle
+          label={s.haptics.label}
+          hint={s.haptics.hint}
+          on={haptics}
+          onChange={(v) => {
+            setHapticsState(v)
+            setHaptics(v)
+          }}
+        />
+        <Toggle
+          label={s.overrun.label}
+          hint={overrun ? s.overrun.on : s.overrun.off}
+          on={overrun}
+          onChange={(v) => {
+            setOverrunState(v)
+            setHoldOverrun(v)
+          }}
+        />
+      </Card>
+      <Card title={c.notifications}>
+        <Toggle
+          label={s.restPush.label}
+          hint={pushNote || (pushSupported() ? s.restPush.hint : s.restPush.homeOnly)}
+          on={push}
+          onChange={(v) => {
+            if (!v) {
+              disablePush()
+              setPushState(false)
+              return
+            }
+            setPushNote('…')
+            enablePush()
+              .then(async (r) => {
+                setPushState(r === 'ok')
+                if (r === 'ok') await testPush()
+                setPushNote(r === 'ok' ? s.restPush.on : r === 'denied' ? s.restPush.denied : s.restPush.addToHome)
+              })
+              .catch(() => setPushNote(s.restPush.failed))
+          }}
+        />
+      </Card>
+    </>
   )
 }
 
@@ -204,38 +234,41 @@ function TrainingGroup() {
 function AppGroup() {
   const [updating, setUpdating] = useState(false)
   return (
-    <Group>
-      <Row to="/profilo/modifica" label={s.editProfile} />
-      <Row to="/benvenuto" label={s.redoSetup} />
-      {!isInstalled() && <InstallRow />}
-      {/* Also in the iOS app: it loads its pages from the server, so reloading picks up a new release. */}
-      <button
-        type="button"
-        disabled={updating}
-        onClick={() => {
-          setUpdating(true)
-          void forceUpdate()
-        }}
-        className="-mx-2 flex w-[calc(100%+1rem)] items-center justify-between rounded-xl px-2 py-1.5 text-left text-sm transition active:scale-[0.98] active:bg-neutral-100 disabled:opacity-100"
-      >
-        <span className={updating ? 'block font-semibold text-accent-700' : 'block font-semibold'}>{updating ? s.updating : s.update}</span>
-        {/* Spins while the cache is dropped and the new version loads. */}
-        <svg
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth={2}
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          aria-hidden
-          className={updating ? 'size-5 animate-spin text-accent-600' : 'size-5 text-neutral-400'}
-        >
-          <path d="M21 12a9 9 0 1 1-2.64-6.36" />
-          <path d="M21 3v6h-6" />
-        </svg>
-      </button>
-      <p className="text-[11px] text-neutral-500">{s.version(new Date(__BUILD_TIME__).toLocaleString(intl, { dateStyle: 'short', timeStyle: 'short' }))}</p>
-    </Group>
+    <>
+      <Card title={c.profile}>
+        <LinkRow to="/profilo/modifica" label={s.editProfile} />
+        <LinkRow to="/benvenuto" label={s.redoSetup} />
+      </Card>
+      <Card title={c.app}>
+        {!isInstalled() && <InstallRow />}
+        {/* Also in the iOS app: it loads its pages from the server, so reloading picks up a new release. */}
+        <ButtonRow
+          label={updating ? s.updating : s.update}
+          hint={s.version(new Date(__BUILD_TIME__).toLocaleString(intl, { dateStyle: 'short', timeStyle: 'short' }))}
+          disabled={updating}
+          onClick={() => {
+            setUpdating(true)
+            void forceUpdate()
+          }}
+          trailing={
+            // Spins while the cache is dropped and the new version loads.
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth={2}
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden
+              className={updating ? 'size-5 shrink-0 animate-spin text-accent-600' : 'size-5 shrink-0 text-neutral-400'}
+            >
+              <path d="M21 12a9 9 0 1 1-2.64-6.36" />
+              <path d="M21 3v6h-6" />
+            </svg>
+          }
+        />
+      </Card>
+    </>
   )
 }
 
@@ -262,18 +295,12 @@ function LogoutOthersRow() {
   const l = s.logoutOthers
   const note = logoutOthers.data ? (logoutOthers.data.ended ? l.ended(logoutOthers.data.ended) : l.none) : null
   return (
-    <button
-      type="button"
+    <ButtonRow
+      label={l.label}
+      hint={note ?? logoutOthers.error?.message}
       disabled={logoutOthers.isPending}
       onClick={() => ask(l.ask, { message: l.askMessage, confirmLabel: l.confirm, danger: false }).then((ok) => ok && logoutOthers.mutate())}
-      className="flex w-full items-center justify-between py-1.5 text-left text-sm font-semibold"
-    >
-      <span>
-        {l.label}
-        {(note ?? logoutOthers.error?.message) && <span className="block text-[11px] font-normal text-neutral-500">{note ?? logoutOthers.error?.message}</span>}
-      </span>
-      <span className="text-neutral-400">›</span>
-    </button>
+    />
   )
 }
 
@@ -283,26 +310,19 @@ function GoogleRow({ google }: { google: string | null }) {
   const error = (link.error ?? unlink.error)?.message
   if (!google)
     return (
-      <div className="py-1">
+      <li className="py-2.5">
         <GoogleButton purpose={{ kind: 'link' }} label={s.google.link} onToken={(token) => link.mutate(token)} />
         {error && <p className="pt-1 text-xs text-red-600">{error}</p>}
-      </div>
+      </li>
     )
   return (
-    <div className="flex items-center justify-between gap-3 py-1.5 text-sm">
-      <span className="min-w-0">
-        <span className="block font-semibold">{s.google.linked}</span>
-        <span className="block truncate text-[11px] text-neutral-500">{error ?? google}</span>
-      </span>
-      <button
-        type="button"
-        disabled={unlink.isPending}
-        onClick={() => ask(s.google.ask, { message: s.google.askMessage, confirmLabel: s.google.unlink }).then((ok) => ok && unlink.mutate())}
-        className="shrink-0 text-xs font-semibold text-neutral-500"
-      >
-        {s.google.unlink}
-      </button>
-    </div>
+    <ButtonRow
+      label={s.google.linked}
+      hint={error ?? google}
+      disabled={unlink.isPending}
+      onClick={() => ask(s.google.ask, { message: s.google.askMessage, confirmLabel: s.google.unlink }).then((ok) => ok && unlink.mutate())}
+      trailing={<Pill>{s.google.unlink}</Pill>}
+    />
   )
 }
 
@@ -317,20 +337,17 @@ function ExportRow() {
       .catch(() => setState('error'))
   }
   return (
-    <button type="button" disabled={state === 'busy'} onClick={run} className="flex w-full items-center justify-between py-1.5 text-left text-sm font-semibold">
-      <span>
-        {s.export.label}
-        <span className="block text-[11px] font-normal text-neutral-500">
-          {state === 'busy' ? s.export.busy : state === 'error' ? s.export.failed : s.export.hint}
-        </span>
-      </span>
-      <span className="text-neutral-400">›</span>
-    </button>
+    <ButtonRow
+      label={s.export.label}
+      hint={state === 'busy' ? s.export.busy : state === 'error' ? s.export.failed : s.export.hint}
+      disabled={state === 'busy'}
+      onClick={run}
+    />
   )
 }
 
 // GDPR erasure (and withdrawing consent): the account and all its data, after a code sent by email. Not for the owner.
-function DeleteAccountRow({ owner }: { owner: boolean }) {
+function DeleteAccount({ owner }: { owner: boolean }) {
   const navigate = useNavigate()
   const qc = useQueryClient()
   const [open, setOpen] = useState(false)
@@ -338,10 +355,10 @@ function DeleteAccountRow({ owner }: { owner: boolean }) {
   const sendCode = useSendDeleteCode()
   const del = useDeleteAccount()
   const d = s.deleteAccount
-  if (owner) return <p className="py-1.5 text-[11px] text-neutral-500">{d.owner}</p>
+  if (owner) return <p className="px-4 text-center text-[11px] text-neutral-500">{d.owner}</p>
   return (
     <>
-      <button type="button" onClick={() => setOpen(true)} className="py-1.5 text-left text-sm font-semibold text-red-600">
+      <button type="button" onClick={() => setOpen(true)} className="hit mx-auto block py-1 text-xs font-semibold text-red-600">
         {d.row}
       </button>
       {open && (
@@ -382,17 +399,13 @@ function DeleteAccountRow({ owner }: { owner: boolean }) {
   )
 }
 
-// Who is signed in, invites (owner only) and sign-out.
-function AccountGroup() {
-  const navigate = useNavigate()
-  const qc = useQueryClient()
-  const me = useMe()
-  const invites = useInvites(!!me.data?.isAdmin)
+// Owner only: a one-time sign-up link, shared (or copied), with how many joined and how many are still open.
+function InviteRow() {
+  const invites = useInvites(true)
   const create = useCreateInvite()
   const [note, setNote] = useState('')
   const open = invites.data?.filter((i) => !i.usedBy && new Date(i.expiresAt) > new Date()).length ?? 0
   const joined = invites.data?.filter((i) => i.usedBy).length ?? 0
-
   const invite = () =>
     create.mutate(undefined, {
       onSuccess: async ({ code }) => {
@@ -402,31 +415,45 @@ function AccountGroup() {
       },
       onError: (e) => setNote(e.message),
     })
-
   return (
-    <Group>
-      <p className="truncate py-1 text-sm text-neutral-600">{me.data?.email ?? '…'}</p>
-      {me.data && <GoogleRow google={me.data.google} />}
-      {me.data?.isAdmin && (
-        <button
-          type="button"
-          disabled={create.isPending}
-          onClick={invite}
-          className="flex w-full items-center justify-between py-1.5 text-left text-sm font-semibold"
-        >
-          <span>
-            {create.isPending ? s.invite.creating : s.invite.label}
-            <span className="block text-[11px] font-normal text-neutral-500">{note || (joined || open ? s.invite.counts(joined, open) : s.invite.hint)}</span>
-          </span>
-          <span className="text-neutral-400">›</span>
-        </button>
+    <ButtonRow
+      label={create.isPending ? s.invite.creating : s.invite.label}
+      hint={note || (joined || open ? s.invite.counts(joined, open) : s.invite.hint)}
+      disabled={create.isPending}
+      onClick={invite}
+      trailing={<Pill>{s.invite.action}</Pill>}
+    />
+  )
+}
+
+// Sign-in (email, Google, other devices), invites (owner only), your data, then sign-out and deletion.
+function AccountGroup() {
+  const navigate = useNavigate()
+  const qc = useQueryClient()
+  const { data: me } = useMe()
+  return (
+    <>
+      <Card title={c.signIn}>
+        <li className="py-2.5">
+          <Text label={me?.email ?? '…'} />
+        </li>
+        {me && <GoogleRow google={me.google} />}
+        <LogoutOthersRow />
+      </Card>
+      {me?.isAdmin && (
+        <Card title={c.invites}>
+          <InviteRow />
+        </Card>
       )}
-      <LogoutOthersRow />
-      <ExportRow />
-      <Link to="/privacy" className="flex items-center justify-between py-1.5 text-sm font-semibold">
-        {s.privacy}
-        <span className="text-neutral-400">›</span>
-      </Link>
+      <Card title={c.data}>
+        <ExportRow />
+        <li>
+          <Link to="/privacy" className={rowClass}>
+            <Text label={s.privacy} />
+            <Chevron />
+          </Link>
+        </li>
+      </Card>
       <button
         type="button"
         onClick={() =>
@@ -437,35 +464,101 @@ function AccountGroup() {
             navigate({ to: '/accedi' })
           })
         }
-        className="py-1.5 text-left text-sm font-semibold text-red-600"
+        className="hit w-full rounded-full bg-neutral-100 py-3 text-xs font-bold tracking-wide text-red-600 uppercase transition active:scale-[0.98]"
       >
         {s.logout.label}
       </button>
-      {me.data && <DeleteAccountRow owner={me.data.isAdmin} />}
-    </Group>
+      {me && <DeleteAccount owner={me.isAdmin} />}
+    </>
   )
 }
 
-// One settings page's card (its title is the page's).
-function Group({ children }: { children: ReactNode }) {
-  return <div className="space-y-2 rounded-3xl bg-neutral-50 px-4 py-3">{children}</div>
+// One card of a group's page: a small title, then rows split by lines (as "Altre schede").
+function Card({ title, note, children }: { title?: string; note?: string; children: ReactNode }) {
+  return (
+    <div className="rounded-3xl bg-neutral-50 px-4 py-3">
+      {title && <p className="text-[11px] font-bold tracking-wider text-accent-600 uppercase">{title}</p>}
+      {note && <p className="pt-1 text-xs text-neutral-500">{note}</p>}
+      <ul className="divide-y divide-neutral-200">{children}</ul>
+    </div>
+  )
+}
+
+const rowClass = 'flex w-full items-center gap-3 py-2.5 text-left transition active:opacity-60 disabled:opacity-100'
+
+function Text({ label, hint }: { label: string; hint?: string }) {
+  return (
+    <span className="min-w-0 flex-1">
+      <span className="block truncate text-sm font-semibold text-neutral-900">{label}</span>
+      {hint && <span className="block text-xs text-neutral-500">{hint}</span>}
+    </span>
+  )
+}
+
+function ButtonRow({
+  label,
+  hint,
+  disabled,
+  onClick,
+  trailing = <Chevron />,
+}: {
+  label: string
+  hint?: string
+  disabled?: boolean
+  onClick: () => void
+  trailing?: ReactNode
+}) {
+  return (
+    <li>
+      <button type="button" disabled={disabled} onClick={onClick} className={rowClass}>
+        <Text label={label} hint={hint} />
+        {trailing}
+      </button>
+    </li>
+  )
+}
+
+function LinkRow({ to, label }: { to: '/profilo/modifica' | '/benvenuto'; label: string }) {
+  return (
+    <li>
+      <Link to={to} className={rowClass}>
+        <Text label={label} />
+        <Chevron />
+      </Link>
+    </li>
+  )
+}
+
+// A small grey pill on the right of a row ("Invita", "Scollega"), like "Attiva" on Schede.
+function Pill({ children }: { children: ReactNode }) {
+  return <span className="shrink-0 rounded-full bg-neutral-100 px-3 py-2 text-[11px] font-bold tracking-wide text-neutral-900 uppercase">{children}</span>
+}
+
+function Chevron() {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2.5"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden
+      className="size-5 shrink-0 text-neutral-400"
+    >
+      <path d="m9 6 6 6-6 6" />
+    </svg>
+  )
 }
 
 function Toggle({ label, hint, on, onChange }: { label: string; hint: string; on: boolean; onChange: (v: boolean) => void }) {
   return (
-    <button
-      type="button"
-      role="switch"
-      aria-checked={on}
-      onClick={() => onChange(!on)}
-      className="flex w-full items-center justify-between gap-3 py-0.5 text-left"
-    >
-      <span className="min-w-0">
-        <span className="block text-sm font-semibold">{label}</span>
-        <span className="block text-xs text-neutral-500">{hint}</span>
-      </span>
-      <Switch on={on} />
-    </button>
+    <li>
+      <button type="button" role="switch" aria-checked={on} onClick={() => onChange(!on)} className={rowClass}>
+        <Text label={label} hint={hint} />
+        <Switch on={on} />
+      </button>
+    </li>
   )
 }
 
@@ -491,7 +584,20 @@ function RemindersGroup() {
   const save = useSaveReminders()
   const [note, setNote] = useState('')
   const r = t.reminders
-  if (!data) return null
+  if (!data)
+    return (
+      <SkeletonGroup className="space-y-5 rounded-3xl bg-neutral-50 px-4 py-4">
+        {REMINDER_KINDS.map((kind) => (
+          <div key={kind} className="flex items-center gap-3">
+            <div className="min-w-0 flex-1 space-y-2">
+              <Skeleton className="h-4 w-32" />
+              <Skeleton className="h-3 w-44 max-w-full" />
+            </div>
+            <Skeleton className="h-7 w-12" />
+          </div>
+        ))}
+      </SkeletonGroup>
+    )
 
   const update = (kind: ReminderKind, patch: Partial<ReminderConfig[ReminderKind]>) => {
     const prev = data
@@ -516,25 +622,23 @@ function RemindersGroup() {
 
   const hint = note || save.error?.message || (isNative ? r.nativeNote : pushSupported() ? '' : r.homeOnly)
   return (
-    <Group>
-      {hint && <p className="text-xs text-neutral-500">{hint}</p>}
+    <Card title={s.cards.when} note={hint || undefined}>
       {REMINDER_KINDS.map((kind) => {
         const { on, time } = data.config[kind]
         const text = r.kinds[kind]
         return (
-          <div key={kind} className="flex items-center gap-3 py-0.5">
+          <li key={kind} className="flex items-center gap-3 py-2.5">
             <button type="button" role="switch" aria-checked={on} onClick={() => update(kind, { on: !on })} className="min-w-0 flex-1 text-left">
-              <span className="block text-sm font-semibold">{text.label}</span>
-              <span className="block text-xs text-neutral-500">{text.hint}</span>
+              <Text label={text.label} hint={text.hint} />
             </button>
             <TimeChip label={r.time(text.label)} value={time} on={on} onChange={(v) => update(kind, { time: v })} />
             <button type="button" tabIndex={-1} aria-hidden onClick={() => update(kind, { on: !on })} className="shrink-0">
               <Switch on={on} />
             </button>
-          </div>
+          </li>
         )
       })}
-    </Group>
+    </Card>
   )
 }
 
@@ -571,23 +675,8 @@ function InstallRow() {
   const [open, setOpen] = useState(false)
   return (
     <>
-      <button type="button" onClick={() => setOpen(true)} className="flex w-full items-center justify-between py-1.5 text-left text-sm font-semibold">
-        <span>
-          {t.install.row}
-          <span className="block text-[11px] font-normal text-neutral-500">{t.install.rowHint}</span>
-        </span>
-        <span className="text-neutral-400">›</span>
-      </button>
+      <ButtonRow label={t.install.row} hint={t.install.rowHint} onClick={() => setOpen(true)} />
       {open && <InstallSheet fromSettings onClose={() => setOpen(false)} />}
     </>
-  )
-}
-
-function Row({ to, label }: { to: '/profilo/modifica' | '/benvenuto'; label: string }) {
-  return (
-    <Link to={to} className="flex items-center justify-between py-1.5 text-sm font-semibold">
-      {label}
-      <span className="text-neutral-400">›</span>
-    </Link>
   )
 }

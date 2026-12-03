@@ -166,6 +166,21 @@ export const IconSettings = (p: P) => (
   </Svg>
 )
 
+// Half-filled circle: light and dark (Impostazioni → Aspetto).
+export const IconTheme = (p: P) => (
+  <Svg {...p}>
+    <circle cx="12" cy="12" r="8.5" />
+    <path d="M12 3.5a8.5 8.5 0 0 1 0 17Z" fill="currentColor" />
+  </Svg>
+)
+
+export const IconBell = (p: P) => (
+  <Svg {...p}>
+    <path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 2h-15l1.5-2Z" />
+    <path d="M10 21h4" />
+  </Svg>
+)
+
 // The iPhone Share button (box with an arrow up): the install steps point at it.
 export const IconShare = (p: P) => (
   <Svg {...p}>

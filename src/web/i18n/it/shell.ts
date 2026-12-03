@@ -40,7 +40,20 @@ export const shell = {
     other: 'Altro',
     back: '← Impostazioni',
     theme: 'Tema',
-    trainingDetail: 'Suoni, vibrazione, notifica di fine recupero',
+    // Card titles inside the groups.
+    cards: {
+      timers: 'Timer',
+      notifications: 'Notifiche',
+      signIn: 'Accesso',
+      invites: 'Inviti',
+      data: 'I tuoi dati',
+      profile: 'Profilo',
+      app: 'App',
+      when: 'Quando avvisarti',
+    },
+    emailOnly: 'Accesso con codice via email',
+    manage: 'Gestisci l’account',
+    trainingDetail: 'Suoni, vibrazione, notifiche',
     remindersOn: (n: number) => (n === 0 ? 'Nessuno attivo' : n === 1 ? '1 attivo' : `${n} attivi`),
     otherDetail: 'Profilo, aggiornamento, versione',
     editProfile: 'Dati, obiettivo e preferenze',
@@ -72,7 +85,7 @@ export const shell = {
       file: (day: string) => `nunmollapp-dati-${day}.json`,
     },
     deleteAccount: {
-      owner: 'L’account principale non si elimina da qui: contiene i dati originali dell’app e gli inviti.',
+      owner: 'Questo account non si elimina da qui: contiene i dati originali dell’app e gli inviti.',
       row: 'Elimina account e dati',
       title: 'Elimina account',
       body: 'Spariscono subito profilo, pesate, misure, diario, piani, schede, allenamenti e chat con il coach; dalle copie di sicurezza entro 30 giorni. Non si può annullare. Se vuoi tenerne una copia, prima usa “Scarica i miei dati”.',
@@ -82,6 +95,7 @@ export const shell = {
     },
     invite: {
       label: 'Invita un amico',
+      action: 'Invita',
       creating: 'Creo l’invito…',
       hint: 'Un link per iscriversi, valido una volta',
       counts: (joined: number, open: number) =>
