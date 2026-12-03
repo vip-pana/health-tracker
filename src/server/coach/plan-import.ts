@@ -92,7 +92,7 @@ Quantities in the food's unit (g or ml), weighed as the nutritionist means (past
 - "q.b.", "a piacere", "a volontà", no quantity: vegetables 200 g, fruit 150 g, oil 10 g, anything else a usual portion; say so in "doubt";
 - a daily allowance ("olio 30 g al giorno", "pane 100 g al giorno"): split it across the meals it is meant for and say so in "doubt".
 Equivalences of a single food ("pane 50 g oppure 2 fette biscottate", "Oppure : kiwi 125 g", "a scelta tra…"): keep the first in the items and list the others in the option's "notes", compact: "Oppure: kiwi 125 g · arance 160 g · …" (one line per food that has them). "notes" also holds the nutritionist's instructions for that meal (cooking, timing).
-"source": the food's words as written, at most 40 characters. "doubt" (items and options): rare. One short sentence in ${lang} only when the person must check something: a quantity you had to guess (no quantity, "q.b.", a piece with no weight) or a line you could not read. Never about how you matched foods, cooked or raw weights, estimated values (the app marks those already), ids or field names: null for all of that.
+"source": the food's words as written, at most 40 characters. "doubt" (items and options): rare. One short sentence in ${lang} only when the person must check something: a quantity you had to guess because the document gives NO grams or ml for it ("q.b.", "a piacere", a piece with no weight) or a line you could not read. When the document writes the grams, there is nothing to check: null. Never about how you matched foods, cooked or raw weights, estimated values (the app marks those already), ids or field names: null for all of that.
 "kcalPerDay": the daily kcal the plan states (a single number; the middle of a range), else null. "weeks": how long to follow it if written, else null. "name": the plan's title, else "Piano del nutrizionista" in ${lang}.
 "explanation" in ${lang}: 2-4 short sentences addressed to the person, saying what you understood (meals, how many alternatives, days, anything estimated or approximated) and asking them to check it.
 Reply with ONE JSON object only, no prose, in COMPACT form (no indentation, no line breaks) and leaving out every key whose value would be null ("newFood", "doubt", "notes", "food" when there is a "newFood"): the plan can be long. It matches:
@@ -176,7 +176,8 @@ export function validatePlanImport(raw: z.infer<typeof planImportOutput>) {
           quantity: it.quantity,
           unit: made.unit,
           source: it.source,
-          doubt: it.doubt ?? null,
+          // The page marks it "Stimato": a note saying the same would be noise.
+          doubt: null,
           macros: macrosFor(made, it.quantity),
         },
       ]
