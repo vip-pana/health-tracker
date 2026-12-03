@@ -245,6 +245,10 @@ export const it = {
         title: 'Cambia email',
         body: 'In Impostazioni → Account tocca la tua email per usarne un’altra: confermi con un codice.',
       },
+      glass: {
+        title: 'Un tocco di vetro',
+        body: 'La barra in basso ora fluttua, e barra, selettore delle aree e fogli sono in vetro smerigliato.',
+      },
     },
   },
   reminders: {

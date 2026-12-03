@@ -234,6 +234,10 @@ export const en: Messages = {
         title: 'Change email',
         body: 'In Settings → Account tap your email to use another one: you confirm it with a code.',
       },
+      glass: {
+        title: 'A touch of glass',
+        body: 'The bottom bar now floats, and the bar, the area switcher and the sheets are frosted glass.',
+      },
     },
   },
   reminders: {

@@ -21,13 +21,13 @@ export function Sheet({ title, onClose, children }: { title: string; onClose: ()
   const close = () => setLeaving(true)
   return createPortal(
     <div
-      className={`fixed inset-x-0 z-30 flex items-end bg-black/60 ${leaving ? 'backdrop-out' : 'backdrop-in'}`}
+      className={`fixed inset-x-0 z-30 flex items-end bg-black/50 ${leaving ? 'backdrop-out' : 'backdrop-in'}`}
       style={{ top: vp.top, height: vp.height }}
       onClick={close}
     >
       <div
         ref={panel}
-        className={`mx-auto max-h-[85%] w-full max-w-xl space-y-3 overflow-y-auto rounded-t-3xl bg-neutral-50 p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] text-sm text-neutral-600 ${leaving ? 'sheet-out' : 'sheet-in'}`}
+        className={`mx-auto max-h-[85%] w-full max-w-xl space-y-3 overflow-y-auto rounded-t-3xl p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] text-sm text-neutral-600 glass-sheet ${leaving ? 'sheet-out' : 'sheet-in'}`}
         onClick={(e) => e.stopPropagation()}
         onAnimationEnd={(e) => {
           if (leaving && e.target === e.currentTarget) onClose()

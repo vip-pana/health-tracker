@@ -260,6 +260,62 @@
   background-image: repeating-linear-gradient(135deg, var(--color-neutral-100) 0 12px, transparent 12px 24px);
 }
 
+/*
+  Glass touches (since 2026-12-03): only the app's chrome is frosted glass (the area tabs, the floating
+  bottom bar, sheets and confirmations); cards stay solid. `glass` for bars, `glass-sheet` for panels with
+  content (more opaque, so forms stay readable). `area-glow`: a soft halo of the area's color at the top of
+  the page, so the glass has something to show. Without backdrop-filter they fall back to solid surfaces.
+*/
+@utility glass {
+  background: linear-gradient(160deg, rgb(29 29 32 / 0.62), rgb(20 20 22 / 0.5));
+  -webkit-backdrop-filter: blur(22px) saturate(180%);
+  backdrop-filter: blur(22px) saturate(180%);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.14),
+    inset 0 0 0 1px rgb(255 255 255 / 0.07),
+    0 8px 24px rgb(0 0 0 / 0.35);
+  :root[data-theme='light'] & {
+    background: linear-gradient(160deg, rgb(255 255 255 / 0.72), rgb(255 255 255 / 0.5));
+    box-shadow:
+      inset 0 1px 0 #fff,
+      inset 0 0 0 1px rgb(255 255 255 / 0.7),
+      0 8px 26px rgb(20 20 40 / 0.12);
+  }
+  @supports not (backdrop-filter: blur(1px)) {
+    background: var(--color-neutral-100);
+  }
+}
+@utility glass-sheet {
+  background: linear-gradient(170deg, rgb(32 32 36 / 0.8), rgb(20 20 22 / 0.74));
+  -webkit-backdrop-filter: blur(24px) saturate(180%);
+  backdrop-filter: blur(24px) saturate(180%);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.12),
+    inset 0 0 0 1px rgb(255 255 255 / 0.05);
+  :root[data-theme='light'] & {
+    background: linear-gradient(170deg, rgb(255 255 255 / 0.8), rgb(250 250 252 / 0.7));
+    box-shadow:
+      inset 0 1px 0 #fff,
+      inset 0 0 0 1px rgb(255 255 255 / 0.7);
+  }
+  @supports not (backdrop-filter: blur(1px)) {
+    background: var(--color-neutral-50);
+  }
+}
+@utility area-glow {
+  background-image: radial-gradient(120% 22rem at 50% -7rem, color-mix(in srgb, var(--color-accent-600) 20%, transparent), transparent 70%);
+  background-repeat: no-repeat;
+  :root[data-theme='light'] & {
+    background-image: radial-gradient(120% 22rem at 50% -7rem, color-mix(in srgb, var(--color-accent-600) 28%, transparent), transparent 70%);
+  }
+}
+/* The coach bubble on the floating bar: lifted by a glow of the area's color. */
+@utility accent-glow {
+  box-shadow:
+    0 6px 20px color-mix(in srgb, var(--color-accent-600) 45%, transparent),
+    inset 0 1px 0 rgb(255 255 255 / 0.45);
+}
+
 /* Loading spinner: appears after a short delay so fast loads never flash it. */
 @keyframes loading-in {
   from {
