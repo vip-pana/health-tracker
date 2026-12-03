@@ -1,5 +1,18 @@
 # Changelog
 
+## [1.47.0](https://github.com/vip-pana/health-tracker/compare/v1.46.0...v1.47.0) (2026-12-03)
+
+
+### Features
+
+* Impostazioni redone like Schede and Piani ([#144](https://github.com/vip-pana/health-tracker/issues/144)) ([4d5f1a4](https://github.com/vip-pana/health-tracker/commit/4d5f1a44c60d06a134e524c5abb3eebcbca86cbf))
+* lighter "Novità" sheet and folded lists of programs and plans ([#140](https://github.com/vip-pana/health-tracker/issues/140)) ([faba435](https://github.com/vip-pana/health-tracker/commit/faba4350d64380bdbd3d69110b56d31bd00d65f6))
+
+
+### Bug Fixes
+
+* no meal suggested between midnight and 5 am ([#142](https://github.com/vip-pana/health-tracker/issues/142)) ([91952b3](https://github.com/vip-pana/health-tracker/commit/91952b3335bbbe35e6bd8dd6260cc92eb41fa50e))
+
 ## [1.46.0](https://github.com/vip-pana/health-tracker/compare/v1.45.0...v1.46.0) (2026-12-02)
 
 
