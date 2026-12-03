@@ -249,6 +249,10 @@ export const it = {
         title: 'Un tocco di vetro',
         body: 'La barra in basso ora fluttua, e barra, selettore delle aree e fogli sono in vetro smerigliato.',
       },
+      andamento: {
+        title: 'Andamento più chiaro',
+        body: 'Il peso e il suo grafico in alto; tocca obiettivo, misure, consumo o costanza per una spiegazione in una frase.',
+      },
     },
   },
   reminders: {

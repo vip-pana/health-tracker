@@ -1,15 +1,16 @@
 import { afterEach, describe, expect, test } from 'bun:test'
 import { app } from '@/server/app'
 import { db } from '@/server/db/client'
-import { bodyMeasurements, bodyWeights, userProfile } from '@/server/db/schema'
+import { bodyMeasurements, bodyWeights, diaryEntries, userProfile, workoutSessions } from '@/server/db/schema'
 import { progressSummary } from '@/server/routes/progress'
+import { profileSnapshot } from '@/server/profile'
 import { addDays } from '@/shared/nutrition'
 import { slopePerDay, towardTarget } from '@/shared/stats'
 
 const TODAY = '2026-11-01'
 
 afterEach(() => {
-  for (const t of [bodyMeasurements, bodyWeights, userProfile]) db.delete(t).run()
+  for (const t of [bodyMeasurements, bodyWeights, diaryEntries, workoutSessions, userProfile]) db.delete(t).run()
 })
 
 describe('progress helpers', () => {
@@ -58,5 +59,34 @@ describe('progress summary', () => {
     expect(p.measures.waistCm).toMatchObject({ first: 92, last: 88.5, change: -3.5 })
     expect(p.measures.armCm).toMatchObject({ first: 36, last: 36, change: 0 })
     expect(p.measures.hipsCm).toBeNull()
+  })
+
+  test('consistency day by day: the 28 days before today, on/off target and workouts', () => {
+    db.insert(userProfile).values({ birthDate: '1990-01-01', sex: 'm', heightCm: 180, goal: 'mantenere' }).run()
+    db.insert(bodyWeights)
+      .values({ date: addDays(TODAY, -3), weightKg: 80 })
+      .run()
+    const eat = (date: string, kcal: number) => db.insert(diaryEntries).values({ date, mealSlot: 'pranzo', kind: 'quick', label: 'x', kcal }).run()
+    const kcal = profileSnapshot(TODAY).targets!.kcalTarget
+    eat(addDays(TODAY, -1), kcal)
+    eat(addDays(TODAY, -2), kcal * 2)
+    eat(TODAY, kcal)
+    db.insert(workoutSessions)
+      .values({ date: addDays(TODAY, -2), label: 'A', startedAt: new Date() })
+      .run()
+    db.insert(workoutSessions)
+      .values({ date: addDays(TODAY, -5), label: 'B' })
+      .run()
+
+    const days = progressSummary(TODAY).consistency.days
+    expect(days).toHaveLength(28)
+    expect(days[0]!.date).toBe(addDays(TODAY, -28))
+    expect(days.at(-1)).toMatchObject({ date: addDays(TODAY, -1) })
+    const day = (n: number) => days.find((d) => d.date === addDays(TODAY, -n))!
+    expect(day(1)).toEqual({ date: addDays(TODAY, -1), diary: 'on', workout: false })
+    expect(day(2)).toEqual({ date: addDays(TODAY, -2), diary: 'off', workout: true })
+    expect(day(3)).toEqual({ date: addDays(TODAY, -3), diary: 'none', workout: false })
+    // A session never started does not count.
+    expect(day(5).workout).toBe(false)
   })
 })

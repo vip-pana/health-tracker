@@ -81,14 +81,25 @@ export function progressSummary(today = serverToday()) {
     const t = dayTargets.get(d.date) ?? targets?.kcalTarget
     return t ? onTarget(d.kcal, t) : false
   }).length
-  const sessions =
-    db
-      .select({ n: sql<number>`count(*)` })
-      .from(workoutSessions)
-      .where(
-        and(eq(workoutSessions.userId, uid()), gte(workoutSessions.date, from), sql`${workoutSessions.date} < ${today}`, isNotNull(workoutSessions.startedAt)),
-      )
-      .get()?.n ?? 0
+  const sessionDates = db
+    .select({ date: workoutSessions.date })
+    .from(workoutSessions)
+    .where(
+      and(eq(workoutSessions.userId, uid()), gte(workoutSessions.date, from), sql`${workoutSessions.date} < ${today}`, isNotNull(workoutSessions.startedAt)),
+    )
+    .all()
+    .map((s) => s.date)
+  const sessions = sessionDates.length
+  // The same 4 weeks day by day, oldest first (the Costanza grid): on/off target, nothing logged, and whether you trained.
+  const kcalByDay = new Map(days.map((d) => [d.date, d.kcal]))
+  const trained = new Set(sessionDates)
+  const dayByDay = Array.from({ length: 28 }, (_, i) => {
+    const date = addDays(from, i)
+    const kcal = kcalByDay.get(date)
+    const t = dayTargets.get(date) ?? targets?.kcalTarget
+    const diary: 'on' | 'off' | 'none' = kcal === undefined ? 'none' : t && onTarget(kcal, t) ? 'on' : 'off'
+    return { date, diary, workout: trained.has(date) }
+  })
   const programId = activeProgramId()
   const plannedPerWeek = programId ? (loadProgram(programId)?.days.length ?? 0) : (profile?.trainingDaysPerWeek ?? 0)
 
@@ -135,7 +146,7 @@ export function progressSummary(today = serverToday()) {
       weeksLeft: toward?.weeksLeft ?? null,
     },
     measures,
-    consistency: { loggedDays: days.length, onTargetDays, sessions, plannedSessions: plannedPerWeek * 4 },
+    consistency: { loggedDays: days.length, onTargetDays, sessions, plannedSessions: plannedPerWeek * 4, days: dayByDay },
     strength,
     expenditure: realExpenditure(today),
   }

@@ -19,6 +19,7 @@ export function WeightChart({
   to,
   target = null,
   height = TALL,
+  legend = true,
 }: {
   weights: WeighIn[]
   from: string
@@ -26,6 +27,8 @@ export function WeightChart({
   target?: number | null
   // Drawing height in viewBox units (width is 340): lower = flatter chart.
   height?: number
+  // The "7-day average · weigh-in" key above the chart (the Andamento card says it in its title instead).
+  legend?: boolean
 }) {
   const H = height
   const [active, setActive] = useState<number | null>(null)
@@ -50,14 +53,16 @@ export function WeightChart({
 
   return (
     <figure className="space-y-2">
-      <div className="flex items-center gap-4 text-xs text-neutral-500">
-        <span className="flex items-center gap-1.5">
-          <span className="inline-block h-0.5 w-4 rounded bg-accent-600" /> {t.progress.avg7}
-        </span>
-        <span className="flex items-center gap-1.5">
-          <span className="inline-block size-2 rounded-full bg-neutral-400" /> {t.progress.weighIn}
-        </span>
-      </div>
+      {legend && (
+        <div className="flex items-center gap-4 text-xs text-neutral-500">
+          <span className="flex items-center gap-1.5">
+            <span className="inline-block h-0.5 w-4 rounded bg-accent-600" /> {t.progress.avg7}
+          </span>
+          <span className="flex items-center gap-1.5">
+            <span className="inline-block size-2 rounded-full bg-neutral-400" /> {t.progress.weighIn}
+          </span>
+        </div>
+      )}
       <div className="relative">
         <svg viewBox={`0 0 ${W} ${H}`} className="w-full" role="img" aria-label={t.progress.chartLabel}>
           {ticks.map((tick) => (
