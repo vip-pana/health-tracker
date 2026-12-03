@@ -53,7 +53,11 @@ export function MuscleFigures({ muscles, className = '' }: { muscles: string[]; 
   )
 }
 
-export function MuscleMap({ muscles, className = '' }: { muscles: string[]; className?: string }) {
+/*
+  `figuresClassName` styles the row of the two figures only (e.g. side padding to keep them clear of
+  something in a corner); each figure fills half of it, as tall as the height allows.
+*/
+export function MuscleMap({ muscles, className = '', figuresClassName = '' }: { muscles: string[]; className?: string; figuresClassName?: string }) {
   const w = t.training.session
   const fill = (id: string) => {
     const group = groupOf(id)
@@ -61,8 +65,8 @@ export function MuscleMap({ muscles, className = '' }: { muscles: string[]; clas
     return i === 0 ? MAIN : i > 0 ? OTHER : 'fill-neutral-200'
   }
   const figure = (parts: typeof FRONT, viewBox: string, label: string) => (
-    <div className="flex h-full min-w-0 flex-col items-center gap-1">
-      <svg viewBox={viewBox} aria-hidden className="min-h-0 w-auto flex-1">
+    <div className="flex h-full min-w-0 flex-1 flex-col items-center gap-1">
+      <svg viewBox={viewBox} aria-hidden className="min-h-0 w-full flex-1">
         {parts.map(([id, d]) => (
           <path key={id} d={d} strokeWidth={0.15} className={`${fill(id)} stroke-neutral-100`} />
         ))}
@@ -72,7 +76,7 @@ export function MuscleMap({ muscles, className = '' }: { muscles: string[]; clas
   )
   return (
     <figure className={`flex flex-col gap-2 ${className}`}>
-      <div className="flex min-h-0 flex-1 justify-center gap-6">
+      <div className={`flex min-h-0 flex-1 justify-center gap-3 ${figuresClassName}`}>
         {figure(FRONT, '0 0 35 93', w.bodyFront)}
         {figure(BACK, '37 0 35 93', w.bodyBack)}
       </div>

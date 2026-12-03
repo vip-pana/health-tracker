@@ -1000,7 +1000,10 @@ function ExerciseVisual({ exercise, tips, onInfo }: { exercise: SessionItem['exe
   if (!move && !muscles.length) return <div className="flex-1" />
   if (big || !move)
     return (
-      <div onClick={move ? () => setBig(false) : undefined} className="relative min-h-40 flex-1 overflow-hidden rounded-2xl bg-neutral-100 px-3 pt-12 pb-2">
+      <div
+        onClick={move ? () => setBig(false) : undefined}
+        className={`relative min-h-40 flex-1 overflow-hidden rounded-2xl bg-neutral-100 px-3 pb-2 ${exercise.media ? 'pt-3' : 'pt-12'}`}
+      >
         {/* Back to the movement: its photo in small, mirroring the small figure on the photo. */}
         {exercise.media ? (
           <button
@@ -1009,7 +1012,7 @@ function ExerciseVisual({ exercise, tips, onInfo }: { exercise: SessionItem['exe
             onClick={() => setBig(false)}
             className="absolute top-2 left-2 z-10 overflow-hidden rounded-xl bg-[#000]/60 p-1"
           >
-            <ExerciseThumb media={exercise.media} className="h-[54px] w-[72px] rounded-lg short:h-[40px] short:w-[53px]" />
+            <ExerciseThumb media={exercise.media} className="h-[40px] w-[53px] rounded-lg" />
           </button>
         ) : (
           move && (
@@ -1018,7 +1021,7 @@ function ExerciseVisual({ exercise, tips, onInfo }: { exercise: SessionItem['exe
             </button>
           )
         )}
-        <MuscleMap muscles={muscles} className="h-full" />
+        <MuscleMap muscles={muscles} className="h-full" figuresClassName="px-14" />
       </div>
     )
   if (exercise.media)
