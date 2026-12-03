@@ -309,6 +309,18 @@
     background-image: radial-gradient(120% 22rem at 50% -7rem, color-mix(in srgb, var(--color-accent-600) 28%, transparent), transparent 70%);
   }
 }
+/* Sign-in, invite and consent screens: a bigger halo behind the form's glass card, and a fainter one low down. */
+@utility auth-glow {
+  background-image:
+    radial-gradient(70% 45% at 50% 30%, color-mix(in srgb, var(--color-accent-600) 30%, transparent), transparent 70%),
+    radial-gradient(60% 35% at 85% 95%, color-mix(in srgb, var(--color-accent-600) 16%, transparent), transparent 70%);
+  background-repeat: no-repeat;
+  :root[data-theme='light'] & {
+    background-image:
+      radial-gradient(70% 45% at 50% 30%, color-mix(in srgb, var(--color-accent-600) 38%, transparent), transparent 70%),
+      radial-gradient(60% 35% at 85% 95%, color-mix(in srgb, var(--color-accent-600) 22%, transparent), transparent 70%);
+  }
+}
 /* The coach bubble on the floating bar: lifted by a glow of the area's color. */
 @utility accent-glow {
   box-shadow:

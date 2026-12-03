@@ -59,86 +59,91 @@ export function AuthForm({
   }
 
   return (
-    <div className="mx-auto flex min-h-dvh max-w-md flex-col bg-white px-5 pt-[max(2.5rem,env(safe-area-inset-top))] pb-[max(1.5rem,env(safe-area-inset-bottom))] text-neutral-900">
+    <div className="mx-auto flex min-h-dvh max-w-md flex-col bg-white auth-glow px-5 pt-[max(2.5rem,env(safe-area-inset-top))] pb-[max(1.5rem,env(safe-area-inset-bottom))] text-neutral-900">
       {step === 'email' ? (
         <form onSubmit={send} noValidate className="flex flex-1 flex-col justify-center space-y-5">
           <p className="pb-4 text-center font-display text-6xl leading-none font-extrabold text-accent-600 uppercase">NunMollapp</p>
-          <div className="space-y-2">
-            <Kicker>{kicker}</Kicker>
-            <h1>{title}</h1>
-            {intro && <p className="text-sm text-neutral-500">{intro}</p>}
+          {/* The form on a glass card over the area's halo (the glass touches of the app's chrome). */}
+          <div className="space-y-5 rounded-3xl p-5 glass-sheet">
+            <div className="space-y-2">
+              <Kicker>{kicker}</Kicker>
+              <h1>{title}</h1>
+              {intro && <p className="text-sm text-neutral-500">{intro}</p>}
+            </div>
+            <Field label={t.auth.form.email}>
+              <Input
+                type="email"
+                inputMode="email"
+                autoComplete="email"
+                autoCapitalize="none"
+                value={email}
+                onChange={(e) => {
+                  setEmail(e.target.value)
+                  setBadEmail(false)
+                }}
+                aria-invalid={badEmail}
+                aria-describedby={badEmail ? 'email-error' : undefined}
+                required
+              />
+            </Field>
+            {badEmail && (
+              <p id="email-error" role="alert" className="-mt-3 text-sm text-red-600">
+                {email.trim() ? t.auth.form.badEmail : t.auth.form.noEmail}
+              </p>
+            )}
+            {consent && <ConsentBoxes onChange={setAgreed} />}
+            {sendCode.error && <p className="text-sm text-red-600">{sendCode.error}</p>}
+            <Button type="submit" disabled={sendCode.pending || !agreed} className="w-full">
+              {sendCode.pending ? '…' : submitLabel}
+            </Button>
+            {alt && (
+              <>
+                <p className="text-center text-xs tracking-wider text-neutral-400 uppercase">{t.auth.form.or}</p>
+                {alt(agreed)}
+              </>
+            )}
           </div>
-          <Field label={t.auth.form.email}>
-            <Input
-              type="email"
-              inputMode="email"
-              autoComplete="email"
-              autoCapitalize="none"
-              value={email}
-              onChange={(e) => {
-                setEmail(e.target.value)
-                setBadEmail(false)
-              }}
-              aria-invalid={badEmail}
-              aria-describedby={badEmail ? 'email-error' : undefined}
-              required
-            />
-          </Field>
-          {badEmail && (
-            <p id="email-error" role="alert" className="-mt-3 text-sm text-red-600">
-              {email.trim() ? t.auth.form.badEmail : t.auth.form.noEmail}
-            </p>
-          )}
-          {consent && <ConsentBoxes onChange={setAgreed} />}
-          {sendCode.error && <p className="text-sm text-red-600">{sendCode.error}</p>}
-          <Button type="submit" disabled={sendCode.pending || !agreed} className="w-full">
-            {sendCode.pending ? '…' : submitLabel}
-          </Button>
-          {alt && (
-            <>
-              <p className="text-center text-xs tracking-wider text-neutral-400 uppercase">{t.auth.form.or}</p>
-              {alt(agreed)}
-            </>
-          )}
           {footer}
         </form>
       ) : (
         <form onSubmit={verify} className="flex flex-1 flex-col justify-center space-y-5">
           <p className="pb-4 text-center font-display text-6xl leading-none font-extrabold text-accent-600 uppercase">NunMollapp</p>
-          <div className="space-y-2">
-            <Kicker>{t.auth.form.checkEmail}</Kicker>
-            <h1>{t.auth.form.enterCode}</h1>
-            <p className="text-sm text-neutral-500">
-              {t.auth.form.codeSent[0]}
-              <b className="text-neutral-700">{email.trim()}</b>
-              {t.auth.form.codeSent[1]}
-            </p>
-          </div>
-          <CodeInput value={code} onChange={setCode} label={t.auth.form.code} invalid={!!verifyCode?.error} />
-          {verifyCode?.error && <p className="text-sm text-red-600">{verifyCode.error}</p>}
-          <Button type="submit" disabled={verifyCode?.pending || code.length < 6} className="w-full">
-            {verifyCode?.pending ? '…' : t.auth.form.enter}
-          </Button>
-          <div className="flex justify-between text-sm font-semibold text-accent-700">
-            <button
-              type="button"
-              onClick={() => {
-                setCode('')
-                setStep('email')
-              }}
-            >
-              {t.auth.form.changeEmail}
-            </button>
-            <button
-              type="button"
-              disabled={sendCode.pending}
-              onClick={() => {
-                setResent(true)
-                send()
-              }}
-            >
-              {resent && !sendCode.pending ? t.auth.form.resent : t.auth.form.resend}
-            </button>
+          <div className="space-y-5 rounded-3xl p-5 glass-sheet">
+            <div className="space-y-2">
+              <Kicker>{t.auth.form.checkEmail}</Kicker>
+              <h1>{t.auth.form.enterCode}</h1>
+              <p className="text-sm text-neutral-500">
+                {t.auth.form.codeSent[0]}
+                <b className="text-neutral-700">{email.trim()}</b>
+                {t.auth.form.codeSent[1]}
+              </p>
+            </div>
+            <CodeInput value={code} onChange={setCode} label={t.auth.form.code} invalid={!!verifyCode?.error} />
+            {verifyCode?.error && <p className="text-sm text-red-600">{verifyCode.error}</p>}
+            <Button type="submit" disabled={verifyCode?.pending || code.length < 6} className="w-full">
+              {verifyCode?.pending ? '…' : t.auth.form.enter}
+            </Button>
+            <div className="flex justify-between text-sm font-semibold text-accent-700">
+              <button
+                type="button"
+                onClick={() => {
+                  setCode('')
+                  setStep('email')
+                }}
+              >
+                {t.auth.form.changeEmail}
+              </button>
+              <button
+                type="button"
+                disabled={sendCode.pending}
+                onClick={() => {
+                  setResent(true)
+                  send()
+                }}
+              >
+                {resent && !sendCode.pending ? t.auth.form.resent : t.auth.form.resend}
+              </button>
+            </div>
           </div>
         </form>
       )}
