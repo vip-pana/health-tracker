@@ -9,6 +9,10 @@ import { shortDate } from '@/web/components/WeekPicker'
 import { Ring, Skeleton, SkeletonGroup } from '@/web/components/ui'
 import { MEASURE_LABELS, signed, progressQuery, useMeasurements, useProgress, type MeasureKey, type ProgressSummary } from '@/web/lib/progress'
 import { useProfile } from '@/web/lib/profile'
+import { todayISO } from '@/web/lib/diary'
+import { useWeights } from '@/web/lib/history'
+import { addDays } from '@/shared/nutrition'
+import { movingAverage } from '@/shared/stats'
 import { prefetch } from '@/web/lib/query'
 
 export const Route = createFileRoute('/progressi/')({ loader: () => prefetch(progressQuery()), component: Progress })
@@ -252,7 +256,6 @@ function GoalSheet({ p }: { p: ProgressSummary }) {
       : `${w.expectedKgPerWeek !== null ? A.goalExpected(signed(w.expectedKgPerWeek, 2)) : ''}${w.progressPct !== null ? A.goalDone(w.progressPct) : ''}${
           w.weeksLeft === 0 ? A.goalArrived : w.weeksLeft ? A.goalWeeks(w.weeksLeft) : ''
         }`
-  const pct = w.progressPct === null ? null : Math.max(0, Math.min(100, w.progressPct))
   return (
     <Insight
       kicker={`${p.goal ? `${t.labels.goals[p.goal]} · ` : ''}${A.last4}`}
@@ -260,26 +263,7 @@ function GoalSheet({ p }: { p: ProgressSummary }) {
       tone={pace === 'slower' ? 'warn' : 'good'}
       explain={explain}
     >
-      {pct !== null && w.start && w.current && w.target !== null && (
-        // The way from the first weigh-in to the goal, with you on it.
-        <div className="relative h-16 text-[11px]">
-          <span
-            className="absolute top-0 -translate-x-1/2 font-bold whitespace-nowrap text-neutral-900"
-            style={{ left: `clamp(2.5rem, ${pct}%, calc(100% - 2.5rem))` }}
-          >
-            {A.goalToday(kg(w.current.weightKg))}
-          </span>
-          <div className="absolute inset-x-0 top-6 h-2 rounded-full bg-neutral-200" />
-          <div className="absolute top-6 left-0 h-2 rounded-full bg-accent-600" style={{ width: `${pct}%` }} />
-          <div className="absolute top-4 size-6 -translate-x-1/2 rounded-full bg-accent-600 ring-4 ring-neutral-50" style={{ left: `${pct}%` }} />
-          <span className="absolute bottom-0 left-0 text-neutral-500">
-            {shortDate(w.start.date)} <b className="text-neutral-900">{kg(w.start.kg)}</b>
-          </span>
-          <span className="absolute right-0 bottom-0 text-neutral-500">
-            {t.progress.goal.toLowerCase()} <b className="text-accent-700">{kg(w.target)}</b>
-          </span>
-        </div>
-      )}
+      {w.current && <GoalChart expected={w.expectedKgPerWeek} target={w.target} />}
       {trend !== null && w.expectedKgPerWeek !== null && (
         <div className="grid grid-cols-2 gap-2">
           <SmallStat value={signed(trend, 2)} label={A.goalReal} tone={pace === 'slower' ? 'warn' : undefined} />
@@ -295,6 +279,77 @@ function GoalSheet({ p }: { p: ProgressSummary }) {
         {t.progress.coachReview}
       </Link>
     </Insight>
+  )
+}
+
+/*
+  The last 4 weeks (the window of the trend): your 7-day average against the line the plan expected from
+  the same starting point, so "slower than expected" is something you see. The goal shows when it is close.
+*/
+function GoalChart({ expected, target }: { expected: number | null; target: number | null }) {
+  const to = todayISO()
+  const from = addDays(to, -28)
+  const { data } = useWeights(addDays(from, -6), to)
+  const all = data ?? []
+  const avg = movingAverage(all.map((w) => ({ date: w.date, value: w.weightKg }))).filter((p) => p.date >= from)
+  const dots = all.filter((w) => w.date >= from)
+  if (avg.length < 2) return null
+  const W = 320
+  const H = 150
+  const PAD = { top: 10, right: 8, bottom: 18, left: 30 }
+  const day = (date: string) => Date.parse(`${date}T12:00:00Z`) / 86_400_000
+  const x0 = day(avg[0]!.date)
+  const span = Math.max(1, day(to) - x0)
+  const plan = expected === null ? null : { a: avg[0]!.value, b: avg[0]!.value + (expected / 7) * span }
+  const showTarget = target !== null && Math.abs(target - avg.at(-1)!.value) <= 3
+  const values = [...dots.map((d) => d.weightKg), ...avg.map((p) => p.value), ...(plan ? [plan.a, plan.b] : []), ...(showTarget ? [target!] : [])]
+  const lo = Math.floor(Math.min(...values) - 0.3)
+  const hi = Math.ceil(Math.max(...values) + 0.3)
+  const x = (date: string) => PAD.left + ((day(date) - x0) / span) * (W - PAD.left - PAD.right)
+  const y = (v: number) => PAD.top + ((hi - v) / (hi - lo)) * (H - PAD.top - PAD.bottom)
+  const line = avg.map((p, i) => `${i ? 'L' : 'M'}${x(p.date).toFixed(1)},${y(p.value).toFixed(1)}`).join('')
+  return (
+    <figure className="space-y-1.5">
+      <div className="flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-neutral-500">
+        <span className="flex items-center gap-1.5">
+          <span className="inline-block h-0.5 w-4 rounded bg-accent-600" /> {A.chartReal}
+        </span>
+        {plan && (
+          <span className="flex items-center gap-1.5">
+            <span className="inline-block w-4 border-t-2 border-dashed border-neutral-500" /> {A.chartPlanned}
+          </span>
+        )}
+      </div>
+      <svg viewBox={`0 0 ${W} ${H}`} className="w-full" role="img" aria-label={A.chartLabel}>
+        {[lo, (lo + hi) / 2, hi].map((v) => (
+          <g key={v}>
+            <line x1={PAD.left} x2={W - PAD.right} y1={y(v)} y2={y(v)} className="stroke-neutral-200" />
+            <text x={PAD.left - 4} y={y(v) + 3} textAnchor="end" className="fill-neutral-400 text-[9px]">
+              {kg(v)}
+            </text>
+          </g>
+        ))}
+        <text x={PAD.left} y={H - 4} className="fill-neutral-400 text-[9px]">
+          {shortDate(avg[0]!.date)}
+        </text>
+        <text x={W - PAD.right} y={H - 4} textAnchor="end" className="fill-neutral-400 text-[9px]">
+          {shortDate(to)}
+        </text>
+        {showTarget && (
+          <g>
+            <line x1={PAD.left} x2={W - PAD.right} y1={y(target!)} y2={y(target!)} strokeDasharray="2 4" className="stroke-accent-600" />
+            <text x={W - PAD.right} y={y(target!) - 4} textAnchor="end" className="fill-accent-600 text-[9px] font-semibold">
+              {t.progress.chartTarget(kg(target!))}
+            </text>
+          </g>
+        )}
+        {plan && <line x1={x(avg[0]!.date)} x2={x(to)} y1={y(plan.a)} y2={y(plan.b)} strokeWidth={1.5} strokeDasharray="5 4" className="stroke-neutral-500" />}
+        {dots.map((d) => (
+          <circle key={d.date} cx={x(d.date)} cy={y(d.weightKg)} r={2.5} className="fill-neutral-400" />
+        ))}
+        <path d={line} fill="none" strokeWidth={2.5} strokeLinejoin="round" strokeLinecap="round" className="stroke-accent-600" />
+      </svg>
+    </figure>
   )
 }
 

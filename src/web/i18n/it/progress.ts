@@ -59,7 +59,9 @@ export const progress = {
     goalWeeks: (n: number) => ` A questo ritmo arrivi all’obiettivo in circa ${n} settimane.`,
     goalArrived: ' Hai raggiunto l’obiettivo.',
     goalNeedWeek: 'Pesati almeno 2 volte a settimana: dopo una settimana di pesate qui vedi il tuo ritmo.',
-    goalToday: (kg: string) => `oggi ${kg}`,
+    chartReal: 'Il tuo peso (media 7 giorni)',
+    chartPlanned: 'Ritmo del piano',
+    chartLabel: 'Il peso delle ultime 4 settimane contro il ritmo del piano',
     goalReal: 'kg/sett · reale',
     goalPlanned: 'kg/sett · previsto',
     // Measurements sheet.
