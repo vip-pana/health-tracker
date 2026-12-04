@@ -17,9 +17,11 @@ import './styles.css'
 import { applyTheme, watchSystemTheme } from './lib/theme'
 import { t } from './lib/i18n'
 import { startReminders } from './lib/reminders'
+import { keepViewportSettled } from './lib/viewport'
 
 applyTheme()
 watchSystemTheme()
+keepViewportSettled()
 
 // New deploy: the service worker takes over and the page reloads on the new version.
 registerSW({ immediate: true })
