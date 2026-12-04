@@ -3,7 +3,7 @@ import type { ProgressionNote } from '@/shared/training'
 
 type Note<C extends ProgressionNote['code']> = Extract<ProgressionNote, { code: C }>
 const reps = (n: number | null) => `${n ?? '?'} ripetizioni`
-const kg = (n: number) => `${String(Math.round(n * 100) / 100).replace('.', ',')} kg`
+const kg = (n: number) => `${String(Math.round(n * 100) / 100).replace('.', ',')}\u00a0kg`
 
 // Italian texts of the training area (see it.ts).
 export const training = {
@@ -46,7 +46,7 @@ export const training = {
     bw_harder: (n: Note<'bw_harder'>) => `Tutte le serie a ${n.reps}${n.easy ? ' e facili' : ''}: è ora di una variante più difficile.`,
     bw_target: (n: Note<'bw_target'>) => `Obiettivo: ${reps(n.reps)} in tutte le serie.`,
     load_hard: (n: Note<'load_hard'>) => `Tutte a ${n.reps}, ma era al limite (fatica ${n.rpe}): resta a ${kg(n.load)} e consolida.`,
-    load_up: (n: Note<'load_up'>) => `Tutte le serie a ${n.reps}${n.easy ? ' senza fatica' : ''}: oggi sali a ${kg(n.load)} (+${kg(n.step)}).`,
+    load_up: (n: Note<'load_up'>) => `Tutte a ${n.reps}${n.easy ? ' senza fatica' : ''}: oggi sali a ${kg(n.load)} (+${kg(n.step)}).`,
     load_same: (n: Note<'load_same'>) => `Fai ${reps(n.reps)} in tutte le serie, poi sali a ${kg(n.next)}.`,
     hold_hard: (n: Note<'hold_hard'>) => `Tutte a ${n.sec} s, ma era al limite (fatica ${n.rpe}): oggi consolida.`,
     hold_up: (n: Note<'hold_up'>) => `Tutte le serie a ${n.sec} s: oggi prova ${n.next} s.`,

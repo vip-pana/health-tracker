@@ -62,13 +62,13 @@ export function MuscleMap({ muscles, className = '', figuresClassName = '' }: { 
   const fill = (id: string) => {
     const group = groupOf(id)
     const i = group ? muscles.indexOf(group) : -1
-    return i === 0 ? MAIN : i > 0 ? OTHER : 'fill-neutral-200'
+    return i === 0 ? MAIN : i > 0 ? OTHER : 'muscle-rest fill-neutral-200'
   }
   const figure = (parts: typeof FRONT, viewBox: string, label: string) => (
     <div className="flex h-full min-w-0 flex-1 flex-col items-center gap-1">
       <svg viewBox={viewBox} aria-hidden className="min-h-0 w-full flex-1">
         {parts.map(([id, d]) => (
-          <path key={id} d={d} strokeWidth={0.15} className={`${fill(id)} stroke-neutral-100`} />
+          <path key={id} d={d} strokeWidth={0.15} className={`${fill(id)} muscle-line stroke-neutral-100`} />
         ))}
       </svg>
       <span className="text-[10px] font-bold tracking-wider text-neutral-500 uppercase">{label}</span>

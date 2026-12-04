@@ -476,3 +476,17 @@ export function supersetStep(members: number[], i: number, left: (k: number) => 
   const round = members.find(left)
   return round !== undefined ? { to: 'round', at: round } : { to: 'done' }
 }
+
+/*
+  The coach sees exercises by numeric id (and a session's exercises by "slot") and sometimes writes one into
+  a note or a reply ("usa Rematore con manubrio (id 12)", "già fatto (slot 31)"): an id means nothing to
+  the person, so notes and replies are shown and saved without them.
+*/
+export function withoutIds(text: string | null): string | null {
+  if (!text) return text
+  const out = text
+    .replace(/\s*[([]\s*(?:(?:exercise)?\s*id|slot)\s*[:=#]?\s*\d+\s*[)\]]/gi, '')
+    .replace(/\s*,?\s*\bexerciseId\s*[:=]?\s*\d+/gi, '')
+    .trim()
+  return out || null
+}

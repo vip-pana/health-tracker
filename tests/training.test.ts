@@ -501,7 +501,7 @@ describe('training API', () => {
   })
 })
 
-import { alternativesFor, levelMinutes, resolveDay, resolveExercise } from '@/shared/training'
+import { alternativesFor, levelMinutes, resolveDay, resolveExercise, withoutIds } from '@/shared/training'
 
 describe('versions, places and alternatives', () => {
   test('level budgets from the minutes of a normal session', () => {
@@ -797,4 +797,19 @@ describe('supersets', () => {
     const full = await json<{ days: { exercises: { supersetWithNext: boolean }[] }[] }>(req('GET', `/training/programs/${prog.id}`))
     expect(full.days[0]!.exercises.map((e) => e.supersetWithNext)).toEqual([true, false])
   })
+})
+
+describe('withoutIds', () => {
+  test('drops the ids the coach writes into notes', () => {
+    expect(withoutIds('Se manca bilanciere: usa Rematore con manubrio (id 12)')).toBe('Se manca bilanciere: usa Rematore con manubrio')
+    expect(withoutIds('Alternativa: Lat machine (ID: 7), schiena dritta')).toBe('Alternativa: Lat machine, schiena dritta')
+    expect(withoutIds('[id 3]')).toBeNull()
+    expect(withoutIds('Panca a 30°, 2 serie di riscaldamento')).toBe('Panca a 30°, 2 serie di riscaldamento')
+  })
+})
+
+test('withoutIds: slots too', () => {
+  expect(withoutIds('Il Pullover è già stato fatto all’inizio (slot 31) come trazione verticale.')).toBe(
+    'Il Pullover è già stato fatto all’inizio come trazione verticale.',
+  )
 })

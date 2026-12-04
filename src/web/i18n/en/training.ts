@@ -1,7 +1,7 @@
 import type { training as It } from '../it/training'
 
 const reps = (n: number | null) => `${n ?? '?'} reps`
-const kg = (n: number) => `${Math.round(n * 100) / 100} kg`
+const kg = (n: number) => `${Math.round(n * 100) / 100}\u00a0kg`
 
 // English texts of the training area: the same keys as it/training.ts.
 export const training: typeof It = {
@@ -42,7 +42,7 @@ export const training: typeof It = {
     bw_harder: (n) => `Every set at ${n.reps}${n.easy ? ' and easy' : ''}: time for a harder variation.`,
     bw_target: (n) => `Goal: ${reps(n.reps)} in every set.`,
     load_hard: (n) => `All at ${n.reps}, but it was at your limit (effort ${n.rpe}): stay at ${kg(n.load)} and consolidate.`,
-    load_up: (n) => `Every set at ${n.reps}${n.easy ? ' with ease' : ''}: today go up to ${kg(n.load)} (+${kg(n.step)}).`,
+    load_up: (n) => `All at ${n.reps}${n.easy ? ' with ease' : ''}: today go up to ${kg(n.load)} (+${kg(n.step)}).`,
     load_same: (n) => `Do ${reps(n.reps)} in every set, then go up to ${kg(n.next)}.`,
     hold_hard: (n) => `All at ${n.sec} s, but it was at your limit (effort ${n.rpe}): today consolidate.`,
     hold_up: (n) => `Every set at ${n.sec} s: today try ${n.next} s.`,

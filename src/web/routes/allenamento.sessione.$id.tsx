@@ -22,6 +22,7 @@ import {
   supersetGroups,
   supersetStep,
   warmupLadder,
+  withoutIds,
   type ExerciseKind,
   type Level,
 } from '@/shared/training'
@@ -658,6 +659,9 @@ function ExerciseCard({
   const [swapping, setSwapping] = useState(false)
   const [explain, setExplain] = useState(false)
   const [infoOpen, setInfoOpen] = useState(false)
+  // The program's note for this exercise: two lines, a tap shows it all.
+  const [noteOpen, setNoteOpen] = useState(false)
+  const note = withoutIds(target?.notes ?? null)
   const tips = exerciseTips(exercise.name)
   // After the planned sets the card rests on "basta così"; this reopens the inputs for one more.
   const [more, setMore] = useState(false)
@@ -785,13 +789,21 @@ function ExerciseCard({
 
       {/* Only what changes how this exercise is done today; the numbers live by the inputs below. */}
       {(exercise.benchAngle != null ||
-        target?.notes ||
+        note ||
         (tips && !exercise.media) ||
         (!readOnly && !done && !sets.length && !isCardio && !timed && !!target?.warmupSets) ||
         (isCardio && !readOnly && cardio.lastWeekKm > 0)) && (
         <div className="space-y-0.5 text-sm">
           {exercise.benchAngle != null && <BenchAngle exerciseId={exercise.id} deg={exercise.benchAngle} readOnly={readOnly} />}
-          {target?.notes && <p className="truncate text-xs text-neutral-500">{target.notes}</p>}
+          {note && (
+            <button
+              type="button"
+              onClick={() => setNoteOpen((o) => !o)}
+              className={`block w-full text-left text-xs text-neutral-500 ${noteOpen ? '' : 'line-clamp-2'}`}
+            >
+              {note}
+            </button>
+          )}
           {!readOnly && !done && !sets.length && !isCardio && !timed && !!target?.warmupSets && (
             <WarmupSets count={target.warmupSets} workLoad={parseDecimal(load)} />
           )}
@@ -909,7 +921,7 @@ function ExerciseCard({
             {loadMissing ? (
               <p className="font-semibold text-accent-700">{w.pickLoadHint}</p>
             ) : (
-              suggestion && !done && <p className="line-clamp-2">{progressionNote(suggestion.note)}</p>
+              suggestion && !done && <p className="line-clamp-2 text-balance">{progressionNote(suggestion.note)}</p>
             )}
           </div>
         )}
@@ -993,7 +1005,7 @@ function ExerciseVisual({ exercise, tips, onInfo }: { exercise: SessionItem['exe
         onClick={() => setBig(true)}
         className={`absolute top-2 z-10 rounded-xl bg-[#000]/60 px-2 py-1.5 ${corner}`}
       >
-        <MuscleFigures muscles={muscles} className="h-[62px] short:h-[46px]" />
+        <MuscleFigures muscles={muscles} className="h-[62px] short:h-[46px] [@container(max-height:170px)]:h-[40px]" />
       </button>
     )
 
@@ -1002,7 +1014,7 @@ function ExerciseVisual({ exercise, tips, onInfo }: { exercise: SessionItem['exe
     return (
       <div
         onClick={move ? () => setBig(false) : undefined}
-        className={`relative min-h-40 flex-1 overflow-hidden rounded-2xl bg-neutral-100 px-3 pb-2 ${exercise.media ? 'pt-3' : 'pt-12'}`}
+        className={`relative min-h-32 flex-1 overflow-hidden rounded-2xl bg-neutral-100 px-3 pb-2 ${exercise.media ? 'pt-3' : 'pt-12'}`}
       >
         {/* Back to the movement: its photo in small, mirroring the small figure on the photo. */}
         {exercise.media ? (
@@ -1029,7 +1041,7 @@ function ExerciseVisual({ exercise, tips, onInfo }: { exercise: SessionItem['exe
       <ExerciseMedia
         media={exercise.media}
         name={exercise.name}
-        className="min-h-40 flex-1"
+        className="[container-type:size] min-h-32 flex-1"
         overlay={
           (muscles.length > 0 || tips) && (
             <>
@@ -1042,7 +1054,7 @@ function ExerciseVisual({ exercise, tips, onInfo }: { exercise: SessionItem['exe
                 >
                   <span className="min-w-0 flex-1">
                     <span className="block text-[10px] font-bold tracking-wider uppercase opacity-70">{w.tipsCue}</span>
-                    <span className="line-clamp-2 text-sm leading-snug font-medium">{tips.cue}</span>
+                    <span className="line-clamp-2 text-sm leading-snug font-medium [@container(max-height:150px)]:line-clamp-1">{tips.cue}</span>
                   </span>
                   <span aria-hidden className="shrink-0 text-lg leading-none opacity-80">
                     ›
@@ -1056,7 +1068,7 @@ function ExerciseVisual({ exercise, tips, onInfo }: { exercise: SessionItem['exe
     )
   // No photos: how to do it, in words, with the figure at the top right (its title is at the top left).
   return (
-    <div className="relative flex min-h-40 flex-1 flex-col">
+    <div className="relative flex min-h-32 flex-1 flex-col">
       {mini('right-2')}
       <HowTo text={exercise.notes!} className="flex-1" />
     </div>

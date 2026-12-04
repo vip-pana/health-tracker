@@ -9,6 +9,7 @@ import { programToEdit } from './training'
 import { reviewFacts } from './review'
 import { uid } from '../auth/user'
 import { coachText, replyLanguage } from './texts'
+import { withoutIds } from '../../shared/training'
 
 const HISTORY = 20
 
@@ -26,7 +27,7 @@ If the answer needs a lasting change to the meal plan or the training program, s
 AZIONE: {"kind": "piano_alimentare" | "scheda", "request": "<what to change, in ${lang}>"}
 The app does not start anything by itself: it shows the user a button to prepare that draft, and only their tap starts it. So never say you have started or are preparing a draft; offer it (${lang === 'English' ? '"I can prepare it if you like"' : '"se vuoi te la preparo"'}). Do not add the line for one-off advice.
 CONTEXT and REVIEW_FACTS are your internal data, not something the user sees: in the reply never mention them, their field names, ids or a "catalog"; talk about foods, meals and exercises by name.
-Plain text only, no Markdown (no ** or #); for lists use lines starting with "- ".
+Plain text only, no Markdown (no ** or #); for lists use lines starting with "- ". Say each thing once: never repeat a sentence or a suggestion already in the reply.
 Not medical advice: for pain that persists, sharp pain, or medical conditions, recommend seeing a doctor or physiotherapist.`
 
 // Added when the user spoke: the reply is read aloud by the phone.
@@ -247,9 +248,9 @@ export async function sendMessage(
     ...history.map((m) => ({ role: m.role, content: m.content })),
     { role: 'user', content },
   ]
-  const reply = await chat(messages, { thinking: false, maxTokens: 1200, timeoutMs: 120_000, ...chatOpts })
+  const reply = await chat(messages, { thinking: false, maxTokens: 1200, timeoutMs: 120_000, prose: true, ...chatOpts })
   const { text, action: act } = splitAction(reply)
-  const answer = say(chatId, { role: 'assistant', content: text || '…' })
+  const answer = say(chatId, { role: 'assistant', content: withoutIds(text) || '…' })
   // A change is only offered: the draft starts when the user taps "Prepara" on this card.
   if (act) {
     const data = act.kind === 'scheda' && editing && programId ? { ...act, programId } : act

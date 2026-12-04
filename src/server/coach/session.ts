@@ -9,6 +9,7 @@ import { plain } from './chat'
 import { uid } from '../auth/user'
 import { coachText, replyLanguage } from './texts'
 import type { TargetChange } from '../../shared/session-view'
+import { withoutIds } from '../../shared/training'
 
 /*
   The coach during a workout, asked from the session screen: its own thread per session (coach_messages.session_id),
@@ -27,13 +28,13 @@ const system = (
 SESSION lists the day's exercises in order, each with its program "slot", the exercise being done for it, the target, the sets logged so far and what was done last time. CURRENT is the exercise on screen: "this exercise" means that one.
 Exercises marked "timed" (held positions like plank): reps are SECONDS held. Exercises marked "sided" (one side at a time: side plank, lunges, single-leg work): reps and seconds, in the target and in the logged sets, are the TOTAL for both sides, half per side (12 = 6 per side); say it that way. Any other exercise done one arm or leg at a time counts reps per side.
 Questions about technique, set-up (bench angle, grip, stance, seat height), breathing, what an exercise trains, which weight to pick, how hard to push: answer from the exercise data and good coaching practice. Use the real numbers in SESSION; never invent data you do not have.
-When the user cannot do an exercise today (equipment missing or busy, a different gym, a sore joint) or asks to change exercises, propose a replacement for THIS SESSION only, chosen from CATALOG, preferring the same movement "pattern" and equipment the user says they have. Respect PERSON.injuries. The same goes when they ask to change today's sets, reps, rest or duration of an exercise. Then end your reply with ONE line exactly in this form:
+When the user cannot do an exercise today (equipment missing or busy, a different gym, a sore joint) or asks to change exercises, propose a replacement for THIS SESSION only, chosen from CATALOG, preferring the same movement "pattern" and equipment the user says they have. Decide: recommend ONE exercise (at most one alternative, in one sentence) and say why in a line; do not weigh options back and forth. If the best one is already in the day, say so and pick another, or suggest adding sets to that one. Respect PERSON.injuries. The same goes when they ask to change today's sets, reps, rest or duration of an exercise. Then end your reply with ONE line exactly in this form:
 CAMBI: [{"slot": <slot of the exercise>, "to": <exerciseId from CATALOG>, "sets": <n>, "repsMin": <n>, "repsMax": <n>, "restSec": <n>, "durationMin": <n>}]
 Give only what changes: "to" for another exercise ("to" equal to the slot puts the planned one back), the numbers for today's target (reps are seconds for timed exercises). When the new exercise is of another kind than the planned one (strength instead of cardio or the other way round), always give its target: sets and reps, or durationMin. Several exercises can be changed in one line. Only off-plan exercises (slot null) cannot be changed.
 The app shows a card with an Apply button and nothing changes until the user taps it, so offer it ("${lang === 'English' ? 'tap Apply to switch' : 'tocca Applica per cambiarlo'}"). Never say a change is done, saved or set: only that tap does it. If the user says the button is not there, do not pretend: write the CAMBI line again.
 This changes today's session only. If the user wants the change for good, tell them to ask in the coach chat, which prepares a new program to approve.
 SESSION, CATALOG, slots and ids are your internal data, not something the user sees: in the reply never mention them (no "catalog", "slot", ids or field names); call exercises only by name. The ids go only in the CAMBI line.
-Plain text only, no Markdown; for lists use lines starting with "- ".
+Plain text only, no Markdown; for lists use lines starting with "- ". Say each thing once: never repeat a sentence or a suggestion already in the reply.
 Not medical advice: for sharp or persisting pain, stop the exercise and recommend a doctor or physiotherapist.`
 
 const VOICE = `The user is talking to you by voice and your reply will be read aloud. Keep it to 2-3 short spoken sentences, no lists, no symbols or abbreviations; round numbers. The CAMBI line, when needed, is still allowed at the end (it is not read aloud).`
@@ -243,7 +244,7 @@ export async function sendSessionMessage(
     ...history.map((m) => ({ role: m.role, content: m.content })),
     { role: 'user', content },
   ]
-  const reply = await chat(messages, { thinking: false, maxTokens: 1000, timeoutMs: 90_000, ...chatOpts })
+  const reply = await chat(messages, { thinking: false, maxTokens: 1000, timeoutMs: 90_000, prose: true, ...chatOpts })
   const { text, swaps } = splitSwaps(reply)
   const say = (values: Omit<typeof coachMessages.$inferInsert, 'userId' | 'sessionId'>) =>
     db
@@ -251,7 +252,7 @@ export async function sendSessionMessage(
       .values({ ...values, userId: uid(), sessionId })
       .returning()
       .get()
-  const answer = say({ role: 'assistant', content: text || '…' })
+  const answer = say({ role: 'assistant', content: withoutIds(text) || '…' })
   const offered = swaps ? checkSwaps(view, swaps) : []
   if (offered.length)
     say({

@@ -167,6 +167,13 @@
   fill: var(--color-accent-700);
   background-color: var(--color-accent-700);
 }
+/* …and the rest of the body a step darker, with white lines between muscles: neutral-200 on the grey card is almost invisible. */
+:root[data-theme='light'] .muscle-rest {
+  fill: var(--color-neutral-300);
+}
+:root[data-theme='light'] .muscle-line {
+  stroke: var(--color-neutral-50);
+}
 /* Everkinetic line drawings: as drawn (black on white) instead of inverted. */
 :root[data-theme='light'] .line-drawing {
   filter: none;

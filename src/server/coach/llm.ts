@@ -28,6 +28,8 @@ type ChatOptions = {
   fetchFn?: typeof fetch
   // Streams the reply: called with each piece of text as the model writes it. The full text is still returned.
   onDelta?: (text: string) => void
+  // A reply in words for the person (chat), not JSON: discourage repeating and stop a reply that loops.
+  prose?: boolean
 }
 
 export async function chat(messages: ChatMessage[], opts: ChatOptions = {}) {
@@ -50,6 +52,8 @@ async function request(messages: ChatMessage[], opts: ChatOptions, signal: Abort
     body: JSON.stringify({
       model: opts.model ?? model,
       temperature: 0.4,
+      // Prose only: in JSON the same keys and values come back on purpose.
+      ...(opts.prose && { presence_penalty: 1 }),
       max_tokens: opts.maxTokens ?? 8000,
       // Honoured by Qwen/GLM templates, ignored by the others. Off unless asked: with it on, drafts used up
       // their whole token budget reasoning (SPEC §9.3, 2026-12-01).
@@ -69,9 +73,10 @@ async function request(messages: ChatMessage[], opts: ChatOptions, signal: Abort
     throw new CoachError(coachText().errors.status(res.status, hint))
   }
   const streamed = opts.onDelta && res.body && res.headers.get('content-type')?.includes('text/event-stream')
-  const content = streamed ? await readStream(res.body!, opts.onDelta!) : await whole(res)
+  const content = streamed ? await readStream(res.body!, opts.onDelta!, !!opts.prose) : await whole(res)
   // Some models leak their reasoning inline.
-  return content.replace(/<think>[\s\S]*?<\/think>/g, '').trim()
+  const text = content.replace(/<think>[\s\S]*?<\/think>/g, '')
+  return (opts.prose ? beforeRepeat(text) : text).trim()
 }
 
 async function whole(res: Response) {
@@ -80,7 +85,8 @@ async function whole(res: Response) {
 }
 
 // OpenAI-style server-sent events: "data: {choices:[{delta:{content}}]}" lines, then "data: [DONE]".
-async function readStream(body: ReadableStream<Uint8Array>, onDelta: (text: string) => void) {
+// `prose`: stops reading (and so the model writing) as soon as the reply starts saying something again.
+async function readStream(body: ReadableStream<Uint8Array>, onDelta: (text: string) => void, prose: boolean) {
   const decoder = new TextDecoder()
   let buffer = ''
   let content = ''
@@ -101,8 +107,34 @@ async function readStream(body: ReadableStream<Uint8Array>, onDelta: (text: stri
         // A keep-alive or a malformed event: skip it.
       }
     }
+    // Leaving the loop cancels the body: the connection closes and the model stops writing.
+    if (prose && beforeRepeat(content, true).length < content.length) break
   }
   return content
+}
+
+/*
+  A model can fall into a loop, writing the same paragraph again and again until it runs out of tokens
+  ("Se vuoi cambiare l'esercizio…" twelve times). The reply ends where it starts repeating: at the first
+  sentence of some length that is already there, or that only adds a few words to one already there
+  ("Per ora, se vuoi…"). Short sentences ("Ok.", "Tocca Applica.") may repeat. `streaming`: the last
+  sentence may still be half written, so it is left alone until it ends.
+*/
+const MIN_REPEAT = 40
+export function beforeRepeat(text: string, streaming = false) {
+  const seen: string[] = []
+  // Sentences: up to a full stop, question or exclamation mark followed by a space, or to the end of a line.
+  for (const m of text.matchAll(/[^.!?\n]+(?:[.!?]+(?=\s|$)|\n|$)/g)) {
+    if (streaming && m.index + m[0].length === text.length && !/[.!?\n]$/.test(m[0])) break
+    const norm = m[0]
+      .toLowerCase()
+      .replace(/[^\p{L}\p{N}]+/gu, ' ')
+      .trim()
+    if (norm.length < MIN_REPEAT) continue
+    if (seen.some((s) => s.includes(norm) || norm.includes(s))) return text.slice(0, m.index).trimEnd()
+    seen.push(norm)
+  }
+  return text
 }
 
 // First top-level JSON object in a reply (models sometimes wrap it in prose or code fences).
