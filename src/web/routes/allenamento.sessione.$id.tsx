@@ -36,6 +36,7 @@ import { holdOverrun } from '@/web/lib/workout-prefs'
 import { cancelTimerPush, enablePush, pushEnabled, pushSupported, scheduleTimerPush } from '@/web/lib/push'
 import { useOutbox, useRealId } from '@/web/lib/offline'
 import { PendingSync } from '@/web/components/PendingSync'
+import { VideoButton } from '@/web/components/VideoAnalysis'
 import {
   drillText,
   progressionNote,
@@ -769,6 +770,7 @@ function ExerciseCard({
         <div className="flex items-center justify-between gap-2">
           <p className="truncate text-[11px] font-bold tracking-wider text-neutral-500 uppercase">{w.exerciseOf(index + 1, count)}</p>
           <div className="flex shrink-0 gap-1.5">
+            {!readOnly && !isCardio && <VideoButton sessionId={sessionId} exercise={exercise} />}
             {!readOnly && target && (
               <button
                 type="button"

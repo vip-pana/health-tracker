@@ -1,0 +1,6 @@
+# GPU worker for the video analysis (Python 3.11+, NVIDIA driver with CUDA 13).
+onnxruntime-gpu[cuda,cudnn]>=1.32
+rtmlib>=0.0.16
+opencv-python>=4.10
+numpy>=2.0
+scipy>=1.13

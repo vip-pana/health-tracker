@@ -12,6 +12,8 @@ import { trainingRoutes } from './routes/training'
 import { coachRoutes } from './routes/coach'
 import { progressRoutes } from './routes/progress'
 import { shoppingRoutes } from './routes/shopping'
+import { videoRoutes, videoWorkerRoutes } from './routes/video'
+import { MAX_VIDEO_BYTES } from './video'
 import { seedExercises } from './exercise-seed'
 import { lastBackup } from './backup'
 import { authRoutes, publicAuthRoutes } from './routes/auth'
@@ -47,8 +49,13 @@ const api = new Hono()
   // The language of the request (server/i18n.ts), before anything that writes text.
   .use((c, next) => withLocale(c.req.header('accept-language'), next))
   // The site is public: no request body bigger than 1 MB (the largest real ones, a plan or a chat
-  // message, are a few kB).
-  .use(bodyLimit({ maxSize: 1024 * 1024, onError: (c) => c.json({ error: 'too_large' }, 413) }))
+  // message, are a few kB). Two exceptions: a set's video (up to what Cloudflare lets through) and the
+  // video worker's result (the angles of every rep).
+  .use((c, next) => {
+    const path = c.req.path
+    const maxSize = path === '/api/video/analyses' ? MAX_VIDEO_BYTES + 1024 * 1024 : path.startsWith('/api/video/worker/') ? 20 * 1024 * 1024 : 1024 * 1024
+    return bodyLimit({ maxSize, onError: (c) => c.json({ error: 'too_large' }, 413) })(c, next)
+  })
   // Public: is it up, which version (the deploy waits for it). The last backup (file names, storage
   // errors) only for the owner, signed in.
   .get('/health', (c) => {
@@ -62,6 +69,8 @@ const api = new Hono()
   .route('/auth', publicAuthRoutes)
   // CSP violation reports, posted by browsers without a session (see csp.ts).
   .route('/', cspReportRoute)
+  // The GPU worker that analyses set videos: its own token, no user (routes/video.ts).
+  .route('/video/worker', videoWorkerRoutes)
   // …everything after this needs one: "Authorization: Bearer <token>" (the app keeps it in localStorage;
   // a header and not a cookie, because the iOS app calls from another origin). The request then runs
   // as that user (see auth/user.ts).
@@ -83,6 +92,7 @@ const api = new Hono()
   .route('/coach', coachRoutes)
   .route('/progress', progressRoutes)
   .route('/shopping', shoppingRoutes)
+  .route('/video', videoRoutes)
 
 // Every response, pages included (index.ts serves them on this same app): no framing by other sites,
 // HTTPS only from the first visit on (HSTS), no MIME sniffing, no referrer to other sites. The Content

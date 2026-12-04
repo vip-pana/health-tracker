@@ -85,6 +85,11 @@ export const en: Messages = {
     status: (status: number) => (status === 400 ? 'Check what you entered: something is not right' : `Error ${status}`),
     offline: 'No connection: try again when you are online',
     codes: {
+      video_disabled: 'Video analysis is off',
+      video_too_large: 'Video too large: record at 1080p or shorten the set',
+      video_unsupported: 'This file is not a video',
+      video_move_unknown: 'Video analysis does not know this exercise yet',
+      video_daily_limit: 'Too many videos analysed today: try again tomorrow',
       barcode_exists: 'A product with this barcode already exists',
       label_reader_disabled: 'Label reading not set up (REGOLO_API_KEY missing)',
       image_too_large: 'Image too large',
