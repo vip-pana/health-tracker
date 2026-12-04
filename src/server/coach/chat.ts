@@ -154,6 +154,7 @@ export const listMessages = (chatId: number | null) =>
             status: aiProposals.status,
             error: aiProposals.error,
             origin: aiProposals.origin,
+            request: aiProposals.request,
             createdAt: aiProposals.createdAt,
           },
         })

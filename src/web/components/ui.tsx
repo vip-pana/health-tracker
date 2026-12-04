@@ -220,12 +220,15 @@ export function PillSelect<T extends string | number>({
   "Modifica con il coach" reads as two different ways and not as a text field to fill; `danger`
   actions (Elimina) are red and set apart at the bottom.
 */
+// `triggerClassName`: the button's look when it sits inside other chrome (the chat's glass pill), instead of its own grey circle.
 export function ActionMenu({
   label,
   items,
+  triggerClassName,
 }: {
   label: string
   items: { label: string; hint?: string; icon?: ReactNode; onSelect: () => void; danger?: boolean }[]
+  triggerClassName?: string
 }) {
   const [open, setOpen] = useState(false)
   const root = useRef<HTMLDivElement>(null)
@@ -249,7 +252,7 @@ export function ActionMenu({
         aria-label={label}
         onClick={() => setOpen(!open)}
         className={cx(
-          'hit flex size-8 items-center justify-center rounded-full bg-neutral-100 text-neutral-600 transition',
+          triggerClassName ?? 'hit flex size-8 items-center justify-center rounded-full bg-neutral-100 text-neutral-600 transition',
           open && 'ring-2 ring-neutral-900 ring-inset',
         )}
       >

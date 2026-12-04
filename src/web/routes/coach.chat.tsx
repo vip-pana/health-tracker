@@ -2,7 +2,7 @@ import { intl, t } from '@/web/lib/i18n'
 import { ask } from '@/web/components/Confirm'
 import { Link, createFileRoute, useRouter } from '@tanstack/react-router'
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react'
-import { IconArrowUp, IconBack, IconCompose, IconHistory, IconMic, IconPencil, IconPlus, IconStop, IconTrash } from '@/web/components/icons'
+import { IconArrowUp, IconBack, IconCompose, IconChevronDown, IconHistory, IconMic, IconPencil, IconPlus, IconStop, IconTrash } from '@/web/components/icons'
 import { Sheet } from '@/web/components/Sheet'
 import { ActionMenu, Button, Field, Input, Loading } from '@/web/components/ui'
 import { WAITS, Waiting, waitFor } from '@/web/components/Waiting'
@@ -74,7 +74,8 @@ function ChatPage() {
   // The bin deletes the open chat (its drafts stay, under "Altre proposte"). Leave it first: a new chat, instead
   // of reloading a deleted one.
   const deleteChat = async (id: number) => {
-    if (!(await ask(t.coach.chat.deleteChatAsk, { confirmLabel: t.coach.chat.deleteChat }))) return
+    const name = chatList.data?.find((c) => c.id === id)?.title ?? t.coach.chat.thisChat
+    if (!(await ask(t.coach.chat.deleteChatAsk(name), { message: t.coach.chat.deleteChatDetail, confirmLabel: t.coach.chat.deleteChat }))) return
     setText('')
     show(undefined)
     remove.mutate(id)
@@ -100,9 +101,23 @@ function ChatPage() {
     el?.setSelectionRange(el.value.length, el.value.length)
   }, [testo])
 
-  // Keep the newest message in view (also when the keyboard resizes the list).
+  // Keep the newest message in view (also when the keyboard resizes the list), unless the person has scrolled up to
+  // read: then a ↓ takes them back. Sending something always goes back to the bottom.
+  const [atBottom, setAtBottom] = useState(true)
+  const follow = useRef(true)
+  const toBottom = (behavior: ScrollBehavior = 'smooth') => list.current?.scrollTo({ top: list.current.scrollHeight, behavior })
+  const onScroll = () => {
+    const el = list.current
+    if (!el) return
+    const near = el.scrollHeight - el.scrollTop - el.clientHeight < 80
+    follow.current = near
+    setAtBottom(near)
+  }
   useEffect(() => {
-    list.current?.scrollTo({ top: list.current.scrollHeight, behavior: 'smooth' })
+    if (pending) follow.current = true
+  }, [pending])
+  useEffect(() => {
+    if (follow.current) toBottom()
   }, [messages.length, pending, vp.height, send.partial.length, bottomHeight])
 
   // Spoken message: what was heard goes out by itself, and the reply is read aloud as it streams in.
@@ -153,16 +168,26 @@ function ChatPage() {
         >
           <IconBack className="size-6" />
         </button>
-        <div className="flex min-h-11 min-w-0 flex-1 flex-col justify-center rounded-full px-4 py-1 glass">
-          <p className="font-display text-xl leading-none font-extrabold uppercase">{t.coach.chat.title}</p>
-          {/* Which chat this is: its name (the first question, or the one given with Rinomina). */}
-          {title && <p className="truncate text-xs text-neutral-500">{title}</p>}
-        </div>
-        <div className="flex shrink-0 items-center gap-1 rounded-full p-1.5 glass">
+        {/* Which chat this is (its name: the first question, or the one given with Rinomina); a tap opens the previous chats. */}
+        <button
+          type="button"
+          onClick={() => setChats(true)}
+          aria-label={t.coach.chat.chats}
+          className="flex min-h-11 min-w-0 flex-1 flex-col justify-center rounded-full px-4 py-1 text-left glass active:opacity-80"
+        >
+          <span className="font-display text-xl leading-none font-extrabold uppercase">{t.coach.chat.title}</span>
+          {title && (
+            <span className="flex min-w-0 items-center gap-1 text-xs text-neutral-500">
+              <span className="truncate">{title}</span>
+              <IconChevronDown className="size-3 shrink-0" />
+            </span>
+          )}
+        </button>
+        <div className="flex shrink-0 items-center gap-1 rounded-full glass">
           {/* Nothing is lost: the conversation stays in the previous chats. */}
           <button
             type="button"
-            className="flex size-8 items-center justify-center rounded-full text-neutral-700 disabled:opacity-30"
+            className="flex size-11 items-center justify-center rounded-full text-neutral-700 transition active:bg-neutral-100 disabled:opacity-30"
             disabled={!chat || pending}
             onClick={() => {
               setText('')
@@ -175,6 +200,7 @@ function ChatPage() {
           {/* Everything else about chats: the previous ones, and renaming or deleting the open one. */}
           <ActionMenu
             label={t.coach.chat.chatOptions}
+            triggerClassName="flex size-11 items-center justify-center rounded-full text-neutral-700 transition active:bg-neutral-100"
             items={[
               { label: t.coach.chat.chats, icon: <IconHistory />, onSelect: () => setChats(true) },
               ...(chat
@@ -190,6 +216,7 @@ function ChatPage() {
 
       <div
         ref={list}
+        onScroll={onScroll}
         className="absolute inset-0 overflow-y-auto overscroll-contain px-4"
         style={{ paddingTop: topHeight + 8, paddingBottom: bottomHeight + 8 }}
       >
@@ -210,7 +237,7 @@ function ChatPage() {
         ) : !chat && !pending ? (
           <Welcome onPick={(q) => setText(q)} />
         ) : (
-          <ul className="space-y-5">
+          <ul role="log" aria-live="polite" aria-busy={pending} className="space-y-5">
             {groupReviewDrafts(messages).map((item) =>
               Array.isArray(item) ? (
                 <ReviewDraftsCard key={item.map((m) => m.id).join('-')} drafts={item.map((m) => m.proposal)} />
@@ -223,8 +250,8 @@ function ChatPage() {
                 <li className="flex justify-end">
                   <div className="max-w-[85%] rounded-3xl bg-neutral-100 px-4 py-2.5 text-[15px] whitespace-pre-line opacity-70">{send.variables?.message}</div>
                 </li>
-                <li>
-                  {/* The reply as it streams in; three dots only until the first words arrive (well under a second). */}
+                <li aria-hidden={!!streaming(send.partial)}>
+                  {/* The reply as it streams in (hidden from screen readers until it is saved, so it is read once); three dots only until the first words arrive (well under a second). */}
                   {streaming(send.partial) ? (
                     <p className="text-[15px] leading-relaxed whitespace-pre-line text-neutral-800">{streaming(send.partial)}</p>
                   ) : (
@@ -240,6 +267,18 @@ function ChatPage() {
           </ul>
         )}
       </div>
+
+      {!atBottom && (
+        <button
+          type="button"
+          onClick={() => toBottom()}
+          aria-label={t.coach.chat.jumpToLatest}
+          className="absolute right-4 z-10 flex size-11 items-center justify-center rounded-full text-neutral-900 glass active:opacity-80"
+          style={{ bottom: bottomHeight + 8 }}
+        >
+          <IconChevronDown className="size-5" />
+        </button>
+      )}
 
       <div
         ref={bottom}
@@ -260,13 +299,13 @@ function ChatPage() {
           </div>
         )}
         {busy && <p className="px-2 pb-2 text-xs text-neutral-500">{t.coach.chat.busy}</p>}
-        <form onSubmit={submit} className="flex items-end gap-2 rounded-[1.75rem] p-1.5 glass">
+        <form onSubmit={submit} className="flex items-end gap-2 rounded-[1.75rem] p-1 glass">
           <button
             type="button"
             disabled={!ready || busy || pending}
             onClick={() => setMenu(true)}
             aria-label={t.coach.chat.actionsLabel}
-            className="flex size-9 shrink-0 items-center justify-center rounded-full text-neutral-600 disabled:opacity-30"
+            className="flex size-11 shrink-0 items-center justify-center rounded-full text-neutral-600 transition active:bg-neutral-100 disabled:opacity-30"
           >
             <IconPlus className="size-6" />
           </button>
@@ -278,13 +317,14 @@ function ChatPage() {
             readOnly={voice.listening}
             onChange={(e) => setText(e.target.value)}
             onKeyDown={(e) => {
-              if (e.key === 'Enter' && !e.shiftKey && !('ontouchstart' in window)) {
-                e.preventDefault()
-                submit()
-              }
+              if (e.key !== 'Enter' || e.shiftKey || e.ctrlKey || e.metaKey || e.altKey || 'ontouchstart' in window) return
+              e.preventDefault()
+              // Enter that confirms a word of a Chinese, Japanese or Korean keyboard is not a send.
+              if (e.nativeEvent.isComposing || e.keyCode === 229 || e.repeat) return
+              submit()
             }}
             // 16px text: smaller fonts make iOS zoom the page on focus.
-            className="max-h-[8.25rem] min-w-0 flex-1 resize-none bg-transparent py-1.5 text-base leading-6 text-neutral-900 outline-none placeholder:text-neutral-400"
+            className="max-h-[8.25rem] min-w-0 flex-1 resize-none bg-transparent py-2.5 text-base leading-6 text-neutral-900 outline-none placeholder:text-neutral-400"
           />
           {voice.available && (voice.listening || !text.trim()) ? (
             <button
@@ -292,7 +332,7 @@ function ChatPage() {
               disabled={!ready || pending}
               onClick={() => void talk()}
               aria-label={voice.listening ? t.coach.chat.stopListening : t.coach.chat.talk}
-              className={`flex size-9 shrink-0 items-center justify-center rounded-full text-white transition disabled:bg-neutral-200 disabled:text-neutral-400 ${voice.listening ? 'animate-pulse bg-red-600' : 'bg-accent-600'}`}
+              className={`flex size-11 shrink-0 items-center justify-center rounded-full text-white transition disabled:bg-neutral-200 disabled:text-neutral-400 ${voice.listening ? 'animate-pulse bg-red-600' : 'bg-accent-600'}`}
             >
               {voice.listening ? <IconStop className="size-5" /> : <IconMic className="size-5" />}
             </button>
@@ -301,7 +341,7 @@ function ChatPage() {
               type="submit"
               disabled={!ready || pending || !text.trim()}
               aria-label={t.coach.chat.send}
-              className="flex size-9 shrink-0 items-center justify-center rounded-full bg-accent-600 text-white transition disabled:bg-neutral-200 disabled:text-neutral-400"
+              className="flex size-11 shrink-0 items-center justify-center rounded-full bg-accent-600 text-white transition disabled:bg-neutral-200 disabled:text-neutral-400"
             >
               <IconArrowUp className="size-5" />
             </button>
@@ -535,6 +575,8 @@ function ReviewDraftsCard({ drafts }: { drafts: NonNullable<ChatMessage['proposa
 }
 
 // A draft followed from "in preparazione" to "da approvare".
+const made = new Intl.DateTimeFormat(intl, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
+
 function ProposalCard({ p }: { p: NonNullable<ChatMessage['proposal']> }) {
   return (
     <li>
@@ -543,12 +585,16 @@ function ProposalCard({ p }: { p: NonNullable<ChatMessage['proposal']> }) {
         params={{ id: String(p.id) }}
         className="flex items-center justify-between gap-3 rounded-2xl bg-neutral-50 px-4 py-3 text-sm ring-1 ring-neutral-200"
       >
-        <span className="font-semibold">
-          {KIND_LABELS[p.kind]}
-          {p.origin === 'revisione' && <span className="font-normal text-neutral-500"> · {t.coach.review}</span>}
-          {p.origin === 'importazione' && (
-            <span className="font-normal text-neutral-500"> · {p.kind === 'piano_alimentare' ? t.coach.fromDietitian : t.coach.fromPdf}</span>
-          )}
+        <span className="min-w-0">
+          <span className="font-semibold">
+            {KIND_LABELS[p.kind]}
+            {p.origin === 'revisione' && <span className="font-normal text-neutral-500"> · {t.coach.review}</span>}
+            {p.origin === 'importazione' && (
+              <span className="font-normal text-neutral-500"> · {p.kind === 'piano_alimentare' ? t.coach.fromDietitian : t.coach.fromPdf}</span>
+            )}
+          </span>
+          {/* Which draft this is, when a chat has several alike: what was asked (or corrected), else when it was made. */}
+          <span className="block truncate text-xs text-neutral-500">{p.request ? `«${p.request}»` : made.format(new Date(p.createdAt))}</span>
         </span>
         <DraftStatus status={p.status} />
       </Link>
