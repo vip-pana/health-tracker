@@ -152,13 +152,17 @@ function AppLayout() {
         {profile.data?.profile && path !== '/benvenuto' && <OpeningSheets />}
       </main>
 
-      <nav className="pointer-events-none fixed inset-x-0 bottom-0 z-20 px-3 pb-[max(0.75rem,calc(env(safe-area-inset-bottom)-0.5rem))] [view-transition-name:app-nav]">
+      {/*
+        Anchored to the top and as tall as the whole screen (100lvh), not to bottom: 0. iOS (the PWA) at times
+        takes the viewport as shorter than the screen, and a bar at its bottom then floats well above the edge.
+      */}
+      <nav className="pointer-events-none fixed inset-x-0 top-0 z-20 flex h-lvh flex-col justify-end px-3 pb-[max(0.75rem,calc(env(safe-area-inset-bottom)-0.5rem))]">
         {/*
           A floating glass pill (taps around it reach the page). The area's three pages, the coach in the middle
           (a raised bubble, one thumb away from both hands) and Opzioni (Impostazioni) last:
           Oggi · Piano · ◎ · Storico · Opzioni.
         */}
-        <ul className="pointer-events-auto mx-auto flex max-w-[34.5rem] rounded-full px-1 glass">
+        <ul className="pointer-events-auto mx-auto flex w-full max-w-[34.5rem] rounded-full px-1 glass [view-transition-name:app-nav]">
           {NAV[section].slice(0, 2).map((item) => (
             <NavLink key={item.to} item={item} path={path} />
           ))}
