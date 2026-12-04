@@ -77,7 +77,6 @@ export const nutrition = {
     emptyOption: 'vuota',
     foods: (n: number) => (n === 1 ? '1 alimento' : `${n} alimenti`),
     add: '+ Aggiungi',
-    otherChoice: 'Altro',
     addTo: (slot: MealSlot) => `Aggiungi ${atSlot[slot]}`,
     removeFrom: (slot: MealSlot) => `Togli ${fromSlot[slot]}`,
     fromPlan: 'Dal piano',

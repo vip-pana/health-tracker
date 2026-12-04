@@ -162,7 +162,7 @@ function AppLayout() {
           (a raised bubble, one thumb away from both hands) and Opzioni (Impostazioni) last:
           Oggi · Piano · ◎ · Storico · Opzioni.
         */}
-        <ul className="pointer-events-auto mx-auto flex w-full max-w-[34.5rem] rounded-full px-1 glass [view-transition-name:app-nav]">
+        <ul className="pointer-events-auto mx-auto flex w-full max-w-[34.5rem] rounded-full px-1 glass-bar [view-transition-name:app-nav]">
           {NAV[section].slice(0, 2).map((item) => (
             <NavLink key={item.to} item={item} path={path} />
           ))}

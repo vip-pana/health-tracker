@@ -75,7 +75,6 @@ export const nutrition: typeof It = {
     emptyOption: 'empty',
     foods: (n) => (n === 1 ? '1 food' : `${n} foods`),
     add: '+ Add',
-    otherChoice: 'Other',
     addTo: (slot) => `Add ${atSlot[slot]}`,
     removeFrom: (slot) => `Remove ${fromSlot[slot]}`,
     fromPlan: 'From the plan',

@@ -86,13 +86,6 @@ export function MealCard({ date, slot, entries, options, suggestedId, fits, now,
     setEditing(null)
   }
 
-  // The plan's option, ready to log: the sheet opens on its review.
-  const eatFeatured = () => {
-    if (!featured) return
-    setOpen(true)
-    eat(featured)
-  }
-
   // Oggi is one screen: compact rows, and the meal of now open with each food; the meal itself opens in a sheet.
   // Back one step: from the add page to the meal, from "Descrivi" to the page that opened it.
   const back = (to: 'main' | 'add') => (
@@ -258,7 +251,6 @@ export function MealCard({ date, slot, entries, options, suggestedId, fits, now,
           setOpen(true)
           setView('add')
         }}
-        onEat={eatFeatured}
         onRestore={() => skip.mutate({ mealSlot: slot, skipped: false })}
       >
         {sheet}
@@ -366,8 +358,9 @@ function MealRow({
 /*
   The meal of now, open on the page like the set to do in a workout: its name and kcal, then each food
   eaten with its kcal (the list scrolls inside when long, the page does not; adding is in the sheet); still to
-  eat, the plan's suggestion with its foods and "Mangiato" (which opens the review of the portions);
-  skipped, why and "Ripristina". The header and "Altro" open the meal's sheet (`children`).
+  eat, the plan's suggestion with its foods (no shortcut to log it: a tap opens the sheet, where the user
+  checks what it holds before "Mangiato"); skipped, why and "Ripristina". The header and the suggestion
+  open the meal's sheet (`children`).
 */
 function FocusMeal({
   slot,
@@ -379,7 +372,6 @@ function FocusMeal({
   restoring,
   onOpen,
   onAdd,
-  onEat,
   onRestore,
   children,
 }: {
@@ -392,7 +384,6 @@ function FocusMeal({
   restoring: boolean
   onOpen: () => void
   onAdd: () => void
-  onEat: () => void
   onRestore: () => void
   children: React.ReactNode
 }) {
@@ -439,27 +430,17 @@ function FocusMeal({
           </button>
         </div>
       ) : featured ? (
-        <>
-          <div className="min-h-0 flex-1 overflow-y-auto">
-            <p className="flex items-baseline justify-between gap-3">
-              <span className="min-w-0 text-sm font-semibold text-neutral-900">
-                <span className="mr-1.5 text-[10px] font-bold tracking-wider text-neutral-500 uppercase">{t.nutrition.meal.suggested}</span>
-                {featured.name}
-              </span>
-              <span className="shrink-0 text-sm font-semibold text-neutral-600 tabular-nums">{Math.round(featured.totals.kcal * scale)} kcal</span>
-            </p>
-            {/* The foods on lines that wrap, not one per line: all of them fit above the button. */}
-            <FoodsLine items={featured.items} scale={scale} />
-          </div>
-          <div className="flex shrink-0 items-center gap-3">
-            <Button className="flex-1 py-2.5" disabled={!featured.items.length} onClick={onEat}>
-              {t.nutrition.meal.ate} ✓
-            </Button>
-            <button type="button" className="hit shrink-0 px-2 text-sm font-semibold text-neutral-600" onClick={onOpen}>
-              {t.nutrition.meal.otherChoice}
-            </button>
-          </div>
-        </>
+        <button type="button" aria-haspopup="dialog" className="block min-h-0 w-full flex-1 overflow-y-auto text-left" onClick={onOpen}>
+          <span className="flex items-baseline justify-between gap-3">
+            <span className="min-w-0 text-sm font-semibold text-neutral-900">
+              <span className="mr-1.5 text-[10px] font-bold tracking-wider text-neutral-500 uppercase">{t.nutrition.meal.suggested}</span>
+              {featured.name}
+            </span>
+            <span className="shrink-0 text-sm font-semibold text-neutral-600 tabular-nums">{Math.round(featured.totals.kcal * scale)} kcal</span>
+          </span>
+          {/* The foods on lines that wrap, not one per line. */}
+          <FoodsLine items={featured.items} scale={scale} />
+        </button>
       ) : (
         <div className="flex flex-1 items-center justify-between gap-3 text-sm">
           <p className="text-neutral-500">{t.nutrition.meal.nothingPlanned}</p>
