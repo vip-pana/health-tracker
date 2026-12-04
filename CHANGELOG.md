@@ -1,5 +1,14 @@
 # Changelog
 
+## [1.49.2](https://github.com/vip-pana/health-tracker/compare/v1.49.1...v1.49.2) (2026-12-04)
+
+
+### Bug Fixes
+
+* bottom bar at the screen's real bottom edge in the PWA ([#155](https://github.com/vip-pana/health-tracker/issues/155)) ([fdc3cb0](https://github.com/vip-pana/health-tracker/commit/fdc3cb0285a10e267b5cd3dba780e4cb738522ef))
+* open the meal to log it, denser bottom bar ([#158](https://github.com/vip-pana/health-tracker/issues/158)) ([f82c36e](https://github.com/vip-pana/health-tracker/commit/f82c36e7d88304c419d0acd86cf1de6ebf5a8dae))
+* readable session card and a coach that stops repeating itself ([#157](https://github.com/vip-pana/health-tracker/issues/157)) ([8ad6987](https://github.com/vip-pana/health-tracker/commit/8ad698743c4b82c365d234341ff0c353f114815d))
+
 ## [1.49.1](https://github.com/vip-pana/health-tracker/compare/v1.49.0...v1.49.1) (2026-12-04)
 
 
