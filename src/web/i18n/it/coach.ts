@@ -25,6 +25,10 @@ export const coach = {
           ? `1 piano alimentare, ${ok ? 'approvato' : 'non approvato'}`
           : `${n} piani alimentari, ${ok === 0 ? 'nessuno approvato' : `di cui ${ok} ${ok === 1 ? 'approvato' : 'approvati'}`}`,
     },
+    // The chat list, grouped by when each chat was last used, with what waits in it.
+    chatGroups: { today: 'Oggi', yesterday: 'Ieri', week: 'Ultimi 7 giorni', earlier: 'Prima' },
+    mealsToAdd: (n: number) => (n === 1 ? '1 pasto da aggiungere' : `${n} pasti da aggiungere`),
+    draftsToApprove: (n: number) => (n === 1 ? '1 bozza da approvare' : `${n} bozze da approvare`),
     openNow: 'aperta ora',
     deleteChat: 'Elimina chat',
     chatOptions: 'Opzioni della chat',
@@ -65,6 +69,16 @@ export const coach = {
       'Sono un’intelligenza artificiale e posso sbagliare: do indicazioni generali, non pareri medici. Per patologie, gravidanza, disturbi alimentari o dolori che non passano, chiedi a un medico.',
     draftLink: 'Bozza da approvare →',
     prepare: 'Prepara la bozza',
+    // A meal the user told the chat about (MealCard in coach.chat.tsx).
+    meal: {
+      kicker: (day: string) => `Pasto · ${day}`,
+      added: (slot: string, day: string) => `Nel diario: ${slot}, ${day}`,
+      slot: 'Pasto',
+      openDay: 'Apri la giornata',
+      check: 'Controlla le righe: puoi correggere le kcal o togliere un piatto. Sono stime, spesso sbagliano del 20–30%.',
+      failed: 'Non sono riuscito a stimare questo pasto: aggiungilo da Alimentazione con “Descrivi”.',
+      empty: 'Non è rimasto niente da aggiungere.',
+    },
     toApprove: 'Da approvare →',
     weekNumbers: 'I numeri della settimana',
     weightPerWeek: 'peso/sett.',

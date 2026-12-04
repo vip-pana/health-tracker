@@ -4,7 +4,10 @@ import { Link, createFileRoute, useRouter } from '@tanstack/react-router'
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react'
 import { IconArrowUp, IconBack, IconCompose, IconChevronDown, IconHistory, IconMic, IconPencil, IconPlus, IconStop, IconTrash } from '@/web/components/icons'
 import { Sheet } from '@/web/components/Sheet'
-import { ActionMenu, Button, Field, Input, Loading } from '@/web/components/ui'
+import { ActionMenu, Button, Field, Input, Loading, PillSelect } from '@/web/components/ui'
+import { EstimatedLines, type Line } from '@/web/components/DescribeMeal'
+import { formatDay, useAddEntries } from '@/web/lib/diary'
+import { MEAL_SLOTS, type MealSlot } from '@/shared/nutrition'
 import { WAITS, Waiting, waitFor } from '@/web/components/Waiting'
 import { useVisibleViewport } from '@/web/lib/viewport'
 import { stopListening } from '@/web/lib/voice'
@@ -14,6 +17,7 @@ import {
   STATUS_LABELS,
   proposalError,
   useAcceptSuggestion,
+  useMealLogged,
   useChat,
   useChatAction,
   useChats,
@@ -25,6 +29,7 @@ import {
   useRetry,
   useSendMessage,
   type ChatAction,
+  type ChatMeal,
   type ChatMessage,
   type ProposalRow,
   type ReviewFacts,
@@ -449,6 +454,7 @@ function Message({ m }: { m: ChatMessage }) {
   if (m.kind === 'review') return <ReviewCard facts={m.data as ReviewFacts} />
   if (m.kind === 'proposal' && m.proposal) return <ProposalCard p={m.proposal} />
   if (m.kind === 'suggestion') return <SuggestionCard m={m} />
+  if (m.kind === 'meal') return <MealCard m={m} />
   // The coach's answers: plain text across the page, no bubble.
   return (
     <li className="space-y-2 text-[15px] leading-relaxed whitespace-pre-line text-neutral-800">
@@ -501,6 +507,73 @@ function SuggestionCard({ m }: { m: ChatMessage }) {
       >
         {accept.isPending ? '…' : t.coach.chat.prepare}
       </button>
+    </li>
+  )
+}
+
+// A meal the user told the coach about: the estimated lines, to fix, then "Aggiungi a cena". Nothing is in the
+// diary until that tap; the entries go through the diary's own route, then the card is marked as added.
+function MealCard({ m }: { m: ChatMessage }) {
+  const meal = m.data as ChatMeal
+  const [slot, setSlot] = useState<MealSlot>(meal.slot)
+  const [lines, setLines] = useState<Line[]>(() => meal.items.map((i, key) => ({ ...i, key })))
+  const add = useAddEntries(meal.date)
+  const logged = useMealLogged()
+  const day = formatDay(meal.date)
+  const kcal = Math.round(lines.reduce((s, l) => s + l.kcal, 0))
+  const pending = add.isPending || logged.isPending
+  const save = () => {
+    const items = lines.map(({ key: _, ...i }) => i)
+    add.mutate(
+      { mealSlot: slot, items: items.map(({ portion: _, ...i }) => ({ kind: 'quick' as const, ...i, estimated: true })) },
+      { onSuccess: () => logged.mutate({ messageId: m.id, json: { date: meal.date, slot, items } }) },
+    )
+  }
+  return (
+    <li className="space-y-3 rounded-2xl bg-neutral-50 px-4 py-3 text-sm ring-1 ring-neutral-200">
+      <p className="text-[11px] font-bold tracking-wider text-accent-700 uppercase">{t.coach.chat.meal.kicker(day)}</p>
+      {meal.logged ? (
+        <>
+          <ul className="space-y-0.5">
+            {meal.items.map((i) => (
+              <li key={i.label} className="flex justify-between gap-3">
+                <span className="min-w-0 truncate">{i.label}</span>
+                <span className="shrink-0 text-neutral-500">{Math.round(i.kcal)} kcal</span>
+              </li>
+            ))}
+          </ul>
+          <p className="font-semibold text-accent-700">✓ {t.coach.chat.meal.added(t.labels.slots[meal.slot], day)}</p>
+          <Link to="/alimentazione" search={{ d: meal.date }} className="block font-medium text-accent-700">
+            {t.coach.chat.meal.openDay} →
+          </Link>
+        </>
+      ) : meal.error || !meal.items.length ? (
+        <p className="text-neutral-600">
+          {meal.error && meal.error in t.errors.codes ? t.errors.codes[meal.error as keyof typeof t.errors.codes] : t.coach.chat.meal.failed}
+        </p>
+      ) : (
+        <>
+          <PillSelect
+            size="sm"
+            label={t.coach.chat.meal.slot}
+            value={slot}
+            onChange={setSlot}
+            options={MEAL_SLOTS.map((s) => ({ value: s, label: t.labels.slots[s] }))}
+          />
+          {lines.length ? <EstimatedLines lines={lines} onChange={setLines} /> : <p className="text-neutral-500">{t.coach.chat.meal.empty}</p>}
+          {meal.note && <p className="text-xs text-neutral-500">{meal.note}</p>}
+          <p className="text-xs text-neutral-500">{t.coach.chat.meal.check}</p>
+          {(add.error ?? logged.error) && <p className="text-xs text-red-600">{(add.error ?? logged.error)!.message}</p>}
+          <button
+            type="button"
+            disabled={!lines.length || pending}
+            onClick={save}
+            className="rounded-full bg-accent-600 px-4 py-2 text-xs font-bold text-white uppercase disabled:bg-neutral-200 disabled:text-neutral-400"
+          >
+            {pending ? '…' : `${t.nutrition.meal.addTo(slot)} · ${kcal} kcal`}
+          </button>
+        </>
+      )}
     </li>
   )
 }
@@ -698,6 +771,55 @@ function DraftLink({ p }: { p: DraftChip }) {
   )
 }
 
+type ChatRow = NonNullable<ReturnType<typeof useChats>['data']>[number]
+type ChatGroup = keyof typeof t.coach.chat.chatGroups
+
+// Which group of the list a chat falls in, by the day it was last used (the phone's local day).
+function chatGroup(lastAt: number, now = new Date()): ChatGroup {
+  const day = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime()
+  const days = Math.round((day(now) - day(new Date(lastAt * 1000))) / 86_400_000)
+  return days <= 0 ? 'today' : days === 1 ? 'yesterday' : days < 7 ? 'week' : 'earlier'
+}
+
+const timeFmt = new Intl.DateTimeFormat(intl, { hour: '2-digit', minute: '2-digit' })
+const weekdayFmt = new Intl.DateTimeFormat(intl, { weekday: 'short' })
+const shortDateFmt = new Intl.DateTimeFormat(intl, { day: 'numeric', month: 'short' })
+const chatTime = (lastAt: number, group: ChatGroup) =>
+  (group === 'today' || group === 'yesterday' ? timeFmt : group === 'week' ? weekdayFmt : shortDateFmt).format(new Date(lastAt * 1000))
+
+// One conversation in the list: its name, when, how it ended, and what waits in it (meals to add, drafts to approve).
+function ChatItem({ c, group, current, onOpen }: { c: ChatRow; group: ChatGroup; current: boolean; onOpen: (id: number) => void }) {
+  const drafts = c.proposals.filter((p) => p.status === 'bozza').length
+  return (
+    <li>
+      <button
+        type="button"
+        onClick={() => onOpen(c.id)}
+        aria-current={current || undefined}
+        className={`block w-full space-y-1 rounded-2xl px-3 py-2.5 text-left ${current ? 'bg-accent-600/15 ring-1 ring-accent-600/40' : 'active:bg-neutral-100'}`}
+      >
+        <span className="flex items-baseline gap-2">
+          <span className="min-w-0 flex-1 truncate font-semibold text-neutral-900">{c.title}</span>
+          <span className="shrink-0 text-xs text-neutral-500 tabular-nums">{chatTime(c.lastAt, group)}</span>
+        </span>
+        {c.preview && <span className="line-clamp-2 text-[13px] leading-snug text-neutral-600">{c.preview.replace(/\*\*(.+?)\*\*/g, '$1')}</span>}
+        {(current || c.mealsToAdd > 0 || drafts > 0) && (
+          <span className="flex flex-wrap gap-1.5 pt-0.5">
+            {current && <span className="rounded-full bg-accent-600 px-2 py-0.5 text-[11px] font-bold text-white uppercase">{t.coach.chat.openNow}</span>}
+            {c.mealsToAdd > 0 && (
+              <span className="rounded-full bg-neutral-100 px-2 py-0.5 text-[11px] font-semibold text-accent-700">{t.coach.chat.mealsToAdd(c.mealsToAdd)}</span>
+            )}
+            {drafts > 0 && (
+              <span className="rounded-full bg-neutral-100 px-2 py-0.5 text-[11px] font-semibold text-accent-700">{t.coach.chat.draftsToApprove(drafts)}</span>
+            )}
+          </span>
+        )}
+        {c.proposals.length > 0 && <span className="block text-xs text-neutral-500">{draftsSummary(c.proposals)}</span>}
+      </button>
+    </li>
+  )
+}
+
 // The previous conversations, each with the drafts the coach made in it: tap to reopen one (it continues where
 // it was). A chat is deleted from inside it (its drafts stay, under "Altre proposte").
 function ChatsSheet({ current, onOpen, onClose }: { current: number | undefined; onOpen: (id: number) => void; onClose: () => void }) {
@@ -714,17 +836,21 @@ function ChatsSheet({ current, onOpen, onClose }: { current: number | undefined;
         <p>{t.coach.chat.noChats}</p>
       ) : (
         <>
-          <ul className="divide-y divide-neutral-200">
-            {data.map((c) => (
-              <li key={c.id}>
-                <button type="button" onClick={() => onOpen(c.id)} className="block w-full space-y-0.5 py-2.5 text-left">
-                  <span className="block truncate font-medium text-neutral-900">{c.title}</span>
-                  {c.id === current && <span className="block text-xs font-semibold text-accent-700">{t.coach.chat.openNow}</span>}
-                  {c.proposals.length > 0 && <span className="block text-xs text-neutral-600">{draftsSummary(c.proposals)}</span>}
-                </button>
-              </li>
-            ))}
-          </ul>
+          {(Object.keys(t.coach.chat.chatGroups) as ChatGroup[]).map((g) => {
+            const chats = data.filter((c) => chatGroup(c.lastAt) === g)
+            return (
+              chats.length > 0 && (
+                <section key={g} className="space-y-1 pb-3">
+                  <p className="px-3 text-[11px] font-bold tracking-wider text-neutral-500 uppercase">{t.coach.chat.chatGroups[g]}</p>
+                  <ul className="space-y-1">
+                    {chats.map((c) => (
+                      <ChatItem key={c.id} c={c} group={g} current={c.id === current} onOpen={onOpen} />
+                    ))}
+                  </ul>
+                </section>
+              )
+            )
+          })}
           {loose.length > 0 && (
             <div className="space-y-2 pt-2">
               <p className="text-[11px] font-bold tracking-wider text-neutral-500 uppercase">{t.coach.chat.otherProposals}</p>

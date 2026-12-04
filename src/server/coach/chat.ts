@@ -3,13 +3,17 @@ import { and, asc, desc, eq, sql } from 'drizzle-orm'
 import { db } from '../db/client'
 import { aiProposals, coachChats, coachMessages } from '../db/schema'
 import { recentSessions, userContext } from './context'
-import { chat, type ChatMessage } from './llm'
+import { CoachError, chat, type ChatMessage } from './llm'
 import { startProposal } from './proposals'
 import { programToEdit } from './training'
 import { reviewFacts } from './review'
 import { uid } from '../auth/user'
 import { coachText, replyLanguage } from './texts'
 import { withoutIds } from '../../shared/training'
+import { MEAL_SLOTS, addDays } from '../../shared/nutrition'
+import { serverToday } from '../profile'
+import { estimateMeal, type MealEstimate } from './estimate'
+import { takeQuickCall } from './limits'
 
 const HISTORY = 20
 
@@ -27,6 +31,9 @@ If the answer needs a lasting change to the meal plan or the training program, s
 AZIONE: {"kind": "piano_alimentare" | "scheda", "request": "<what to change, in ${lang}>"}
 The app does not start anything by itself: it shows the user a button to prepare that draft, and only their tap starts it. So never say you have started or are preparing a draft; offer it (${lang === 'English' ? '"I can prepare it if you like"' : '"se vuoi te la preparo"'}). Do not add the line for one-off advice.
 CONTEXT and REVIEW_FACTS are your internal data, not something the user sees: in the reply never mention them, their field names, ids or a "catalog"; talk about foods, meals and exercises by name.
+LOGGING A MEAL: when the user tells you what they ate (or are eating) and wants it in the diary, or asks you to add it, do not estimate it in your reply: say in one short sentence that you prepared it for them to check, and end with ONE line exactly in this form:
+AZIONE: {"kind": "pasto", "date": "YYYY-MM-DD", "slot": "colazione" | "spuntino" | "pranzo" | "merenda" | "cena", "text": "<every food and drink with the quantity the user gave, in ${lang}>"}
+"date" is CONTEXT.today unless they say otherwise ("ieri sera" = the day before), never in the future and at most 7 days back. "slot" is the meal they name; if they name none, pick it from NOW (before 10:30 colazione, 10:30-12:00 spuntino, 12:00-15:00 pranzo, 15:00-18:30 merenda, after 18:30 cena). The app estimates the values and shows a card the user checks and adds with one tap: never say you have added or logged it. A question about a food (how many kcal in…, is it ok to eat…) is not a meal to log: no line.
 Plain text only, no Markdown (no ** or #); for lists use lines starting with "- ". Say each thing once: never repeat a sentence or a suggestion already in the reply.
 Not medical advice: for pain that persists, sharp pain, or medical conditions, recommend seeing a doctor or physiotherapist.`
 
@@ -34,6 +41,14 @@ Not medical advice: for pain that persists, sharp pain, or medical conditions, r
 const VOICE = `The user is talking to you by voice and your reply will be read aloud by a speech synthesizer. Keep it short and conversational (2-4 sentences, ~60 words), no lists, no symbols or abbreviations (write "grams", "kilocalories"); round numbers. The AZIONE line, when needed, is still allowed at the end (it is not read aloud).`
 
 const action = z.object({ kind: z.enum(['piano_alimentare', 'scheda']), request: z.string().min(1) })
+// A meal to log: what the user said they ate, for which day and meal.
+const mealAction = z.object({
+  kind: z.literal('pasto'),
+  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  slot: z.enum(MEAL_SLOTS),
+  text: z.string().trim().min(2).max(1000),
+})
+const anyAction = z.union([action, mealAction])
 // A suggestion as stored: when the chat was opened from a program's "Chiedi al coach", a program change edits that program.
 const suggestion = action.extend({ programId: z.number().int().positive().optional() })
 
@@ -57,7 +72,7 @@ export function splitAction(reply: string) {
   const m = reply.match(/\n?\s*AZIONE:\s*(\{[\s\S]*\})\s*$/)
   if (!m) return { text: plain(reply), action: null }
   try {
-    return { text: plain(reply.slice(0, m.index)), action: action.parse(JSON.parse(m[1]!)) }
+    return { text: plain(reply.slice(0, m.index)), action: anyAction.parse(JSON.parse(m[1]!)) }
   } catch {
     return { text: plain(reply.slice(0, m.index)), action: null }
   }
@@ -106,11 +121,18 @@ export function listChats() {
   return chatRows().map((c) => ({ ...c, proposals: (drafts.get(c.id) ?? []).map(({ chatId: _, ...d }) => d) }))
 }
 
+const PREVIEW = 120
+
 const chatRows = () =>
   db
     .select({
       id: coachChats.id,
       title: sql<string>`coalesce(${coachChats.title}, (select substr(f.content, 1, ${TITLE}) from ${coachMessages} f where f.chat_id = ${coachChats.id} order by f.role != 'user', f.id limit 1))`,
+      // For the list: when it was last used and how it ended (the last message, cut), so the latest is plain to see.
+      lastAt: sql<number>`max(${coachMessages.createdAt})`,
+      preview: sql<string>`(select substr(l.content, 1, ${PREVIEW}) from ${coachMessages} l where l.chat_id = ${coachChats.id} order by l.id desc limit 1)`,
+      // Meal cards with lines still to add: the list shows them as something waiting for the user.
+      mealsToAdd: sql<number>`(select count(*) from ${coachMessages} m where m.chat_id = ${coachChats.id} and m.kind = 'meal' and json_extract(m.data, '$.logged') = 0 and json_array_length(m.data, '$.items') > 0)`,
     })
     .from(coachChats)
     .innerJoin(coachMessages, eq(coachMessages.chatId, coachChats.id))
@@ -239,6 +261,7 @@ export async function sendMessage(
       content: [
         `${system(replyLanguage())}${voice ? `\n${VOICE}` : ''}`,
         editing && `${EDITING(editing.name)}\n\nEDITING: ${JSON.stringify(editing)}\n\nRECENT_SESSIONS: ${JSON.stringify(recentSessions())}`,
+        `NOW: ${new Date().toTimeString().slice(0, 5)}`,
         `CONTEXT: ${JSON.stringify(ctx)}`,
         `REVIEW_FACTS: ${JSON.stringify(reviewFacts())}`,
       ]
@@ -251,10 +274,62 @@ export async function sendMessage(
   const reply = await chat(messages, { thinking: false, maxTokens: 1200, timeoutMs: 120_000, prose: true, ...chatOpts })
   const { text, action: act } = splitAction(reply)
   const answer = say(chatId, { role: 'assistant', content: withoutIds(text) || '…' })
+  if (act?.kind === 'pasto') await mealCard(chatId, act, chatOpts.fetchFn)
   // A change is only offered: the draft starts when the user taps "Prepara" on this card.
-  if (act) {
+  else if (act) {
     const data = act.kind === 'scheda' && editing && programId ? { ...act, programId } : act
     say(chatId, { role: 'assistant', kind: 'suggestion', data, content: coachText().suggestion(coachText().kinds[act.kind], act.request) })
   }
   return answer
+}
+
+/** A meal card's data: what the user said, the estimate to check, and whether it is in the diary yet. */
+export type ChatMeal = {
+  date: string
+  slot: (typeof MEAL_SLOTS)[number]
+  text: string
+  items: MealEstimate['items']
+  note: string
+  // Why there is nothing to check (the daily cap, a bad estimate): the card then offers "Descrivi" by hand.
+  error: string | null
+  logged: boolean
+}
+
+const mealKcal = (m: Pick<ChatMeal, 'items'>) => Math.round(m.items.reduce((s, i) => s + i.kcal, 0))
+
+// The day the model picked, kept within the last week and never after today.
+const clampDate = (date: string, today = serverToday()) => (date > today ? today : date < addDays(today, -7) ? addDays(today, -7) : date)
+
+/** The meal the user told the chat about, estimated dish by dish (one more short call) as a card to check. */
+async function mealCard(chatId: number, act: z.infer<typeof mealAction>, fetchFn?: typeof fetch) {
+  let estimate: MealEstimate = { items: [], note: '' }
+  let error: string | null = takeQuickCall('stima_pasto')
+  if (!error)
+    try {
+      estimate = await estimateMeal(act.text, fetchFn)
+    } catch (e) {
+      if (!(e instanceof CoachError)) throw e
+      error = 'estimate_failed'
+    }
+  const data: ChatMeal = { date: clampDate(act.date), slot: act.slot, text: act.text, ...estimate, error, logged: false }
+  say(chatId, { role: 'assistant', kind: 'meal', data, content: coachText().meal(act.text, mealKcal(data)) })
+}
+
+/**
+ * The meal of a card is now in the diary (the page logged it through the diary API, with the lines the
+ * user checked): the card remembers it, so it shows as added and cannot be added twice. Null when the
+ * card is not the user's, not a meal or already added.
+ */
+export function mealLogged(id: number, logged: Pick<ChatMeal, 'date' | 'slot' | 'items'>) {
+  const mine = and(eq(coachMessages.userId, uid()), eq(coachMessages.id, id))
+  const row = db.select().from(coachMessages).where(mine).get()
+  if (!row || row.kind !== 'meal' || row.chatId === null) return null
+  const meal = row.data as ChatMeal
+  if (meal.logged) return null
+  const data: ChatMeal = { ...meal, ...logged, logged: true }
+  db.update(coachMessages)
+    .set({ data, content: coachText().mealLogged(meal.text, mealKcal(data)) })
+    .where(mine)
+    .run()
+  return listMessages(row.chatId)
 }

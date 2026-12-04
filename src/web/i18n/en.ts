@@ -250,6 +250,10 @@ export const en: Messages = {
         title: 'A fresh chat every time',
         body: 'The coach bubble always opens a new chat; reopen the previous ones from the clock at the top. In meals, the other options fold into one line you can open.',
       },
+      chatMeals: {
+        title: 'Tell the coach what you ate',
+        body: 'Write “I had tuna pasta for dinner”: the coach estimates the meal line by line and you add it with one tap. Previous chats are grouped by day, with the last message and what is left to do.',
+      },
     },
   },
   reminders: {

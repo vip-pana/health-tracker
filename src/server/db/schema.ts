@@ -465,7 +465,9 @@ export const coachMessages = sqliteTable(
     // suggestion = a change the coach offered in the chat ({ kind, request } in data), waiting for the user's ok:
     // accepting it starts the draft and turns the row into a proposal card.
     // swaps = exercises the coach offered to change for one workout session only ({ swaps: [{ slot, to }], applied } in data).
-    kind: text('kind', { enum: ['text', 'action', 'proposal', 'review', 'suggestion', 'swaps'] })
+    // meal = a meal the user told the chat about, estimated dish by dish (ChatMeal in coach/chat.ts): logged
+    // only when the user taps "Aggiungi" on the card.
+    kind: text('kind', { enum: ['text', 'action', 'proposal', 'review', 'suggestion', 'swaps', 'meal'] })
       .notNull()
       .default('text'),
     // Readable text for every kind: it is also what the model sees in the conversation history.

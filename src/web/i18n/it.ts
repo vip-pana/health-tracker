@@ -261,6 +261,10 @@ export const it = {
         title: 'Una chat nuova ogni volta',
         body: 'La bolla del coach apre sempre una chat nuova; le precedenti le riapri dall’orologio in alto. Nei pasti, le altre opzioni stanno in una riga da aprire.',
       },
+      chatMeals: {
+        title: 'Di’ al coach cosa hai mangiato',
+        body: 'Scrivi “ho mangiato pasta al tonno a cena”: il coach stima il pasto riga per riga e lo aggiungi con un tocco. Le chat precedenti sono divise per giorno, con l’ultimo messaggio e cosa resta da fare.',
+      },
     },
   },
   reminders: {

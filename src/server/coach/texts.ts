@@ -33,6 +33,9 @@ const it = {
   // In an imported row's notes: the reps are one side's, on an exercise the app does not count per side.
   importPerSide: 'per lato',
   suggestion: (kind: string, request: string) => `Proposta: ${kind} (${request}).`,
+  // A meal the user told the chat about, estimated and waiting for "Aggiungi" (or already logged).
+  meal: (what: string, kcal: number) => `Pasto da aggiungere: ${what} (~${kcal} kcal).`,
+  mealLogged: (what: string, kcal: number) => `Pasto aggiunto al diario: ${what} (~${kcal} kcal).`,
   // A change for one workout only, offered by the coach during the session ("Panca piana → Piegamenti").
   swaps: (list: string) => `Cambi proposti per oggi: ${list}.`,
   reviewMessage: (notes: string) => `I numeri della settimana: ${notes}`,
@@ -118,6 +121,8 @@ const en: typeof it = {
   dietitianNote: (date, kcal) => `Nutritionist’s plan imported on ${date}: ${sign(kcal)} kcal`,
   importPerSide: 'per side',
   suggestion: (kind, request) => `Suggestion: ${kind} (${request}).`,
+  meal: (what, kcal) => `Meal to add: ${what} (~${kcal} kcal).`,
+  mealLogged: (what, kcal) => `Meal added to the diary: ${what} (~${kcal} kcal).`,
   swaps: (list) => `Changes offered for today: ${list}.`,
   reviewMessage: (notes) => `This week's numbers: ${notes}`,
   problems: {

@@ -1,4 +1,5 @@
 import { Hono, type Context } from 'hono'
+import { MEAL_SLOTS } from '../../shared/nutrition'
 import { zValidator } from '@hono/zod-validator'
 import { streamSSE } from 'hono/streaming'
 import { z } from 'zod'
@@ -12,7 +13,19 @@ import { approve, getProposal, retryProposal, startProposal } from '../coach/pro
 import { reviewFacts } from '../coach/review'
 import { draftShopping, type NutritionDraft } from '../coach/nutrition'
 import { COACH_LIMITS, coachBusy, expireStale, proposalBlock, proposalsToday, takeQuickCall } from '../coach/limits'
-import { acceptSuggestion, deleteChat, latestChat, listChats, listMessages, newChat, ownChat, renameChat, runAction, sendMessage } from '../coach/chat'
+import {
+  acceptSuggestion,
+  deleteChat,
+  mealLogged,
+  latestChat,
+  listChats,
+  listMessages,
+  newChat,
+  ownChat,
+  renameChat,
+  runAction,
+  sendMessage,
+} from '../coach/chat'
 import { uid } from '../auth/user'
 import { correctImport, startImport } from '../coach/import'
 import { correctPlanImport, startPlanImport } from '../coach/plan-import'
@@ -302,6 +315,35 @@ export const coachRoutes = new Hono()
     if (!messages) return c.json({ error: 'not_found' }, 404)
     return c.json(messages, 202)
   })
+  // A meal card of the chat is now in the diary (the page logged its checked lines through /diary).
+  .post(
+    '/chat/:id/meal-logged',
+    zValidator('param', idParam),
+    zValidator(
+      'json',
+      z.object({
+        date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+        slot: z.enum(MEAL_SLOTS),
+        items: z
+          .array(
+            z.object({
+              label: z.string().trim().min(1).max(80),
+              portion: z.string().trim().max(80),
+              kcal: z.number().min(0).max(3000),
+              protein: z.number().min(0).max(300),
+              carbs: z.number().min(0).max(500),
+              fat: z.number().min(0).max(300),
+            }),
+          )
+          .min(1)
+          .max(15),
+      }),
+    ),
+    (c) => {
+      const messages = mealLogged(c.req.valid('param').id, c.req.valid('json'))
+      return messages ? c.json(messages, 200) : c.json({ error: 'not_found' }, 404)
+    },
+  )
 
   // --- the coach during a workout: its own thread per session
   .get('/session/:id', zValidator('param', idParam), (c) => {

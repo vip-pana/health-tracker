@@ -7,7 +7,7 @@ import { Button, Input, MacroLine, TextArea } from './ui'
 import { WAITS, Waiting } from './Waiting'
 import { t } from '@/web/lib/i18n'
 
-type Line = MealEstimate['items'][number] & { key: number }
+export type Line = MealEstimate['items'][number] & { key: number }
 
 // "Descrivi": write what you ate, the AI estimates it dish by dish, you fix or drop lines, then log.
 export function DescribeMeal({ date, slot, onClose }: { date: string; slot: MealSlot; onClose: () => void }) {
@@ -23,18 +23,6 @@ export function DescribeMeal({ date, slot, onClose }: { date: string; slot: Meal
     },
   })
   const total = (lines ?? []).reduce((s, l) => s + l.kcal, 0)
-
-  // A new kcal value scales the macros with it, so the line stays coherent.
-  const setKcal = (key: number, v: string) =>
-    setLines((ls) =>
-      (ls ?? []).map((l) => {
-        if (l.key !== key) return l
-        const kcal = parseDecimal(v) ?? 0
-        const k = l.kcal > 0 ? kcal / l.kcal : 0
-        const r = (x: number) => Math.round(x * k * 10) / 10
-        return { ...l, kcal, protein: r(l.protein), carbs: r(l.carbs), fat: r(l.fat) }
-      }),
-    )
 
   if (!lines)
     return (
@@ -56,35 +44,7 @@ export function DescribeMeal({ date, slot, onClose }: { date: string; slot: Meal
       {lines.length === 0 ? (
         <p className="text-sm text-neutral-500">{note || t.nutrition.describe.noDishes}</p>
       ) : (
-        <ul className="divide-y divide-neutral-200 rounded-2xl bg-neutral-50 px-3">
-          {lines.map((l) => (
-            <li key={l.key} className="flex items-center gap-2 py-2.5">
-              <div className="min-w-0 flex-1">
-                <p className="text-sm leading-snug font-medium">{l.label}</p>
-                <p className="text-xs text-neutral-500">
-                  {l.portion && `${l.portion} · `}
-                  <MacroLine protein={l.protein} carbs={l.carbs} fat={l.fat} />
-                </p>
-              </div>
-              <Input
-                inputMode="numeric"
-                aria-label={t.nutrition.describe.kcalOf(l.label)}
-                className="w-[4.5rem]! px-2.5! py-1.5! text-right"
-                value={String(l.kcal)}
-                onChange={(e) => setKcal(l.key, e.target.value)}
-              />
-              <span className="text-xs text-neutral-500">kcal</span>
-              <button
-                type="button"
-                aria-label={t.nutrition.removeItem(l.label)}
-                className="px-1 text-sm text-red-600"
-                onClick={() => setLines((ls) => (ls ?? []).filter((x) => x.key !== l.key))}
-              >
-                ✕
-              </button>
-            </li>
-          ))}
-        </ul>
+        <EstimatedLines lines={lines} onChange={setLines} />
       )}
       {note && lines.length > 0 && <p className="text-xs text-neutral-500">{note}</p>}
       <p className="text-xs text-neutral-500">{t.nutrition.describe.warning}</p>
@@ -118,5 +78,48 @@ export function DescribeMeal({ date, slot, onClose }: { date: string; slot: Meal
         </Button>
       </div>
     </div>
+  )
+}
+
+// A new kcal value scales the macros with it, so the line stays coherent.
+function withKcal(l: Line, v: string): Line {
+  const kcal = parseDecimal(v) ?? 0
+  const k = l.kcal > 0 ? kcal / l.kcal : 0
+  const r = (x: number) => Math.round(x * k * 10) / 10
+  return { ...l, kcal, protein: r(l.protein), carbs: r(l.carbs), fat: r(l.fat) }
+}
+
+/** The estimated dishes, one per line: the kcal can be fixed (the macros follow), a line can go. Also the chat's meal card. */
+export function EstimatedLines({ lines, onChange }: { lines: Line[]; onChange: (lines: Line[]) => void }) {
+  return (
+    <ul className="divide-y divide-neutral-200 rounded-2xl bg-neutral-50 px-3">
+      {lines.map((l) => (
+        <li key={l.key} className="flex items-center gap-2 py-2.5">
+          <div className="min-w-0 flex-1">
+            <p className="text-sm leading-snug font-medium">{l.label}</p>
+            <p className="text-xs text-neutral-500">
+              {l.portion && `${l.portion} · `}
+              <MacroLine protein={l.protein} carbs={l.carbs} fat={l.fat} />
+            </p>
+          </div>
+          <Input
+            inputMode="numeric"
+            aria-label={t.nutrition.describe.kcalOf(l.label)}
+            className="w-[4.5rem]! px-2.5! py-1.5! text-right"
+            value={String(l.kcal)}
+            onChange={(e) => onChange(lines.map((x) => (x.key === l.key ? withKcal(x, e.target.value) : x)))}
+          />
+          <span className="text-xs text-neutral-500">kcal</span>
+          <button
+            type="button"
+            aria-label={t.nutrition.removeItem(l.label)}
+            className="px-1 text-sm text-red-600"
+            onClick={() => onChange(lines.filter((x) => x.key !== l.key))}
+          >
+            ✕
+          </button>
+        </li>
+      ))}
+    </ul>
   )
 }
