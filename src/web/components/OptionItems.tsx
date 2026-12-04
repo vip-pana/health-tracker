@@ -16,11 +16,12 @@ function optionQty(item: PlanOption['items'][number], quantity: number) {
 }
 
 // The foods of an option on lines that wrap ("Salmone 150 g · Insalata mista 120 g · …"): all of them readable.
-export function FoodsLine({ items, scale = 1 }: { items: PlanOption['items']; scale?: number }) {
+// `oneLine`: a single line cut with "…" (compact lists; the full quantities show when the option opens).
+export function FoodsLine({ items, scale = 1, oneLine }: { items: PlanOption['items']; scale?: number; oneLine?: boolean }) {
   if (!items.length) return <span className="block text-xs text-neutral-400">{t.nutrition.meal.emptyOption}</span>
   return (
     // A span, not a p: it also sits inside buttons. The separators are outside the unbreakable parts, so the line wraps there.
-    <span className="block text-xs leading-snug text-neutral-500">
+    <span className={`block text-xs leading-snug text-neutral-500 ${oneLine ? 'truncate' : ''}`}>
       {items.map((i, n) => (
         <Fragment key={i.id}>
           {n > 0 && ' · '}

@@ -81,30 +81,52 @@ export const useDiscard = () => useCoachMutation(async (proposalId: number) => u
 export type ReviewFacts = InferResponseType<typeof c.review.$get, 200>
 export type ChatMessage = InferResponseType<typeof c.chat.$get, 200>[number]
 
+// One conversation (none yet: a new chat, empty until its first message).
 // Polls while a draft started from the chat is still being prepared, so its card updates by itself.
-export const useChat = () =>
+export const useChat = (chatId: number | undefined) =>
   useQuery({
-    queryKey: ['coach', 'chat'],
-    queryFn: async () => unwrap(await c.chat.$get()),
+    queryKey: ['coach', 'chat', chatId],
+    queryFn: async () => (chatId ? unwrap(await c.chat.$get({ query: { chat: String(chatId) } })) : []),
     refetchInterval: (q) => (q.state.data?.some((m) => m.proposal?.status === 'in_corso') ? 3000 : false),
   })
 
+// The old conversations, newest first.
+export const useChats = (enabled = true) => useQuery({ queryKey: ['coach', 'chats'], queryFn: async () => unwrap(await c.chats.$get()), enabled })
+
+export const useRenameChat = () =>
+  useCoachMutation(async ({ chatId, title }: { chatId: number; title: string }) => unwrap(await c.chats[':id'].$patch({ ...id(chatId), json: { title } })))
+
+export const useDeleteChat = () => useCoachMutation(async (chatId: number) => unwrap(await c.chats[':id'].$delete(id(chatId))))
+
 export type ChatAction = 'revisione' | 'piano_alimentare' | 'scheda'
 
-export const useChatAction = () =>
-  useCoachMutation(async (json: { action: ChatAction; request?: string | null }) => unwrap(await c.chat.action.$post({ json })))
+// Without `chatId` the action starts a new conversation: `onChat` gets its id.
+export const useChatAction = (chatId: number | undefined, onChat: (id: number) => void) =>
+  useCoachMutation(async (json: { action: ChatAction; request?: string | null }) => {
+    const messages = await unwrap(await c.chat.action.$post({ json: { ...json, ...(chatId ? { chatId } : {}) } }))
+    const started = messages[0]?.chatId
+    if (!chatId && started) onChat(started)
+    return messages
+  })
 
 /**
  * A typed message. The reply streams in (`partial` grows as the coach writes); when it is done the chat
  * is reloaded, with the saved answer and any card the coach offered.
  */
 // `programId`: the chat was opened from that program's "Chiedi al coach": a program change the coach offers edits it.
-export const useSendMessage = (programId?: number) =>
-  useStreamingReply((json: { message: string; voice?: boolean }) => c.chat.$post({ json: { ...json, ...(programId ? { programId } : {}) } }))
+// Without `chatId` the message starts a new conversation: `onChat` gets its id once the reply is done.
+export const useSendMessage = (opts: { chatId?: number; programId?: number; onChat: (id: number) => void }) =>
+  useStreamingReply(
+    (json: { message: string; voice?: boolean }) =>
+      c.chat.$post({ json: { ...json, ...(opts.programId ? { programId: opts.programId } : {}), ...(opts.chatId ? { chatId: opts.chatId } : {}) } }),
+    opts.onChat,
+  )
 
 // `voice`: the message was spoken, the reply will be read aloud (shorter). Resolves with the streamed reply.
 type Streamed = { ok: boolean; status: number; body: ReadableStream<Uint8Array> | null; json(): Promise<unknown> }
-function useStreamingReply<V>(post: (v: V) => Promise<Streamed>) {
+// `onChat`: the id of the conversation the message started, given at the end (also when the reply failed: the
+// message is saved), so the chat does not reload it while the reply is still showing as it streams.
+function useStreamingReply<V>(post: (v: V) => Promise<Streamed>, onChat?: (id: number) => void) {
   const [partial, setPartial] = useState('')
   const mutation = useCoachMutation(async (v: V) => {
     setPartial('')
@@ -112,13 +134,19 @@ function useStreamingReply<V>(post: (v: V) => Promise<Streamed>) {
     if (!res.ok || !res.body) await unwrap(res)
     let failed: string | null = null
     let reply = ''
-    await readEvents(res.body!, (event, data) => {
-      if (event === 'delta') {
-        const piece = JSON.parse(data) as string
-        reply += piece
-        setPartial((p) => p + piece)
-      } else if (event === 'error') failed = (JSON.parse(data) as { error: string }).error
-    })
+    let started: number | null = null
+    try {
+      await readEvents(res.body!, (event, data) => {
+        if (event === 'delta') {
+          const piece = JSON.parse(data) as string
+          reply += piece
+          setPartial((p) => p + piece)
+        } else if (event === 'chat') started = (JSON.parse(data) as { id: number }).id
+        else if (event === 'error') failed = (JSON.parse(data) as { error: string }).error
+      })
+    } finally {
+      if (started !== null) onChat?.(started)
+    }
     if (failed) throw new Error(failed)
     return reply
   })
@@ -150,8 +178,6 @@ async function readEvents(body: ReadableStream<Uint8Array>, onEvent: (event: str
 
 // "Prepara" on a change the coach offered: starts the draft.
 export const useAcceptSuggestion = () => useCoachMutation(async (messageId: number) => unwrap(await c.chat[':id'].accept.$post(id(messageId))))
-
-export const useClearChat = () => useCoachMutation(async () => unwrap(await c.chat.$delete()))
 
 // True while the coach is preparing something: new requests wait (the server refuses them anyway).
 export const useCoachBusy = () => useProposals().data?.some((p) => p.status === 'in_corso') ?? false

@@ -1,7 +1,7 @@
 import { z } from 'zod'
-import { and, asc, desc, eq, isNull } from 'drizzle-orm'
+import { and, asc, desc, eq, sql } from 'drizzle-orm'
 import { db } from '../db/client'
-import { aiProposals, coachMessages } from '../db/schema'
+import { aiProposals, coachChats, coachMessages } from '../db/schema'
 import { recentSessions, userContext } from './context'
 import { chat, type ChatMessage } from './llm'
 import { startProposal } from './proposals'
@@ -62,40 +62,118 @@ export function splitAction(reply: string) {
   }
 }
 
-// The main chat: the talks during a workout (coach/session.ts) are their own threads.
-export const mainThread = () => and(eq(coachMessages.userId, uid()), isNull(coachMessages.sessionId))
+// One conversation of the main chat: the talks during a workout (coach/session.ts) are their own threads.
+const inChat = (chatId: number) => and(eq(coachMessages.userId, uid()), eq(coachMessages.chatId, chatId))
 
-// Messages with the live status of the draft they refer to, so cards render without extra calls.
-export const listMessages = () =>
+/** A new conversation: the chat bubble always opens one, imports start their own. */
+export const newChat = () => db.insert(coachChats).values({ userId: uid() }).returning({ id: coachChats.id }).get().id
+
+/** The id if that conversation is the user's own (another user's behaves like a missing one). */
+export const ownChat = (id: number) =>
+  db
+    .select({ id: coachChats.id })
+    .from(coachChats)
+    .where(and(eq(coachChats.userId, uid()), eq(coachChats.id, id)))
+    .get()?.id ?? null
+
+/** The conversation with the newest message, if any. */
+export const latestChat = () =>
+  db
+    .select({ id: coachMessages.chatId })
+    .from(coachMessages)
+    .where(and(eq(coachMessages.userId, uid()), sql`${coachMessages.chatId} is not null`))
+    .orderBy(desc(coachMessages.id))
+    .get()?.id ?? null
+
+const TITLE = 80
+
+/**
+ * The old conversations, newest activity first: the first thing asked as the title and the drafts the coach made in it (with their status, so the list says which wait for
+ * an answer). Conversations with no messages (a send that failed before saving) are left out.
+ */
+export function listChats() {
+  const drafts = Map.groupBy(
+    db
+      .select({ chatId: coachMessages.chatId, id: aiProposals.id, kind: aiProposals.kind, status: aiProposals.status, origin: aiProposals.origin })
+      .from(coachMessages)
+      .innerJoin(aiProposals, eq(aiProposals.id, coachMessages.proposalId))
+      .where(and(eq(coachMessages.userId, uid()), sql`${coachMessages.chatId} is not null`))
+      .orderBy(asc(coachMessages.id))
+      .all(),
+    (d) => d.chatId,
+  )
+  return chatRows().map((c) => ({ ...c, proposals: (drafts.get(c.id) ?? []).map(({ chatId: _, ...d }) => d) }))
+}
+
+const chatRows = () =>
   db
     .select({
-      message: coachMessages,
-      proposal: {
-        id: aiProposals.id,
-        kind: aiProposals.kind,
-        status: aiProposals.status,
-        error: aiProposals.error,
-        origin: aiProposals.origin,
-        createdAt: aiProposals.createdAt,
-      },
+      id: coachChats.id,
+      title: sql<string>`coalesce(${coachChats.title}, (select substr(f.content, 1, ${TITLE}) from ${coachMessages} f where f.chat_id = ${coachChats.id} order by f.role != 'user', f.id limit 1))`,
     })
-    .from(coachMessages)
-    .leftJoin(aiProposals, eq(aiProposals.id, coachMessages.proposalId))
-    .where(mainThread())
-    .orderBy(asc(coachMessages.id))
+    .from(coachChats)
+    .innerJoin(coachMessages, eq(coachMessages.chatId, coachChats.id))
+    .where(eq(coachChats.userId, uid()))
+    .groupBy(coachChats.id)
+    .orderBy(desc(sql`max(${coachMessages.createdAt})`), desc(sql`max(${coachMessages.id})`))
     .all()
-    .map(({ message, proposal }) => ({ ...message, proposal: proposal?.id ? proposal : null }))
 
-const say = (values: Omit<typeof coachMessages.$inferInsert, 'userId'>) =>
+/** The user's own name for a conversation; false when it is not theirs. */
+export function renameChat(id: number, title: string) {
+  return (
+    db
+      .update(coachChats)
+      .set({ title })
+      .where(and(eq(coachChats.userId, uid()), eq(coachChats.id, id)))
+      .returning({ id: coachChats.id })
+      .all().length > 0
+  )
+}
+
+/** Deletes one conversation with its messages; false when it is not the user's. */
+export function deleteChat(id: number) {
+  return (
+    db
+      .delete(coachChats)
+      .where(and(eq(coachChats.userId, uid()), eq(coachChats.id, id)))
+      .returning({ id: coachChats.id })
+      .all().length > 0
+  )
+}
+
+// Messages with the live status of the draft they refer to, so cards render without extra calls.
+export const listMessages = (chatId: number | null) =>
+  chatId === null
+    ? []
+    : db
+        .select({
+          message: coachMessages,
+          proposal: {
+            id: aiProposals.id,
+            kind: aiProposals.kind,
+            status: aiProposals.status,
+            error: aiProposals.error,
+            origin: aiProposals.origin,
+            createdAt: aiProposals.createdAt,
+          },
+        })
+        .from(coachMessages)
+        .leftJoin(aiProposals, eq(aiProposals.id, coachMessages.proposalId))
+        .where(inChat(chatId))
+        .orderBy(asc(coachMessages.id))
+        .all()
+        .map(({ message, proposal }) => ({ ...message, proposal: proposal?.id ? proposal : null }))
+
+const say = (chatId: number, values: Omit<typeof coachMessages.$inferInsert, 'userId' | 'chatId' | 'sessionId'>) =>
   db
     .insert(coachMessages)
-    .values({ ...values, userId: uid() })
+    .values({ ...values, userId: uid(), chatId })
     .returning()
     .get()
 
 // A card in the chat that follows one draft from "in preparazione" to "da approvare".
-const proposalCard = (p: { id: number; kind: 'piano_alimentare' | 'scheda' }) =>
-  say({ role: 'assistant', kind: 'proposal', proposalId: p.id, content: coachText().started(coachText().kinds[p.kind]) })
+const proposalCard = (chatId: number, p: { id: number; kind: 'piano_alimentare' | 'scheda' }) =>
+  say(chatId, { role: 'assistant', kind: 'proposal', proposalId: p.id, content: coachText().started(coachText().kinds[p.kind]) })
 
 export type ChatAction = 'revisione' | 'piano_alimentare' | 'scheda'
 
@@ -105,17 +183,17 @@ export type ChatAction = 'revisione' | 'piano_alimentare' | 'scheda'
  * - piano_alimentare / scheda: a new draft from scratch.
  * `request` is what the user typed alongside, passed to the coach as the request.
  */
-export function runAction(act: ChatAction, request: string | null) {
+export function runAction(act: ChatAction, request: string | null, chatId: number) {
   const label = coachText().actions[act]
-  say({ role: 'user', kind: 'action', content: request ? `${label}: ${request}` : label })
+  say(chatId, { role: 'user', kind: 'action', content: request ? `${label}: ${request}` : label })
   if (act === 'revisione') {
     const facts = reviewFacts()
-    say({ role: 'assistant', kind: 'review', data: facts, content: coachText().reviewMessage(facts.notes.join(' ')) })
-    for (const kind of ['piano_alimentare', 'scheda'] as const) proposalCard(startProposal(kind, request, 'revisione', facts))
+    say(chatId, { role: 'assistant', kind: 'review', data: facts, content: coachText().reviewMessage(facts.notes.join(' ')) })
+    for (const kind of ['piano_alimentare', 'scheda'] as const) proposalCard(chatId, startProposal(kind, request, 'revisione', facts))
   } else {
-    proposalCard(startProposal(act, request, 'generazione'))
+    proposalCard(chatId, startProposal(act, request, 'generazione'))
   }
-  return listMessages()
+  return listMessages(chatId)
 }
 
 /**
@@ -125,7 +203,7 @@ export function runAction(act: ChatAction, request: string | null) {
 export function acceptSuggestion(id: number) {
   const mine = and(eq(coachMessages.userId, uid()), eq(coachMessages.id, id))
   const row = db.select().from(coachMessages).where(mine).get()
-  if (!row || row.kind !== 'suggestion') return null
+  if (!row || row.kind !== 'suggestion' || row.chatId === null) return null
   const { kind, request, programId } = suggestion.parse(row.data)
   // The program to edit, if it is still there.
   const target = kind === 'scheda' && programId && programToEdit(programId) ? programId : null
@@ -134,22 +212,23 @@ export function acceptSuggestion(id: number) {
     .set({ kind: 'proposal', proposalId: p.id, content: coachText().started(coachText().kinds[p.kind]) })
     .where(mine)
     .run()
-  return listMessages()
+  return listMessages(row.chatId)
 }
 
 /**
  * A message to the coach, typed or spoken (`voice`: shorter replies, meant to be heard). `onDelta` gets the reply as it
  * is written (the chat streams it); the saved answer is returned at the end. `programId`: the chat was opened from that
- * program to change it, so a program change the coach offers edits it.
+ * program to change it, so a program change the coach offers edits it. `chatId`: the conversation it goes in (a new one
+ * without it); the coach sees only that conversation's history.
  */
 export async function sendMessage(
   content: string,
-  opts: { voice?: boolean; programId?: number | null; fetchFn?: typeof fetch; onDelta?: (text: string) => void } = {},
+  opts: { chatId?: number; voice?: boolean; programId?: number | null; fetchFn?: typeof fetch; onDelta?: (text: string) => void } = {},
 ) {
-  const { voice, programId, ...chatOpts } = opts
+  const { voice, programId, chatId = newChat(), ...chatOpts } = opts
   const editing = programId ? programToEdit(programId) : null
-  const history = db.select().from(coachMessages).where(mainThread()).orderBy(desc(coachMessages.id)).limit(HISTORY).all().reverse()
-  db.insert(coachMessages).values({ userId: uid(), role: 'user', content }).run()
+  const history = db.select().from(coachMessages).where(inChat(chatId)).orderBy(desc(coachMessages.id)).limit(HISTORY).all().reverse()
+  say(chatId, { role: 'user', content })
 
   const ctx = userContext()
   const messages: ChatMessage[] = [
@@ -169,11 +248,11 @@ export async function sendMessage(
   ]
   const reply = await chat(messages, { thinking: false, maxTokens: 1200, timeoutMs: 120_000, ...chatOpts })
   const { text, action: act } = splitAction(reply)
-  const answer = say({ role: 'assistant', content: text || '…' })
+  const answer = say(chatId, { role: 'assistant', content: text || '…' })
   // A change is only offered: the draft starts when the user taps "Prepara" on this card.
   if (act) {
     const data = act.kind === 'scheda' && editing && programId ? { ...act, programId } : act
-    say({ role: 'assistant', kind: 'suggestion', data, content: coachText().suggestion(coachText().kinds[act.kind], act.request) })
+    say(chatId, { role: 'assistant', kind: 'suggestion', data, content: coachText().suggestion(coachText().kinds[act.kind], act.request) })
   }
   return answer
 }

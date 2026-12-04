@@ -8,6 +8,7 @@ import { unitsFor } from '@/web/lib/units'
 import type { PlanOption } from '@/web/lib/plans'
 import { DescribeMeal } from './DescribeMeal'
 import { FoodsLine, scaleQty } from './OptionItems'
+import { Chevron as AccordionChevron } from './Prep'
 import { ItemsEditor, rowMacros, rowsFromItems, rowsValid, type ItemRow } from './ItemsEditor'
 import { QuantityInput } from './QuantityInput'
 import { Button, Field, Input, Macros } from './ui'
@@ -200,17 +201,16 @@ export function MealCard({ date, slot, entries, options, suggestedId, fits, now,
                     {t.nutrition.meal.ate} ✓
                   </Button>
                 </div>
-                {others.length > 0 && (
+                {/* One alternative shows as it is; more close in an accordion. */}
+                {others.length === 1 ? (
                   <>
                     <p className="pt-1 text-[11px] font-bold tracking-wider text-neutral-500 uppercase">{t.nutrition.meal.otherOptions}</p>
-                    <ul className="divide-y divide-neutral-200">
-                      {others.map((o) => (
-                        <li key={o.id}>
-                          <OptionRow option={o} scale={k} fit={fitOf(o.id)} onEat={() => eat(o)} />
-                        </li>
-                      ))}
-                    </ul>
+                    {others.map((o) => (
+                      <OptionRow key={o.id} option={o} scale={k} fit={fitOf(o.id)} onEat={() => eat(o)} />
+                    ))}
                   </>
+                ) : (
+                  others.length > 1 && <OtherOptions options={others} scale={k} fitOf={fitOf} onEat={eat} />
                 )}
                 <div className="flex items-center justify-between gap-3 pt-1 text-sm">
                   {/* Off plan is only "Descrivi": straight to it. */}
@@ -475,12 +475,52 @@ function FocusMeal({
 
 // A plan option as a row: its name (with "Suggerita" / "Già inserita" / "Sfora il target"), its foods and
 // kcal; a tap opens the review of the portions (EatOption).
+// The open meal's other options, closed by default (one line with their count and names): the list opens on tap,
+// each option on one short line (its full quantities show when it's tapped).
+function OtherOptions({
+  options,
+  scale,
+  fitOf,
+  onEat,
+}: {
+  options: PlanOption[]
+  scale: number
+  fitOf: (id: number) => OptionFit | undefined
+  onEat: (o: PlanOption) => void
+}) {
+  const [open, setOpen] = useState(false)
+  return (
+    <div className="rounded-2xl bg-neutral-50 ring-1 ring-neutral-200">
+      <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className="block w-full px-3.5 py-3 text-left">
+        <span className="flex items-center gap-2">
+          <span className="text-[11px] font-bold tracking-wider text-neutral-500 uppercase">{t.nutrition.meal.otherOptions}</span>
+          <span className="rounded-full bg-neutral-200 px-1.5 text-[11px] font-bold text-neutral-700 tabular-nums">{options.length}</span>
+          <span className="ml-auto">
+            <AccordionChevron open={open} />
+          </span>
+        </span>
+        {!open && <span className="mt-1 block truncate text-xs text-neutral-500">{options.map((o) => o.name).join(' · ')}</span>}
+      </button>
+      {open && (
+        <ul className="animate-[fade-in_200ms_ease] divide-y divide-neutral-200 border-t border-neutral-200 px-3.5">
+          {options.map((o) => (
+            <li key={o.id}>
+              <OptionRow option={o} scale={scale} fit={fitOf(o.id)} compact onEat={() => onEat(o)} />
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  )
+}
+
 function OptionRow({
   option,
   scale,
   fit,
   suggested,
   eaten,
+  compact,
   onEat,
 }: {
   option: PlanOption
@@ -488,6 +528,7 @@ function OptionRow({
   fit: OptionFit | undefined
   suggested?: boolean
   eaten?: boolean
+  compact?: boolean
   onEat: () => void
 }) {
   return (
@@ -504,7 +545,7 @@ function OptionRow({
           </span>
         )}
         <span className="block font-semibold text-neutral-900">{option.name}</span>
-        <FoodsLine items={option.items} scale={scale} />
+        <FoodsLine items={option.items} scale={scale} oneLine={compact} />
       </span>
       <span className="shrink-0 font-display text-lg leading-none font-extrabold tabular-nums">
         {Math.round(option.totals.kcal * scale)} <span className="font-sans text-xs font-medium text-neutral-500">kcal</span>

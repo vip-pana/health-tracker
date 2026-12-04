@@ -1,0 +1,1 @@
+ALTER TABLE `coach_chats` ADD `title` text;

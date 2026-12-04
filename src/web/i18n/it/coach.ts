@@ -10,9 +10,27 @@ export const coach = {
   somethingWrong: 'Qualcosa è andato storto.',
   chat: {
     title: 'Coach',
-    proposals: 'Proposte',
     newChat: 'Nuova chat',
-    newChatAsk: 'Nuova conversazione?',
+    chats: 'Chat precedenti',
+    noChats: 'Ancora nessuna chat precedente.',
+    otherProposals: 'Altre proposte',
+    // In the previous chats: how many drafts of each kind the coach made there, and how many were approved.
+    draftsOfKind: {
+      scheda: (n: number, ok: number) =>
+        n === 1
+          ? `1 scheda, ${ok ? 'approvata' : 'non approvata'}`
+          : `${n} schede, ${ok === 0 ? 'nessuna approvata' : `di cui ${ok} ${ok === 1 ? 'approvata' : 'approvate'}`}`,
+      piano_alimentare: (n: number, ok: number) =>
+        n === 1
+          ? `1 piano alimentare, ${ok ? 'approvato' : 'non approvato'}`
+          : `${n} piani alimentari, ${ok === 0 ? 'nessuno approvato' : `di cui ${ok} ${ok === 1 ? 'approvato' : 'approvati'}`}`,
+    },
+    openNow: 'aperta ora',
+    deleteChat: 'Elimina chat',
+    chatOptions: 'Opzioni della chat',
+    renameChat: 'Rinomina chat',
+    chatName: 'Nome della chat',
+    deleteChatAsk: 'Eliminare questa chat? I suoi messaggi non si potranno recuperare.',
     disabled: 'Coach non configurato: manca REGOLO_API_KEY sul server.',
     needProfileBefore: 'Mi servono il tuo',
     needProfileLink: 'profilo',
@@ -45,7 +63,6 @@ export const coach = {
     draftLink: 'Bozza da approvare →',
     prepare: 'Prepara la bozza',
     toApprove: 'Da approvare →',
-    noProposals: 'Ancora nessuna proposta.',
     weekNumbers: 'I numeri della settimana',
     weightPerWeek: 'peso/sett.',
     expected: (kg: string) => ` (atteso ${kg})`,

@@ -257,6 +257,10 @@ export const it = {
         title: 'Andamento più chiaro',
         body: 'Il peso e il suo grafico in alto; tocca obiettivo, misure, consumo o costanza per una spiegazione in una frase.',
       },
+      chats: {
+        title: 'Una chat nuova ogni volta',
+        body: 'La bolla del coach apre sempre una chat nuova; le precedenti le riapri dall’orologio in alto. Nei pasti, le altre opzioni stanno in una riga da aprire.',
+      },
     },
   },
   reminders: {

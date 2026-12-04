@@ -7,6 +7,7 @@ import { profileSnapshot } from '../profile'
 import { uid } from '../auth/user'
 import type { ChatMessage } from './llm'
 import { askForDraft, startInBackground } from './generation'
+import { newChat } from './chat'
 import { coachText, replyLanguage, type Problem } from './texts'
 import { FOODS, FOOD_BY_ID } from './foods'
 import type { NutritionDraft } from './nutrition'
@@ -240,10 +241,13 @@ export function generatePlanImport(messages: ChatMessage[], opts: { fetchFn?: ty
 const run = (messages: ChatMessage[], request: string | null) =>
   startInBackground({ kind: 'piano_alimentare', origin: 'importazione', request, sent: messages }, () => generatePlanImport(messages))
 
-// The chat follows an import like any other draft: what the person asked, then a card for the draft.
+// The chat follows an import like any other draft, in a conversation of its own: what the person asked, then a card for the draft.
 function inChat(asked: string, p: { id: number }) {
-  db.insert(coachMessages).values({ userId: uid(), role: 'user', kind: 'action', content: asked }).run()
-  db.insert(coachMessages).values({ userId: uid(), role: 'assistant', kind: 'proposal', proposalId: p.id, content: coachText().planImportStarted }).run()
+  const chatId = newChat()
+  db.insert(coachMessages).values({ userId: uid(), chatId, role: 'user', kind: 'action', content: asked }).run()
+  db.insert(coachMessages)
+    .values({ userId: uid(), chatId, role: 'assistant', kind: 'proposal', proposalId: p.id, content: coachText().planImportStarted })
+    .run()
 }
 
 /** The plan's text (read from a PDF on the phone, from photos by the coach, or pasted). */

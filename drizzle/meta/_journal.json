@@ -302,6 +302,20 @@
       "when": 1796307886233,
       "tag": "0042_amusing_pyro",
       "breakpoints": true
+    },
+    {
+      "idx": 43,
+      "version": "6",
+      "when": 1796372490325,
+      "tag": "0043_overjoyed_blonde_phantom",
+      "breakpoints": true
+    },
+    {
+      "idx": 44,
+      "version": "6",
+      "when": 1796374321413,
+      "tag": "0044_zippy_valkyrie",
+      "breakpoints": true
     }
   ]
 }

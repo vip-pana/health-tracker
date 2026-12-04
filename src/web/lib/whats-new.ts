@@ -26,6 +26,7 @@ export const NEWS: { id: NewsId; to?: '/impostazioni' }[] = [
   { id: 'devices' },
   { id: 'glass' },
   { id: 'andamento' },
+  { id: 'chats' },
 ]
 
 const KEY = 'ht.news-seen'

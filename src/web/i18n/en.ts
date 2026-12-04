@@ -246,6 +246,10 @@ export const en: Messages = {
         title: 'Clearer Progress',
         body: 'Your weight and its chart on top; tap goal, measurements, burn or consistency for a one-sentence explanation.',
       },
+      chats: {
+        title: 'A fresh chat every time',
+        body: 'The coach bubble always opens a new chat; reopen the previous ones from the clock at the top. In meals, the other options fold into one line you can open.',
+      },
     },
   },
   reminders: {

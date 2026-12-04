@@ -222,7 +222,11 @@ describe('chat streaming', () => {
     })
     const all = events(await res.text())
     fetchSpy.mockRestore()
-    expect(all).toEqual([{ event: 'error', data: { error: expect.stringContaining('503') } }])
+    // First the id of the conversation the message started (the message is saved), then the error.
+    expect(all).toEqual([
+      { event: 'chat', data: { id: expect.any(Number) } },
+      { event: 'error', data: { error: expect.stringContaining('503') } },
+    ])
   })
 })
 

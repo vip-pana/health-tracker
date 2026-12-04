@@ -439,6 +439,21 @@ export const aiProposals = sqliteTable(
 export type AiProposal = typeof aiProposals.$inferSelect
 export type AiCall = typeof aiCalls.$inferSelect
 
+// The coach's main conversations: the chat bubble always starts a new one, the old ones stay to reopen.
+// Its title is the first thing asked, until the user renames it (`title`).
+export const coachChats = sqliteTable(
+  'coach_chats',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    userId: userId(),
+    title: text('title'),
+    createdAt: integer('created_at', { mode: 'timestamp' })
+      .notNull()
+      .default(sql`(unixepoch())`),
+  },
+  (t) => [index('coach_chats_user').on(t.userId)],
+)
+
 export const coachMessages = sqliteTable(
   'coach_messages',
   {
@@ -458,13 +473,15 @@ export const coachMessages = sqliteTable(
     data: text('data', { mode: 'json' }).$type<unknown>(),
     // Set when the message is about a draft (plan or program change) to approve.
     proposalId: integer('proposal_id').references(() => aiProposals.id, { onDelete: 'set null' }),
+    // The conversation of the main chat it belongs to (null for a workout's talk).
+    chatId: integer('chat_id').references(() => coachChats.id, { onDelete: 'cascade' }),
     // Set for the talk during a workout (asked from the session screen): its own thread, not in the main chat.
     sessionId: integer('session_id').references(() => workoutSessions.id, { onDelete: 'cascade' }),
     createdAt: integer('created_at', { mode: 'timestamp' })
       .notNull()
       .default(sql`(unixepoch())`),
   },
-  (t) => [index('coach_messages_user').on(t.userId, t.id)],
+  (t) => [index('coach_messages_user').on(t.userId, t.id), index('coach_messages_chat').on(t.chatId)],
 )
 
 // Body measurements, at most one set per day (a second entry overwrites). All optional: log what you measure.

@@ -5,6 +5,7 @@ import { db } from '@/server/db/client'
 import {
   aiProposals,
   bodyWeights,
+  coachChats,
   coachMessages,
   diaryDays,
   diaryEntries,
@@ -51,6 +52,7 @@ afterEach(() => {
   for (const t of [
     aiProposals,
     coachMessages,
+    coachChats,
     diaryEntries,
     diaryDays,
     workoutSessions,
@@ -160,27 +162,34 @@ describe('per-user isolation', () => {
       .values({ userId: 1, kind: 'scheda', origin: 'importazione', model: 'm', status: 'bozza', draft: {}, reply: '{}', sent: [] })
       .returning()
       .get()
+    const chat = db.insert(coachChats).values({ userId: 1 }).returning().get()
     const suggestion = db
       .insert(coachMessages)
-      .values({ userId: 1, role: 'assistant', kind: 'suggestion', data: { kind: 'scheda', request: 'più corsa' }, content: 'Proposta' })
+      .values({ userId: 1, chatId: chat.id, role: 'assistant', kind: 'suggestion', data: { kind: 'scheda', request: 'più corsa' }, content: 'Proposta' })
       .returning()
       .get()
 
     expect(await json(as2('GET', '/coach/proposals'))).toEqual([])
     expect(await json(as2('GET', '/coach/chat'))).toEqual([])
+    expect(await json(as2('GET', '/coach/chats'))).toEqual([])
+    expect((await as2('GET', `/coach/chat?chat=${chat.id}`)).status).toBe(404)
+    expect((await as2('POST', '/coach/chat', { message: 'ciao', chatId: chat.id })).status).toBe(404)
+    expect((await as2('POST', '/coach/chat/action', { action: 'scheda', chatId: chat.id })).status).toBe(404)
     expect((await as2('GET', `/coach/proposals/${draft.id}`)).status).toBe(404)
     expect((await as2('POST', `/coach/proposals/${draft.id}/approve`)).status).toBe(404)
     expect((await as2('POST', `/coach/proposals/${draft.id}/discard`)).status).toBe(404)
     expect((await as2('POST', `/coach/proposals/${failed.id}/retry`)).status).toBe(404)
     expect((await as2('POST', `/coach/proposals/${imported.id}/correct`, { message: 'Il giorno A è il lunedì' })).status).toBe(404)
     expect((await as2('POST', `/coach/chat/${suggestion.id}/accept`)).status).toBe(404)
-    expect((await as2('DELETE', '/coach/chat')).status).toBe(200)
+    expect((await as2('DELETE', `/coach/chats/${chat.id}`)).status).toBe(404)
+    expect((await as2('PATCH', `/coach/chats/${chat.id}`, { title: 'mia' })).status).toBe(404)
 
     // Untouched for their owner.
     expect(db.select().from(aiProposals).where(eq(aiProposals.id, draft.id)).get()!.status).toBe('bozza')
     expect(db.select().from(aiProposals).where(eq(aiProposals.id, failed.id)).get()!.status).toBe('errore')
     expect(db.select().from(aiProposals).where(eq(aiProposals.id, imported.id)).get()!.status).toBe('bozza')
     expect(db.select().from(coachMessages).where(eq(coachMessages.id, suggestion.id)).get()!.kind).toBe('suggestion')
+    expect(await json<{ id: number }[]>(req('GET', '/coach/chats'))).toEqual([expect.objectContaining({ id: chat.id })])
     expect(await json<unknown[]>(req('GET', '/coach/proposals'))).toHaveLength(3)
     expect(db.select().from(aiProposals).all()).toHaveLength(3)
   })

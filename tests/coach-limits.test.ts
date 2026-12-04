@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, spyOn, test } from 'bun:test'
 import { app } from '@/server/app'
 import { db } from '@/server/db/client'
-import { aiCalls, aiProposals, bodyWeights, coachMessages, userProfile } from '@/server/db/schema'
+import { aiCalls, aiProposals, bodyWeights, coachChats, coachMessages, userProfile } from '@/server/db/schema'
 import { COACH_LIMITS } from '@/server/coach/limits'
 
 process.env.REGOLO_API_KEY = 'test'
@@ -20,7 +20,7 @@ beforeEach(() => {
 
 afterEach(() => {
   fetchSpy.mockRestore()
-  for (const t of [coachMessages, aiProposals, aiCalls, userProfile, bodyWeights]) db.delete(t).run()
+  for (const t of [coachMessages, coachChats, aiProposals, aiCalls, userProfile, bodyWeights]) db.delete(t).run()
 })
 
 describe('coach limits', () => {
@@ -67,12 +67,14 @@ describe('coach limits', () => {
     expect(await blocked.json()).toEqual({ error: 'coach_chat_limit' })
   })
 
-  test('clearing the chat does not reset the daily cap (it is counted apart from the messages)', async () => {
+  test('deleting a chat does not reset the daily cap (it is counted apart from the messages)', async () => {
     fetchSpy.mockImplementation(async () => new Response(JSON.stringify({ choices: [{ message: { content: 'Ok.' } }] })))
     db.insert(aiCalls)
       .values(Array.from({ length: COACH_LIMITS.chatPerDay }, () => ({ kind: 'chat' as const })))
       .run()
-    expect((await app.request('/api/coach/chat', { method: 'DELETE' })).status).toBe(200)
+    const chat = db.insert(coachChats).values({}).returning().get()
+    db.insert(coachMessages).values({ chatId: chat.id, role: 'user', content: 'ciao' }).run()
+    expect((await app.request(`/api/coach/chats/${chat.id}`, { method: 'DELETE' })).status).toBe(200)
     expect(await (await post('/chat', { message: 'di nuovo' })).json()).toEqual({ error: 'coach_chat_limit' })
   })
 

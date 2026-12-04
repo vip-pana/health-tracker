@@ -11,9 +11,22 @@ export const coach: typeof It = {
   somethingWrong: 'Something went wrong.',
   chat: {
     title: 'Coach',
-    proposals: 'Proposals',
     newChat: 'New chat',
-    newChatAsk: 'Start a new conversation?',
+    chats: 'Previous chats',
+    noChats: 'No previous chats yet.',
+    otherProposals: 'Other proposals',
+    draftsOfKind: {
+      scheda: (n: number, ok: number) =>
+        n === 1 ? `1 workout program, ${ok ? 'approved' : 'not approved'}` : `${n} workout programs, ${ok === 0 ? 'none approved' : `${ok} approved`}`,
+      piano_alimentare: (n: number, ok: number) =>
+        n === 1 ? `1 meal plan, ${ok ? 'approved' : 'not approved'}` : `${n} meal plans, ${ok === 0 ? 'none approved' : `${ok} approved`}`,
+    },
+    openNow: 'open now',
+    deleteChat: 'Delete chat',
+    chatOptions: 'Chat options',
+    renameChat: 'Rename chat',
+    chatName: 'Chat name',
+    deleteChatAsk: 'Delete this chat? Its messages cannot be recovered.',
     disabled: 'Coach not configured: REGOLO_API_KEY is missing on the server.',
     needProfileBefore: 'I need your',
     needProfileLink: 'profile',
@@ -46,7 +59,6 @@ export const coach: typeof It = {
     draftLink: 'Draft to approve →',
     prepare: 'Prepare the draft',
     toApprove: 'To approve →',
-    noProposals: 'No proposals yet.',
     weekNumbers: 'This week’s numbers',
     weightPerWeek: 'weight/wk',
     expected: (kg) => ` (expected ${kg})`,

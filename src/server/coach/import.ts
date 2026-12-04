@@ -6,6 +6,7 @@ import { createProgram, programExerciseInput } from '../training'
 import { uid } from '../auth/user'
 import type { ChatMessage } from './llm'
 import { askForDraft, startInBackground } from './generation'
+import { newChat } from './chat'
 import { coachText, replyLanguage, type Problem } from './texts'
 import type { TrainingDraft } from './training'
 import { findExercise, nameScore, nameTokens, refines, sameExercise } from '../../shared/exercise-names'
@@ -277,10 +278,11 @@ export function generateImport(messages: ChatMessage[], opts: { fetchFn?: typeof
 const run = (messages: ChatMessage[], request: string | null) =>
   startInBackground({ kind: 'scheda', origin: 'importazione', request, sent: messages }, () => generateImport(messages))
 
-// The chat follows an import like any other draft: what the person asked, then a card for the draft.
+// The chat follows an import like any other draft, in a conversation of its own: what the person asked, then a card for the draft.
 function inChat(asked: string, p: { id: number }) {
-  db.insert(coachMessages).values({ userId: uid(), role: 'user', kind: 'action', content: asked }).run()
-  db.insert(coachMessages).values({ userId: uid(), role: 'assistant', kind: 'proposal', proposalId: p.id, content: coachText().importStarted }).run()
+  const chatId = newChat()
+  db.insert(coachMessages).values({ userId: uid(), chatId, role: 'user', kind: 'action', content: asked }).run()
+  db.insert(coachMessages).values({ userId: uid(), chatId, role: 'assistant', kind: 'proposal', proposalId: p.id, content: coachText().importStarted }).run()
 }
 
 /** The program text read from a PDF on the phone (the file itself never reaches the server). */

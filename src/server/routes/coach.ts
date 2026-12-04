@@ -4,7 +4,7 @@ import { streamSSE } from 'hono/streaming'
 import { z } from 'zod'
 import { and, desc, eq, sql } from 'drizzle-orm'
 import { db } from '../db/client'
-import { aiProposals, coachMessages, workoutSessions } from '../db/schema'
+import { aiProposals, workoutSessions } from '../db/schema'
 import { profileSnapshot } from '../profile'
 import { CoachError, coachConfig, isCoachEnabled } from '../coach/llm'
 import { estimateMeal } from '../coach/estimate'
@@ -12,7 +12,7 @@ import { approve, getProposal, retryProposal, startProposal } from '../coach/pro
 import { reviewFacts } from '../coach/review'
 import { draftShopping, type NutritionDraft } from '../coach/nutrition'
 import { COACH_LIMITS, coachBusy, expireStale, proposalBlock, proposalsToday, takeQuickCall } from '../coach/limits'
-import { acceptSuggestion, listMessages, mainThread, runAction, sendMessage } from '../coach/chat'
+import { acceptSuggestion, deleteChat, latestChat, listChats, listMessages, newChat, ownChat, renameChat, runAction, sendMessage } from '../coach/chat'
 import { uid } from '../auth/user'
 import { correctImport, startImport } from '../coach/import'
 import { correctPlanImport, startPlanImport } from '../coach/plan-import'
@@ -39,15 +39,17 @@ const listFields = {
 
 /*
   Server-sent events: "delta" with each piece of the reply as the model writes it, then "done" with the saved
-  answer, or "error". The answer is saved even if the app is closed halfway.
+  answer, or "error". The answer is saved even if the app is closed halfway. `first`: an event sent before the
+  reply (the id of a conversation the message started).
 */
-function replyStream(c: Context, reply: (onDelta: (text: string) => void) => Promise<unknown>) {
+function replyStream(c: Context, reply: (onDelta: (text: string) => void) => Promise<unknown>, first?: { event: string; data: unknown }) {
   return streamSSE(c, async (stream) => {
     // Writes go one after the other; a closed connection only stops the writes, not the reply.
     let queue = Promise.resolve()
     const send = (event: string, data: unknown) => {
       queue = queue.then(() => (stream.aborted ? undefined : stream.writeSSE({ event, data: JSON.stringify(data) }))).catch(() => {})
     }
+    if (first) send(first.event, first.data)
     try {
       send('done', await reply((text) => send('delta', text)))
     } catch (e) {
@@ -226,35 +228,68 @@ export const coachRoutes = new Hono()
     )
   })
 
-  // --- chat
-  .get('/chat', (c) => {
+  // --- chat: separate conversations; the bubble always opens a new one, the old ones are listed to reopen
+  .get('/chats', (c) => c.json(listChats()))
+  .patch('/chats/:id', zValidator('param', idParam), zValidator('json', z.object({ title: z.string().trim().min(1).max(80) })), (c) => {
+    if (!renameChat(c.req.valid('param').id, c.req.valid('json').title)) return c.json({ error: 'not_found' }, 404)
+    return c.json({ ok: true })
+  })
+  .delete('/chats/:id', zValidator('param', idParam), (c) => {
+    if (!deleteChat(c.req.valid('param').id)) return c.json({ error: 'not_found' }, 404)
+    return c.json({ ok: true })
+  })
+  // One conversation's messages (`chat`; without it, the most recent conversation).
+  .get('/chat', zValidator('query', z.object({ chat: idParam.shape.id.optional() })), (c) => {
     // The chat polls while a draft runs: a dead one turns into an error card here.
     expireStale()
-    return c.json(listMessages())
+    const { chat } = c.req.valid('query')
+    if (chat === undefined) return c.json(listMessages(latestChat()), 200)
+    if (!ownChat(chat)) return c.json({ error: 'not_found' }, 404)
+    return c.json(listMessages(chat), 200)
   })
+  // `chatId`: the conversation it goes in; without it the message starts a new one, whose id is the first event.
   // `programId`: the chat was opened from that program's "Chiedi al coach", to change it.
   .post(
     '/chat',
-    zValidator('json', z.object({ message: z.string().trim().min(1).max(2000), voice: z.boolean().optional(), programId: idParam.shape.id.optional() })),
+    zValidator(
+      'json',
+      z.object({
+        message: z.string().trim().min(1).max(2000),
+        voice: z.boolean().optional(),
+        programId: idParam.shape.id.optional(),
+        chatId: idParam.shape.id.optional(),
+      }),
+    ),
     async (c) => {
       if (!isCoachEnabled()) return c.json({ error: 'coach_disabled' }, 503)
+      const { message, voice, programId, chatId } = c.req.valid('json')
+      if (chatId !== undefined && !ownChat(chatId)) return c.json({ error: 'not_found' }, 404)
       const limit = takeQuickCall('chat')
       if (limit) return c.json({ error: limit }, 429)
-      const { message, voice, programId } = c.req.valid('json')
-      return replyStream(c, (onDelta) => sendMessage(message, { voice, programId, onDelta }))
+      const id = chatId ?? newChat()
+      return replyStream(c, (onDelta) => sendMessage(message, { chatId: id, voice, programId, onDelta }), chatId ? undefined : { event: 'chat', data: { id } })
     },
   )
   // Quick actions from the chat: weekly review (plan + program) or a new plan/program from scratch.
   .post(
     '/chat/action',
-    zValidator('json', z.object({ action: z.enum(['revisione', 'piano_alimentare', 'scheda']), request: z.string().trim().max(1000).nullish() })),
+    zValidator(
+      'json',
+      z.object({
+        action: z.enum(['revisione', 'piano_alimentare', 'scheda']),
+        request: z.string().trim().max(1000).nullish(),
+        chatId: idParam.shape.id.optional(),
+      }),
+    ),
     (c) => {
       if (!isCoachEnabled()) return c.json({ error: 'coach_disabled' }, 503)
+      const { action, request, chatId } = c.req.valid('json')
+      if (chatId !== undefined && !ownChat(chatId)) return c.json({ error: 'not_found' }, 404)
       if (!profileSnapshot().targets) return c.json({ error: 'profile_incomplete' }, 400)
-      const { action, request } = c.req.valid('json')
       const blocked = proposalBlock(action === 'revisione' ? 2 : 1)
       if (blocked) return c.json({ error: blocked }, 429)
-      return c.json(runAction(action, request || null), 202)
+      // Without a conversation, a new one (the messages carry its id).
+      return c.json(runAction(action, request || null, chatId ?? newChat()), 202)
     },
   )
   // The user's ok on a change the coach offered in the chat: only now the draft starts.
@@ -266,10 +301,6 @@ export const coachRoutes = new Hono()
     const messages = acceptSuggestion(c.req.valid('param').id)
     if (!messages) return c.json({ error: 'not_found' }, 404)
     return c.json(messages, 202)
-  })
-  .delete('/chat', (c) => {
-    db.delete(coachMessages).where(mainThread()).run()
-    return c.json({ ok: true })
   })
 
   // --- the coach during a workout: its own thread per session

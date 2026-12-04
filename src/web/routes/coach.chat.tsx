@@ -2,8 +2,9 @@ import { intl, t } from '@/web/lib/i18n'
 import { ask } from '@/web/components/Confirm'
 import { Link, createFileRoute, useRouter } from '@tanstack/react-router'
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react'
-import { IconArrowUp, IconBack, IconCompose, IconHistory, IconMic, IconPlus, IconStop } from '@/web/components/icons'
+import { IconArrowUp, IconBack, IconCompose, IconHistory, IconMic, IconPencil, IconPlus, IconStop, IconTrash } from '@/web/components/icons'
 import { Sheet } from '@/web/components/Sheet'
+import { ActionMenu, Button, Field, Input, Loading } from '@/web/components/ui'
 import { WAITS, Waiting, waitFor } from '@/web/components/Waiting'
 import { useVisibleViewport } from '@/web/lib/viewport'
 import { stopListening } from '@/web/lib/voice'
@@ -15,7 +16,9 @@ import {
   useAcceptSuggestion,
   useChat,
   useChatAction,
-  useClearChat,
+  useChats,
+  useDeleteChat,
+  useRenameChat,
   useCoachBusy,
   useCoachStatus,
   useProposals,
@@ -23,15 +26,19 @@ import {
   useSendMessage,
   type ChatAction,
   type ChatMessage,
+  type ProposalRow,
   type ReviewFacts,
 } from '@/web/lib/coach'
 
 // `testo`: a message written for the user by the page that opened the chat (e.g. Schede → "Chiedi al
 // coach"): it waits in the box, to change or send. `scheda`: the chat was opened from that program to
 // change it (its "Chiedi al coach"), so a program change the coach offers edits it instead of making a new one.
-type ChatSearch = { testo?: string; scheda?: number }
+// `chat`: the conversation shown. Without it the page is a new chat (what the bubble opens), which gets its id
+// with its first message.
+type ChatSearch = { testo?: string; scheda?: number; chat?: number }
 export const Route = createFileRoute('/coach/chat')({
   validateSearch: (q: Record<string, unknown>): ChatSearch => ({
+    ...(Number.isInteger(Number(q.chat)) && Number(q.chat) > 0 ? { chat: Number(q.chat) } : {}),
     ...(typeof q.testo === 'string' && q.testo.trim() ? { testo: q.testo.slice(0, 1000) } : {}),
     ...(Number.isInteger(Number(q.scheda)) && Number(q.scheda) > 0 ? { scheda: Number(q.scheda) } : {}),
   }),
@@ -44,23 +51,37 @@ const ACTIONS: { action: ChatAction; label: string; hint: string }[] = (['revisi
   ...t.coach.chat.actions[action],
 }))
 
-const when = new Intl.DateTimeFormat(intl, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
-
 // Sized to the visible viewport (lib/viewport.ts): only the composer moves up with the keyboard.
 function ChatPage() {
   const router = useRouter()
   const vp = useVisibleViewport()
-  const { data } = useChat()
+  const { testo, scheda, chat } = Route.useSearch()
+  const { data } = useChat(chat)
   const status = useCoachStatus()
   const coachBusy = useCoachBusy()
-  const { testo, scheda } = Route.useSearch()
-  const send = useSendMessage(scheda)
-  const act = useChatAction()
-  const clear = useClearChat()
+  // The first message or action of a new chat gives it its id: kept in the address (Indietro from a draft comes back to it).
+  const show = (id: number | undefined) =>
+    void router.navigate({ to: '/coach/chat', search: id ? { chat: id, ...(scheda ? { scheda } : {}) } : {}, replace: true })
+  const send = useSendMessage({ chatId: chat, programId: scheda, onChat: show })
+  const act = useChatAction(chat, show)
   const [text, setText] = useState(testo ?? '')
   const [menu, setMenu] = useState(false)
-  const [history, setHistory] = useState(false)
+  const [chats, setChats] = useState(false)
+  const remove = useDeleteChat()
+  const [renaming, setRenaming] = useState(false)
+  const chatList = useChats()
+  const title = chatList.data?.find((c) => c.id === chat)?.title
+  // The bin deletes the open chat (its drafts stay, under "Altre proposte"). Leave it first: a new chat, instead
+  // of reloading a deleted one.
+  const deleteChat = async (id: number) => {
+    if (!(await ask(t.coach.chat.deleteChatAsk, { confirmLabel: t.coach.chat.deleteChat }))) return
+    setText('')
+    show(undefined)
+    remove.mutate(id)
+  }
   const list = useRef<HTMLDivElement>(null)
+  const [top, topHeight] = useHeight<HTMLElement>()
+  const [bottom, bottomHeight] = useHeight<HTMLDivElement>()
   const box = useRef<HTMLTextAreaElement>(null)
   const messages = data ?? []
   // From the drafts themselves (both lists poll while something is running), never from a stale flag.
@@ -82,7 +103,7 @@ function ChatPage() {
   // Keep the newest message in view (also when the keyboard resizes the list).
   useEffect(() => {
     list.current?.scrollTo({ top: list.current.scrollHeight, behavior: 'smooth' })
-  }, [messages.length, pending, vp.height, send.partial.length])
+  }, [messages.length, pending, vp.height, send.partial.length, bottomHeight])
 
   // Spoken message: what was heard goes out by itself, and the reply is read aloud as it streams in.
   const talk = async () => {
@@ -118,27 +139,60 @@ function ChatPage() {
   const back = () => (window.history.length > 1 ? router.history.back() : router.navigate({ to: '/' }))
 
   return (
-    <div className="fixed inset-x-0 mx-auto flex max-w-xl flex-col bg-white" style={{ top: vp.top, height: vp.height }}>
-      <header className="flex items-center gap-1 border-b border-neutral-100 px-2 pt-[max(0.5rem,env(safe-area-inset-top))] pb-2">
-        <button type="button" className="rounded-full p-2 text-neutral-600" onClick={back} aria-label={t.common.back}>
-          <IconBack className="size-6" />
-        </button>
-        <p className="flex-1 font-display text-2xl font-extrabold uppercase">{t.coach.chat.title}</p>
-        <button type="button" className="rounded-full p-2 text-neutral-600" onClick={() => setHistory(true)} aria-label={t.coach.chat.proposals}>
-          <IconHistory className="size-6" />
-        </button>
+    // The app's glass chrome, as on the other pages: an opaque header with the area's halo and glass pills, the
+    // composer a floating glass pill the conversation scrolls under; the messages stay solid. Their heights pad the list, so the first and last messages are not hidden.
+    <div className="fixed inset-x-0 mx-auto max-w-xl bg-white area-glow" style={{ top: vp.top, height: vp.height }}>
+      <header ref={top} className="absolute inset-x-0 top-0 z-10 flex items-center gap-2 px-3 pt-[max(0.75rem,env(safe-area-inset-top))] pb-3">
+        {/* The opaque backdrop on its own layer: a mask on the header itself would also cut off the ⋯ menu below it. */}
+        <div aria-hidden className="absolute inset-0 -z-10 bg-white area-glow [mask-image:linear-gradient(to_bottom,#000_calc(100%-0.75rem),transparent)]" />
         <button
           type="button"
-          className="rounded-full p-2 text-neutral-600 disabled:opacity-30"
-          disabled={!messages.length}
-          onClick={() => ask(t.coach.chat.newChatAsk, { confirmLabel: t.coach.chat.newChat, danger: false }).then((ok) => void (ok && clear.mutate()))}
-          aria-label={t.coach.chat.newChat}
+          className="flex size-11 shrink-0 items-center justify-center rounded-full text-neutral-700 glass"
+          onClick={back}
+          aria-label={t.common.back}
         >
-          <IconCompose className="size-6" />
+          <IconBack className="size-6" />
         </button>
+        <div className="flex min-h-11 min-w-0 flex-1 flex-col justify-center rounded-full px-4 py-1 glass">
+          <p className="font-display text-xl leading-none font-extrabold uppercase">{t.coach.chat.title}</p>
+          {/* Which chat this is: its name (the first question, or the one given with Rinomina). */}
+          {title && <p className="truncate text-xs text-neutral-500">{title}</p>}
+        </div>
+        <div className="flex shrink-0 items-center gap-1 rounded-full p-1.5 glass">
+          {/* Nothing is lost: the conversation stays in the previous chats. */}
+          <button
+            type="button"
+            className="flex size-8 items-center justify-center rounded-full text-neutral-700 disabled:opacity-30"
+            disabled={!chat || pending}
+            onClick={() => {
+              setText('')
+              show(undefined)
+            }}
+            aria-label={t.coach.chat.newChat}
+          >
+            <IconCompose className="size-5" />
+          </button>
+          {/* Everything else about chats: the previous ones, and renaming or deleting the open one. */}
+          <ActionMenu
+            label={t.coach.chat.chatOptions}
+            items={[
+              { label: t.coach.chat.chats, icon: <IconHistory />, onSelect: () => setChats(true) },
+              ...(chat
+                ? [
+                    { label: t.coach.chat.renameChat, icon: <IconPencil />, onSelect: () => setRenaming(true) },
+                    { label: t.coach.chat.deleteChat, icon: <IconTrash />, danger: true, onSelect: () => void deleteChat(chat) },
+                  ]
+                : []),
+            ]}
+          />
+        </div>
       </header>
 
-      <div ref={list} className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-4">
+      <div
+        ref={list}
+        className="absolute inset-0 overflow-y-auto overscroll-contain px-4"
+        style={{ paddingTop: topHeight + 8, paddingBottom: bottomHeight + 8 }}
+      >
         {status.data && !ready ? (
           <p className="mt-6 text-center text-sm text-neutral-500">
             {!status.data.enabled ? (
@@ -153,7 +207,7 @@ function ChatPage() {
               </>
             )}
           </p>
-        ) : messages.length === 0 && !pending ? (
+        ) : !chat && !pending ? (
           <Welcome onPick={(q) => setText(q)} />
         ) : (
           <ul className="space-y-5">
@@ -187,7 +241,10 @@ function ChatPage() {
         )}
       </div>
 
-      <div className="px-3 pt-1 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+      <div
+        ref={bottom}
+        className="pointer-events-none absolute inset-x-0 bottom-0 z-10 px-3 pt-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] [&>*]:pointer-events-auto"
+      >
         {error && <p className="px-2 pb-2 text-sm text-red-600">{error.message}</p>}
         {voice.denied && <p className="px-2 pb-2 text-sm text-red-600">{t.coach.chat.voiceDenied}</p>}
         {voice.speaking && (
@@ -203,7 +260,7 @@ function ChatPage() {
           </div>
         )}
         {busy && <p className="px-2 pb-2 text-xs text-neutral-500">{t.coach.chat.busy}</p>}
-        <form onSubmit={submit} className="flex items-end gap-2 rounded-[1.75rem] border border-neutral-200 bg-neutral-50 p-1.5">
+        <form onSubmit={submit} className="flex items-end gap-2 rounded-[1.75rem] p-1.5 glass">
           <button
             type="button"
             disabled={!ready || busy || pending}
@@ -274,9 +331,37 @@ function ChatPage() {
           </ul>
         </Sheet>
       )}
-      {history && <ProposalsSheet onClose={() => setHistory(false)} />}
+      {renaming && chat && (
+        <Sheet title={t.coach.chat.renameChat} onClose={() => setRenaming(false)}>
+          <RenameChat chatId={chat} initial={title ?? ''} onDone={() => setRenaming(false)} />
+        </Sheet>
+      )}
+      {chats && (
+        <ChatsSheet
+          current={chat}
+          onOpen={(id) => {
+            setChats(false)
+            if (id !== chat) show(id)
+          }}
+          onClose={() => setChats(false)}
+        />
+      )}
     </div>
   )
+}
+
+// An element's height, kept up to date (the composer grows with its text and with the error and voice lines).
+function useHeight<E extends HTMLElement>() {
+  const ref = useRef<E>(null)
+  const [height, setHeight] = useState(0)
+  useLayoutEffect(() => {
+    const el = ref.current
+    if (!el) return
+    const observer = new ResizeObserver(() => setHeight(el.offsetHeight))
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [])
+  return [ref, height] as const
 }
 
 function Welcome({ onPick }: { onPick: (q: string) => void }) {
@@ -518,35 +603,93 @@ function ReviewCard({ facts: f }: { facts: ReviewFacts }) {
 }
 
 // Every draft, newest first, without leaving the chat.
-function ProposalsSheet({ onClose }: { onClose: () => void }) {
-  const { data } = useProposals()
+function RenameChat({ chatId, initial, onDone }: { chatId: number; initial: string; onDone: () => void }) {
+  const rename = useRenameChat()
+  const [title, setTitle] = useState(initial)
   return (
-    <Sheet title={t.coach.chat.proposals} onClose={onClose}>
-      {!data?.length ? (
-        <p>{t.coach.chat.noProposals}</p>
+    <form
+      className="space-y-4"
+      onSubmit={(e) => {
+        e.preventDefault()
+        if (title.trim()) rename.mutate({ chatId, title: title.trim() }, { onSuccess: onDone })
+      }}
+    >
+      <Field label={t.coach.chat.chatName}>
+        <Input value={title} maxLength={80} autoFocus onChange={(e) => setTitle(e.target.value)} />
+      </Field>
+      {rename.error && <p className="text-sm text-red-600">{rename.error.message}</p>}
+      <Button type="submit" className="w-full" disabled={!title.trim() || rename.isPending}>
+        {t.common.save}
+      </Button>
+    </form>
+  )
+}
+
+type DraftChip = { id: number; kind: ProposalRow['kind']; status: ProposalRow['status']; origin: ProposalRow['origin'] }
+
+// What the coach prepared in a chat, per kind: "3 schede, di cui 1 approvata · 1 piano alimentare, approvato".
+function draftsSummary(drafts: DraftChip[]) {
+  return (['scheda', 'piano_alimentare'] as const)
+    .map((kind) => {
+      const of = drafts.filter((d) => d.kind === kind)
+      return of.length ? t.coach.chat.draftsOfKind[kind](of.length, of.filter((d) => d.status === 'approvata').length) : null
+    })
+    .filter(Boolean)
+    .join(' · ')
+}
+
+// One draft the coach made (the ones outside any chat): kind, where it came from and its status; opens the draft.
+function DraftLink({ p }: { p: DraftChip }) {
+  return (
+    <Link to="/coach/$id" params={{ id: String(p.id) }} className="flex items-center gap-1.5 rounded-full bg-neutral-100 px-2.5 py-1 text-xs text-neutral-700">
+      <b className="font-semibold text-neutral-900">{KIND_LABELS[p.kind]}</b>
+      {p.origin === 'revisione' && <span>· {t.coach.review}</span>}
+      {p.origin === 'importazione' && <span>· {p.kind === 'piano_alimentare' ? t.coach.fromDietitian : t.coach.fromPdf}</span>}
+      <span className={p.status === 'bozza' ? 'font-semibold text-accent-700' : p.status === 'errore' ? 'text-red-600' : 'text-neutral-500'}>
+        · {STATUS_LABELS[p.status]}
+      </span>
+    </Link>
+  )
+}
+
+// The previous conversations, each with the drafts the coach made in it: tap to reopen one (it continues where
+// it was). A chat is deleted from inside it (its drafts stay, under "Altre proposte").
+function ChatsSheet({ current, onOpen, onClose }: { current: number | undefined; onOpen: (id: number) => void; onClose: () => void }) {
+  const { data } = useChats()
+  const proposals = useProposals()
+  // Drafts asked outside the chat (the first setup) or whose chat was deleted.
+  const inChats = new Set(data?.flatMap((c) => c.proposals.map((p) => p.id)))
+  const loose = data ? (proposals.data ?? []).filter((p) => !inChats.has(p.id)) : []
+  return (
+    <Sheet title={t.coach.chat.chats} onClose={onClose}>
+      {!data ? (
+        <Loading size="sm" />
+      ) : !data.length && !loose.length ? (
+        <p>{t.coach.chat.noChats}</p>
       ) : (
-        <ul className="divide-y divide-neutral-200">
-          {data.map((p) => (
-            <li key={p.id}>
-              <Link to="/coach/$id" params={{ id: String(p.id) }} className="flex items-baseline justify-between gap-2 py-2.5">
-                <span className="min-w-0">
-                  <b className="font-medium text-neutral-900">{KIND_LABELS[p.kind]}</b>
-                  {p.origin === 'revisione' && <span> · {t.coach.review}</span>}
-                  {p.origin === 'importazione' && <span> · {p.kind === 'piano_alimentare' ? t.coach.fromDietitian : t.coach.fromPdf}</span>}
-                  <span className="block truncate text-xs text-neutral-400">
-                    {when.format(new Date(p.createdAt))}
-                    {p.request ? ` · ${p.request}` : ''}
-                  </span>
-                </span>
-                <span
-                  className={p.status === 'bozza' ? 'shrink-0 font-semibold text-accent-700' : p.status === 'errore' ? 'shrink-0 text-red-600' : 'shrink-0'}
-                >
-                  {STATUS_LABELS[p.status]}
-                </span>
-              </Link>
-            </li>
-          ))}
-        </ul>
+        <>
+          <ul className="divide-y divide-neutral-200">
+            {data.map((c) => (
+              <li key={c.id}>
+                <button type="button" onClick={() => onOpen(c.id)} className="block w-full space-y-0.5 py-2.5 text-left">
+                  <span className="block truncate font-medium text-neutral-900">{c.title}</span>
+                  {c.id === current && <span className="block text-xs font-semibold text-accent-700">{t.coach.chat.openNow}</span>}
+                  {c.proposals.length > 0 && <span className="block text-xs text-neutral-600">{draftsSummary(c.proposals)}</span>}
+                </button>
+              </li>
+            ))}
+          </ul>
+          {loose.length > 0 && (
+            <div className="space-y-2 pt-2">
+              <p className="text-[11px] font-bold tracking-wider text-neutral-500 uppercase">{t.coach.chat.otherProposals}</p>
+              <div className="flex flex-wrap gap-1.5">
+                {loose.map((p) => (
+                  <DraftLink key={p.id} p={p} />
+                ))}
+              </div>
+            </div>
+          )}
+        </>
       )}
     </Sheet>
   )
