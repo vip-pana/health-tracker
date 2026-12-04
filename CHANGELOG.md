@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.49.1](https://github.com/vip-pana/health-tracker/compare/v1.49.0...v1.49.1) (2026-12-04)
+
+
+### Bug Fixes
+
+* keep the bottom bar down in the PWA ([#153](https://github.com/vip-pana/health-tracker/issues/153)) ([a630832](https://github.com/vip-pana/health-tracker/commit/a630832e40b638520b60a29aa874300e659bb3b0))
+
 ## [1.49.0](https://github.com/vip-pana/health-tracker/compare/v1.48.0...v1.49.0) (2026-12-04)
 
 
