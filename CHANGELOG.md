@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.49.0](https://github.com/vip-pana/health-tracker/compare/v1.48.0...v1.49.0) (2026-12-04)
+
+
+### Features
+
+* a clearer coach chat: bigger buttons, which proposal is which, back to the latest message ([#152](https://github.com/vip-pana/health-tracker/issues/152)) ([dc14aaf](https://github.com/vip-pana/health-tracker/commit/dc14aaf98867a02e6d6fadd8998c7a8736d10a6d))
+* a new coach chat every time, previous chats with their proposals, and other meal options folded ([#150](https://github.com/vip-pana/health-tracker/issues/150)) ([8d0b730](https://github.com/vip-pana/health-tracker/commit/8d0b7307dc07aa544482a5d5159252f42eedc5fc))
+
 ## [1.48.0](https://github.com/vip-pana/health-tracker/compare/v1.47.0...v1.48.0) (2026-12-03)
 
 
