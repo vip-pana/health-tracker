@@ -97,6 +97,8 @@ export const it = {
       label_reader_disabled: 'Lettura etichetta non configurata (manca REGOLO_API_KEY)',
       image_too_large: 'Immagine troppo grande',
       not_found: 'Non trovato',
+      no_profile: 'Completa prima il profilo',
+      profile_field_full: 'Questo campo del profilo è pieno: accorcialo da Profilo → Modifica, poi riprova',
       exercise_exists: 'Esiste già un esercizio con questo nome',
       exercise_not_found: 'Esercizio non trovato',
       profile_invalid: 'Alcuni dati del profilo non sono validi: torna indietro e controllali',
@@ -261,17 +263,9 @@ export const it = {
         title: 'Una chat nuova ogni volta',
         body: 'La bolla del coach apre sempre una chat nuova; le precedenti le riapri dall’orologio in alto. Nei pasti, le altre opzioni stanno in una riga da aprire.',
       },
-      chatMeals: {
-        title: 'Di’ al coach cosa hai mangiato',
-        body: 'Scrivi “ho mangiato pasta al tonno a cena”: il coach stima il pasto riga per riga e lo aggiungi con un tocco. Le chat precedenti sono divise per giorno, con l’ultimo messaggio e cosa resta da fare.',
-      },
-      coachToday: {
-        title: 'Il coach sa com’è andata oggi',
-        body: 'Conosce quello che hai mangiato oggi e negli ultimi giorni e l’allenamento previsto: chiedigli “cosa mangio a cena?” e parte da quanto ti manca.',
-      },
-      coachActions: {
-        title: 'Fai di più dalla chat',
-        body: 'Dì al coach il peso, una corsa o una cosa da ricordare (“non mangio pesce”): prepara la scheda e la confermi tu. E se qualcosa non va, diglielo: arriva a chi fa l’app. Anche da Impostazioni → Altro.',
+      coachChat: {
+        title: 'Il coach fa di più',
+        body: 'Digli cosa hai mangiato, il peso o una corsa: te lo prepara e confermi tu. Sa com’è andata oggi, e se qualcosa non va nell’app puoi dirlo a lui.',
       },
     },
   },

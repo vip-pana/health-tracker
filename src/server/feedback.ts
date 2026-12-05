@@ -1,4 +1,4 @@
-import { and, desc, eq, inArray, isNull } from 'drizzle-orm'
+import { and, desc, eq, gte, inArray, isNull } from 'drizzle-orm'
 import { db } from './db/client'
 import { feedback, users } from './db/schema'
 import { uid } from './auth/user'
@@ -101,10 +101,20 @@ export async function sendFeedbackDigest(now = new Date()) {
   return fresh.length
 }
 
-/** Monday morning (server time), checked every hour; a restart just means the next check. */
+// True when a digest already went out today (some report carries today's digestedAt).
+function digestedToday(now: Date) {
+  const start = new Date(now)
+  start.setHours(0, 0, 0, 0)
+  return !!db.select({ id: feedback.id }).from(feedback).where(gte(feedback.digestedAt, start)).limit(1).get()
+}
+
+/**
+ * Monday from 9 (server time), checked every hour: the first check after 9 sends it, so a restart around
+ * that time only delays it; a digest already sent today is not sent again.
+ */
 export function startFeedbackDigest() {
   setInterval(() => {
     const now = new Date()
-    if (now.getDay() === 1 && now.getHours() === 9) void sendFeedbackDigest(now).catch((e) => console.error('feedback digest failed', e))
+    if (now.getDay() === 1 && now.getHours() >= 9 && !digestedToday(now)) void sendFeedbackDigest(now).catch((e) => console.error('feedback digest failed', e))
   }, 60 * 60_000)
 }

@@ -6,10 +6,9 @@ import { IconArrowUp, IconBack, IconCompose, IconChevronDown, IconHistory, IconM
 import { Sheet } from '@/web/components/Sheet'
 import { ActionMenu, Button, Field, Input, Loading, PillSelect, TextArea } from '@/web/components/ui'
 import { EstimatedLines, type Line } from '@/web/components/DescribeMeal'
-import { formatDay, useAddEntries, useSaveWeight } from '@/web/lib/diary'
+import { formatDay, useSaveWeight } from '@/web/lib/diary'
 import { useLogActivity } from '@/web/lib/training'
 import { parseDecimal } from '@/web/lib/num'
-import { activityOf } from '@/shared/training'
 import { FEEDBACK_MAX, FEEDBACK_TYPES } from '@/shared/feedback'
 import { MEAL_SLOTS, type MealSlot } from '@/shared/nutrition'
 import { WAITS, Waiting, waitFor } from '@/web/components/Waiting'
@@ -21,7 +20,7 @@ import {
   STATUS_LABELS,
   proposalError,
   useAcceptSuggestion,
-  useMealLogged,
+  useLogMeal,
   useConfirmCard,
   useChat,
   useChatAction,
@@ -519,31 +518,24 @@ function SuggestionCard({ m }: { m: ChatMessage }) {
 }
 
 // A meal the user told the coach about: the estimated lines, to fix, then "Aggiungi a cena". Nothing is in the
-// diary until that tap; the entries go through the diary's own route, then the card is marked as added.
+// diary until that tap; the server then logs the lines and marks the card added in one step (never twice).
 function MealCard({ m }: { m: ChatMessage }) {
   const meal = m.data as ChatMeal
   const [slot, setSlot] = useState<MealSlot>(meal.slot)
   const [lines, setLines] = useState<Line[]>(() => meal.items.map((i, key) => ({ ...i, key })))
-  const add = useAddEntries(meal.date)
-  const logged = useMealLogged()
+  const log = useLogMeal()
   const day = formatDay(meal.date)
   const kcal = Math.round(lines.reduce((s, l) => s + l.kcal, 0))
-  const pending = add.isPending || logged.isPending
-  const save = () => {
-    const items = lines.map(({ key: _, ...i }) => i)
-    add.mutate(
-      { mealSlot: slot, items: items.map(({ portion: _, ...i }) => ({ kind: 'quick' as const, ...i, estimated: true })) },
-      { onSuccess: () => logged.mutate({ messageId: m.id, json: { date: meal.date, slot, items } }) },
-    )
-  }
+  const pending = log.isPending
+  const save = () => log.mutate({ messageId: m.id, json: { slot, items: lines.map(({ key: _, ...i }) => i) } })
   return (
     <li className="space-y-3 rounded-2xl bg-neutral-50 px-4 py-3 text-sm ring-1 ring-neutral-200">
       <p className="text-[11px] font-bold tracking-wider text-accent-700 uppercase">{t.coach.chat.meal.kicker(day)}</p>
       {meal.logged ? (
         <>
           <ul className="space-y-0.5">
-            {meal.items.map((i) => (
-              <li key={i.label} className="flex justify-between gap-3">
+            {meal.items.map((i, n) => (
+              <li key={n} className="flex justify-between gap-3">
                 <span className="min-w-0 truncate">{i.label}</span>
                 <span className="shrink-0 text-neutral-500">{Math.round(i.kcal)} kcal</span>
               </li>
@@ -570,7 +562,7 @@ function MealCard({ m }: { m: ChatMessage }) {
           {lines.length ? <EstimatedLines lines={lines} onChange={setLines} /> : <p className="text-neutral-500">{t.coach.chat.meal.empty}</p>}
           {meal.note && <p className="text-xs text-neutral-500">{meal.note}</p>}
           <p className="text-xs text-neutral-500">{t.coach.chat.meal.check}</p>
-          {(add.error ?? logged.error) && <p className="text-xs text-red-600">{(add.error ?? logged.error)!.message}</p>}
+          {log.error && <p className="text-xs text-red-600">{log.error.message}</p>}
           <button
             type="button"
             disabled={!lines.length || pending}
@@ -658,7 +650,7 @@ function ConfirmCard({ m }: { m: ChatMessage }) {
       </>
     )
   } else if (edit.kind === 'attivita') {
-    const label = activityOf(edit.activity)?.label ?? edit.activity
+    const label = t.labels.activities[edit.activity]
     body = (
       <>
         {kicker(tc.activity.kicker(label, formatDay(edit.date)))}
@@ -686,7 +678,15 @@ function ConfirmCard({ m }: { m: ChatMessage }) {
             </div>
             {button(tc.activity.save, !(edit.minutes >= 1), () =>
               activity.mutate(
-                { date: edit.date, activity: edit.activity, durationMin: edit.minutes, distanceKm: edit.km ?? null, rpe: edit.rpe ?? null },
+                // The card's id as clientId: a second tap after a lost answer finds the session logged the first time.
+                {
+                  date: edit.date,
+                  activity: edit.activity,
+                  durationMin: edit.minutes,
+                  distanceKm: edit.km ?? null,
+                  rpe: edit.rpe ?? null,
+                  clientId: `coach-card-${m.id}`,
+                },
                 { onSuccess: () => done(edit) },
               ),
             )}

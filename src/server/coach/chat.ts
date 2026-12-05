@@ -1,7 +1,8 @@
 import { z } from 'zod'
 import { and, asc, desc, eq, sql } from 'drizzle-orm'
 import { db } from '../db/client'
-import { aiProposals, coachChats, coachMessages } from '../db/schema'
+import { aiProposals, coachChats, coachMessages, diaryEntries } from '../db/schema'
+import { openMeal } from '../diary'
 import { recentSessions, userContext } from './context'
 import { lastDays, todayFacts } from './days'
 import { applyConfirm, confirmActions, confirmCard, confirmSummary, type ChatConfirm, type ConfirmAction } from './actions'
@@ -88,7 +89,8 @@ export function splitAction(reply: string) {
   try {
     return { text: plain(reply.slice(0, m.index)), action: anyAction.parse(JSON.parse(m[1]!)) }
   } catch {
-    return { text: plain(reply.slice(0, m.index)), action: null }
+    // The model asked for something the app cannot read (a weight out of range, a bad field): no card, but say so.
+    return { text: plain(reply.slice(0, m.index)), action: null, broken: true }
   }
 }
 
@@ -290,8 +292,10 @@ export async function sendMessage(
     { role: 'user', content },
   ]
   const reply = await chat(messages, { thinking: false, maxTokens: 1200, timeoutMs: 120_000, prose: true, ...chatOpts })
-  const { text, action: act } = splitAction(reply)
+  const split = splitAction(reply)
+  const { text, action: act } = split
   const answer = say(chatId, { role: 'assistant', content: withoutIds(text) || '…' })
+  if ('broken' in split) say(chatId, { role: 'assistant', content: coachText().actionFailed })
   if (act?.kind === 'pasto') await mealCard(chatId, act, chatOpts.fetchFn)
   // A change is only offered: the draft starts when the user taps "Prepara" on this card.
   else if (act?.kind === 'piano_alimentare' || act?.kind === 'scheda') {
@@ -339,22 +343,30 @@ async function mealCard(chatId: number, act: z.infer<typeof mealAction>, fetchFn
 }
 
 /**
- * The meal of a card is now in the diary (the page logged it through the diary API, with the lines the
- * user checked): the card remembers it, so it shows as added and cannot be added twice. Null when the
- * card is not the user's, not a meal or already added.
+ * "Aggiungi" on a meal card: the lines the user checked go into the diary (quick, estimated entries, on the
+ * card's day) and the card is marked as added, in one transaction, so a lost answer or a second tap can never
+ * log the meal twice. Null when the card is not the user's, not a meal or already added.
  */
-export function mealLogged(id: number, logged: Pick<ChatMeal, 'date' | 'slot' | 'items'>) {
+export function logMeal(id: number, logged: Pick<ChatMeal, 'slot' | 'items'>) {
   const mine = and(eq(coachMessages.userId, uid()), eq(coachMessages.id, id))
-  const row = db.select().from(coachMessages).where(mine).get()
-  if (!row || row.kind !== 'meal' || row.chatId === null) return null
-  const meal = row.data as ChatMeal
-  if (meal.logged) return null
-  const data: ChatMeal = { ...meal, ...logged, logged: true }
-  db.update(coachMessages)
-    .set({ data, content: coachText().mealLogged(meal.text, mealKcal(data)) })
-    .where(mine)
-    .run()
-  return listMessages(row.chatId)
+  const chatId = db.transaction((tx) => {
+    const row = tx.select().from(coachMessages).where(mine).get()
+    if (!row || row.kind !== 'meal' || row.chatId === null) return null
+    const meal = row.data as ChatMeal
+    if (meal.logged) return null
+    const data: ChatMeal = { ...meal, ...logged, logged: true }
+    openMeal(tx, meal.date, logged.slot)
+    for (const { portion: _, ...item } of logged.items)
+      tx.insert(diaryEntries)
+        .values({ userId: uid(), date: meal.date, mealSlot: logged.slot, kind: 'quick', ...item, estimated: true })
+        .run()
+    tx.update(coachMessages)
+      .set({ data, content: coachText().mealLogged(meal.text, mealKcal(data)) })
+      .where(mine)
+      .run()
+    return row.chatId
+  })
+  return chatId === null ? null : listMessages(chatId)
 }
 
 export type { ChatConfirm } from './actions'

@@ -60,6 +60,24 @@ describe('cards the coach offers from the chat', () => {
     expect(db.select().from(userProfile).get()!.injuries).toBe('Spalla destra\nGinocchio sinistro')
   })
 
+  test('a profile field never gets cut: when the note does not fit, the card says so and nothing changes', async () => {
+    const long = 'x'.repeat(1995)
+    db.update(userProfile).set({ trainingNotes: long }).run()
+    const card = await tell('niente salti', 'Ok.\nAZIONE: {"kind": "profilo", "field": "trainingNotes", "text": "Niente salti"}')
+    const r = await req('POST', `/coach/chat/${card.id}/confirm`, card.data)
+    expect(r.status).toBe(400)
+    expect(await r.json()).toEqual({ error: 'profile_field_full' })
+    expect(db.select().from(userProfile).get()!.trainingNotes).toBe(long)
+  })
+
+  test('an AZIONE the app cannot read leaves no card and says so', async () => {
+    replies = ['Te lo preparo.\nAZIONE: {"kind": "peso", "date": "2026-01-01", "kg": 900}']
+    await (await req('POST', '/coach/chat', { message: 'peso 900' })).text()
+    const messages = (await (await req('GET', '/coach/chat')).json()) as Message[]
+    expect(messages.some((m) => m.kind === 'confirm')).toBe(false)
+    expect(messages.at(-1)!.content).toContain('Non sono riuscito a prepararlo')
+  })
+
   test('weigh-in and activity: dates within the last week; the kind cannot change on confirm', async () => {
     const today = serverToday()
     const w = await tell('peso 76,44', `Ok.\nAZIONE: {"kind": "peso", "date": "${addDays(today, 2)}", "kg": 76.44}`)

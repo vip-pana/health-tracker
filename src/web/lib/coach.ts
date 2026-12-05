@@ -183,11 +183,15 @@ async function readEvents(body: ReadableStream<Uint8Array>, onEvent: (event: str
 // "Prepara" on a change the coach offered: starts the draft.
 export const useAcceptSuggestion = () => useCoachMutation(async (messageId: number) => unwrap(await c.chat[':id'].accept.$post(id(messageId))))
 
-// A chat meal card's lines are in the diary now (logged through /diary first): the card shows it as added.
-export const useMealLogged = () =>
-  useCoachMutation(async ({ messageId, json }: { messageId: number; json: { date: string; slot: MealSlot; items: MealEstimate['items'] } }) =>
-    unwrap(await c.chat[':id']['meal-logged'].$post({ ...id(messageId), json })),
-  )
+// "Aggiungi" on a chat meal card: the server logs the checked lines and marks the card added, in one step.
+export const useLogMeal = () => {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async ({ messageId, json }: { messageId: number; json: { slot: MealSlot; items: MealEstimate['items'] } }) =>
+      unwrap(await c.chat[':id']['log-meal'].$post({ ...id(messageId), json })),
+    onSuccess: () => Promise.all(['coach', 'day', 'history', 'progress'].map((k) => qc.invalidateQueries({ queryKey: [k] }))),
+  })
+}
 
 // A card the coach offered (profile note, weigh-in, activity, report), confirmed as the user left it. The profile may change.
 export const useConfirmCard = () => {

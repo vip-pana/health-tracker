@@ -7,7 +7,7 @@ import { createFeedback } from '../feedback'
 import { coachText } from './texts'
 import { serverToday } from '../profile'
 import { addDays } from '../../shared/nutrition'
-import { ACTIVITY_IDS, activityOf } from '../../shared/training'
+import { ACTIVITY_IDS } from '../../shared/training'
 import { FEEDBACK_MAX, FEEDBACK_TYPES, MEMORY_FIELDS } from '../../shared/feedback'
 import { PROFILE_RANGES } from '../../shared/energy'
 
@@ -53,18 +53,23 @@ export function confirmSummary(c: ConfirmAction) {
   const t = coachText().confirm
   if (c.kind === 'profilo') return t.memory(t.fields[c.field], c.text)
   if (c.kind === 'peso') return t.weight(c.kg, c.date)
-  if (c.kind === 'attivita') return t.activity(activityOf(c.activity)!.label, c.minutes, c.km ?? null)
+  if (c.kind === 'attivita') return t.activity(t.activities[c.activity], c.minutes, c.km ?? null)
   return t.report(t.reportTypes[c.type], c.text.length > 80 ? `${c.text.slice(0, 80)}…` : c.text)
 }
 
-// Adds a line to a free-text profile field, unless it is already there.
-function remember(field: (typeof MEMORY_FIELDS)[number], line: string) {
+// The longest a profile text field can be (the same as routes/profile.ts).
+const PROFILE_TEXT_MAX = 2000
+
+// Adds a line to a free-text profile field, unless it is already there. Never cuts what the user wrote:
+// a field already full is an error the card shows.
+function remember(field: (typeof MEMORY_FIELDS)[number], line: string): true | 'no_profile' | 'profile_field_full' {
   const mine = eq(userProfile.userId, uid())
   const row = db.select().from(userProfile).where(mine).get()
-  if (!row) return false
+  if (!row) return 'no_profile'
   const before = row[field]?.trim() ?? ''
   if (before.toLowerCase().includes(line.toLowerCase())) return true
-  const next = (before ? `${before}\n${line}` : line).slice(-2000)
+  const next = before ? `${before}\n${line}` : line
+  if (next.length > PROFILE_TEXT_MAX) return 'profile_field_full'
   db.update(userProfile)
     .set({ [field]: next, updatedAt: new Date() })
     .where(mine)
@@ -78,8 +83,11 @@ function remember(field: (typeof MEMORY_FIELDS)[number], line: string) {
  * (the same checks and side effects as anywhere else in the app), so here they are only recorded.
  * Returns the card's new data, or an error code.
  */
-export function applyConfirm(card: ChatConfirm, edited: ConfirmAction, device: string | null): ChatConfirm | 'no_profile' {
-  if (card.kind === 'profilo' && edited.kind === 'profilo' && !remember(edited.field, edited.text)) return 'no_profile'
+export function applyConfirm(card: ChatConfirm, edited: ConfirmAction, device: string | null): ChatConfirm | 'no_profile' | 'profile_field_full' {
+  if (card.kind === 'profilo' && edited.kind === 'profilo') {
+    const saved = remember(edited.field, edited.text)
+    if (saved !== true) return saved
+  }
   if (edited.kind === 'segnalazione') createFeedback({ type: edited.type, text: edited.text, source: 'chat', page: '/coach/chat', device })
   return { ...edited, done: true }
 }

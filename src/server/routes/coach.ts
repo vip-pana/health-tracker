@@ -17,7 +17,7 @@ import {
   acceptSuggestion,
   confirmChat,
   deleteChat,
-  mealLogged,
+  logMeal,
   latestChat,
   listChats,
   listMessages,
@@ -318,14 +318,13 @@ export const coachRoutes = new Hono()
     if (!messages) return c.json({ error: 'not_found' }, 404)
     return c.json(messages, 202)
   })
-  // A meal card of the chat is now in the diary (the page logged its checked lines through /diary).
+  // "Aggiungi" on a meal card of the chat: its checked lines go into the diary, once (coach/chat.ts logMeal).
   .post(
-    '/chat/:id/meal-logged',
+    '/chat/:id/log-meal',
     zValidator('param', idParam),
     zValidator(
       'json',
       z.object({
-        date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
         slot: z.enum(MEAL_SLOTS),
         items: z
           .array(
@@ -343,7 +342,7 @@ export const coachRoutes = new Hono()
       }),
     ),
     (c) => {
-      const messages = mealLogged(c.req.valid('param').id, c.req.valid('json'))
+      const messages = logMeal(c.req.valid('param').id, c.req.valid('json'))
       return messages ? c.json(messages, 200) : c.json({ error: 'not_found' }, 404)
     },
   )

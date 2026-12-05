@@ -52,7 +52,10 @@ const it = {
       trainingNotes: 'note allenamento',
     },
     reportTypes: { problema: 'problema', idea: 'idea', non_mi_piace: 'non mi piace' },
+    activities: { corsa: 'Corsa', camminata: 'Camminata', bici: 'Bici' },
   },
+  // The reply ended with an AZIONE line the app could not read (a bad date, a weight out of range): no card.
+  actionFailed: 'Non sono riuscito a prepararlo: riprova a chiedermelo, magari con qualche dettaglio in più.',
   // A change for one workout only, offered by the coach during the session ("Panca piana → Piegamenti").
   swaps: (list: string) => `Cambi proposti per oggi: ${list}.`,
   reviewMessage: (notes: string) => `I numeri della settimana: ${notes}`,
@@ -155,7 +158,9 @@ const en: typeof it = {
       trainingNotes: 'training notes',
     },
     reportTypes: { problema: 'problem', idea: 'idea', non_mi_piace: 'dislike' },
+    activities: { corsa: 'Running', camminata: 'Walking', bici: 'Cycling' },
   },
+  actionFailed: 'I could not prepare it: ask me again, maybe with a few more details.',
   swaps: (list) => `Changes offered for today: ${list}.`,
   reviewMessage: (notes) => `This week's numbers: ${notes}`,
   problems: {

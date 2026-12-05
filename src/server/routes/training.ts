@@ -431,11 +431,21 @@ export const trainingRoutes = new Hono()
         avgHr: z.number().int().min(30).max(240).nullish(),
         rpe: z.number().min(1).max(10).nullish(),
         notes: z.string().trim().max(2000).nullish(),
+        // Sent again (a confirm card of the coach chat after a lost answer): the session logged the first time.
+        clientId: z.string().min(1).max(64).nullish(),
       }),
     ),
     (c) => {
-      const { date, distanceKm, avgHr, ...input } = c.req.valid('json')
+      const { date, distanceKm, avgHr, clientId, ...input } = c.req.valid('json')
       if (date > serverToday()) return c.json({ error: 'future_date' }, 400)
+      const sent = clientId
+        ? db
+            .select()
+            .from(workoutSessions)
+            .where(and(eq(workoutSessions.userId, uid()), eq(workoutSessions.clientId, clientId)))
+            .get()
+        : undefined
+      if (sent) return c.json(sent, 201)
       const activity = activityOf(input.activity)!
       const exercise = db
         .select({ id: exercises.id })
@@ -453,6 +463,7 @@ export const trainingRoutes = new Hono()
             durationMin: input.durationMin,
             rpe: input.rpe ?? null,
             notes: input.notes || null,
+            clientId: clientId ?? null,
             startedAt: new Date(),
             finishedAt: new Date(),
           })

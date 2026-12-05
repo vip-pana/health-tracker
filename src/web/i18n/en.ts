@@ -89,6 +89,8 @@ export const en: Messages = {
       label_reader_disabled: 'Label reading not set up (REGOLO_API_KEY missing)',
       image_too_large: 'Image too large',
       not_found: 'Not found',
+      no_profile: 'Set up your profile first',
+      profile_field_full: 'This profile field is full: shorten it in Profile → Edit, then try again',
       exercise_exists: 'An exercise with this name already exists',
       exercise_not_found: 'Exercise not found',
       profile_invalid: 'Some profile details are not valid: go back and check them',
@@ -250,17 +252,9 @@ export const en: Messages = {
         title: 'A fresh chat every time',
         body: 'The coach bubble always opens a new chat; reopen the previous ones from the clock at the top. In meals, the other options fold into one line you can open.',
       },
-      chatMeals: {
-        title: 'Tell the coach what you ate',
-        body: 'Write “I had tuna pasta for dinner”: the coach estimates the meal line by line and you add it with one tap. Previous chats are grouped by day, with the last message and what is left to do.',
-      },
-      coachToday: {
-        title: 'The coach knows your day',
-        body: 'It knows what you ate today and in the last few days and the workout planned: ask “what should I have for dinner?” and it starts from what you have left.',
-      },
-      coachActions: {
-        title: 'Do more from the chat',
-        body: 'Tell the coach your weight, a run or something to remember (“I don’t eat fish”): it prepares a card and you confirm it. And if something is wrong, tell it: it reaches the people who make the app. Also from Settings → Other.',
+      coachChat: {
+        title: 'The coach does more',
+        body: 'Tell it what you ate, your weight or a run: it prepares a card and you confirm it. It knows how today went, and you can tell it when something in the app is wrong.',
       },
     },
   },

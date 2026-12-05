@@ -75,20 +75,18 @@ describe('meals from the chat', () => {
     expect(await chats()).toMatchObject({ mealsToAdd: 1, preview: card.content })
     expect((await chats()).lastAt).toBeGreaterThan(0)
 
-    // The page logs the checked lines through the diary, then tells the card.
+    // "Aggiungi" with the lines the user checked (one dropped, one changed): diary and card in one step.
     const items = [{ ...meal.items[0]!, kcal: 480 }]
-    await req('POST', `/diary/day/${today}/entries`, {
-      mealSlot: 'cena',
-      items: items.map(({ portion: _, ...i }) => ({ kind: 'quick', ...i, estimated: true })),
-    })
-    const after = await req('POST', `/coach/chat/${card.id}/meal-logged`, { date: today, slot: 'cena', items })
+    const after = await req('POST', `/coach/chat/${card.id}/log-meal`, { slot: 'cena', items })
     expect(after.status).toBe(200)
     const logged = ((await after.json()) as Message[]).find((m) => m.id === card.id)!
     expect(logged.data).toMatchObject({ logged: true, slot: 'cena', items: [{ kcal: 480 }] })
     expect(logged.content).toContain('aggiunto')
     expect((await chats()).mealsToAdd).toBe(0)
-    // Once only.
-    expect((await req('POST', `/coach/chat/${card.id}/meal-logged`, { date: today, slot: 'cena', items })).status).toBe(404)
+    expect(db.select().from(diaryEntries).all()).toMatchObject([{ date: today, mealSlot: 'cena', kind: 'quick', kcal: 480, estimated: true }])
+    // Once only: a second tap (or a resend after a lost answer) logs nothing more.
+    expect((await req('POST', `/coach/chat/${card.id}/log-meal`, { slot: 'cena', items })).status).toBe(404)
+    expect(db.select().from(diaryEntries).all()).toHaveLength(1)
   })
 
   test('a day in the future or long ago is brought back within the last week', async () => {
@@ -112,6 +110,6 @@ describe('meals from the chat', () => {
     expect(messages.some((m) => m.kind === 'meal')).toBe(false)
     const text = messages.find((m) => m.kind === 'text' && m.content.startsWith('Una mela'))!
     const items = [{ label: 'Mela', portion: '1', kcal: 50, protein: 0, carbs: 12, fat: 0 }]
-    expect((await req('POST', `/coach/chat/${text.id}/meal-logged`, { date: serverToday(), slot: 'merenda', items })).status).toBe(404)
+    expect((await req('POST', `/coach/chat/${text.id}/log-meal`, { slot: 'merenda', items })).status).toBe(404)
   })
 })
