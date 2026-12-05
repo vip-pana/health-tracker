@@ -3,6 +3,7 @@ import { SQLiteTable, type SQLiteColumn } from 'drizzle-orm/sqlite-core'
 import { db, sqlite } from '../db/client'
 import * as schema from '../db/schema'
 import { emailTokens, invites, sessions, users } from '../db/schema'
+import { deleteUserVideos } from '../video'
 
 /*
   GDPR on the user's side (see /privacy and SPEC "Privacy"):
@@ -14,7 +15,7 @@ import { emailTokens, invites, sessions, users } from '../db/schema'
 */
 
 /** Date of the privacy notice in force. Changing it asks every user for consent again. */
-export const PRIVACY_VERSION = '2026-12-03'
+export const PRIVACY_VERSION = '2026-12-05'
 
 // Account tables handled apart: the user row itself, its sessions and email links (secrets, never exported),
 // and the invites it created.
@@ -58,6 +59,8 @@ export function deleteAccount(userId: number): 'ok' | 'owner' | 'not_found' {
   const user = db.select({ isAdmin: users.isAdmin }).from(users).where(eq(users.id, userId)).get()
   if (!user) return 'not_found'
   if (user.isAdmin) return 'owner'
+  // Video files live on disk, outside the tables walked below.
+  deleteUserVideos(userId)
   db.transaction((tx) => {
     sqlite.run('PRAGMA defer_foreign_keys = ON')
     for (const t of userTables()) tx.delete(t).where(eq(t.userId, userId)).run()
