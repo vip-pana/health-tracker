@@ -97,6 +97,8 @@ export const it = {
       label_reader_disabled: 'Lettura etichetta non configurata (manca REGOLO_API_KEY)',
       image_too_large: 'Immagine troppo grande',
       not_found: 'Non trovato',
+      no_profile: 'Completa prima il profilo',
+      profile_field_full: 'Questo campo del profilo è pieno: accorcialo da Profilo → Modifica, poi riprova',
       exercise_exists: 'Esiste già un esercizio con questo nome',
       exercise_not_found: 'Esercizio non trovato',
       profile_invalid: 'Alcuni dati del profilo non sono validi: torna indietro e controllali',
@@ -260,6 +262,10 @@ export const it = {
       chats: {
         title: 'Una chat nuova ogni volta',
         body: 'La bolla del coach apre sempre una chat nuova; le precedenti le riapri dall’orologio in alto. Nei pasti, le altre opzioni stanno in una riga da aprire.',
+      },
+      coachChat: {
+        title: 'Il coach fa di più',
+        body: 'Digli cosa hai mangiato, il peso o una corsa: te lo prepara e confermi tu. Sa com’è andata oggi, e se qualcosa non va nell’app puoi dirlo a lui.',
       },
     },
   },

@@ -5,6 +5,7 @@ import { ACTIVITY_LEVELS, GOALS } from '../../shared/energy'
 import { LOCALES } from '../../shared/i18n'
 import type { ReminderConfig, ReminderKind } from '../../shared/reminders'
 import type { TargetChange } from '../../shared/session-view'
+import { FEEDBACK_STATUSES, FEEDBACK_TYPES } from '../../shared/feedback'
 
 const isoDate = (name: string) => text(name).notNull() // YYYY-MM-DD, local to the user
 
@@ -465,7 +466,11 @@ export const coachMessages = sqliteTable(
     // suggestion = a change the coach offered in the chat ({ kind, request } in data), waiting for the user's ok:
     // accepting it starts the draft and turns the row into a proposal card.
     // swaps = exercises the coach offered to change for one workout session only ({ swaps: [{ slot, to }], applied } in data).
-    kind: text('kind', { enum: ['text', 'action', 'proposal', 'review', 'suggestion', 'swaps'] })
+    // meal = a meal the user told the chat about, estimated dish by dish (ChatMeal in coach/chat.ts): logged
+    // only when the user taps "Aggiungi" on the card.
+    // confirm = something else the coach offered to do from the chat (ChatConfirm in coach/actions.ts: a note for
+    // the profile, a weigh-in, an activity, a report to the team): done only when the user confirms the card.
+    kind: text('kind', { enum: ['text', 'action', 'proposal', 'review', 'suggestion', 'swaps', 'meal', 'confirm'] })
       .notNull()
       .default('text'),
     // Readable text for every kind: it is also what the model sees in the conversation history.
@@ -683,4 +688,25 @@ export const emailTokens = sqliteTable(
       .default(sql`(unixepoch())`),
   },
   (t) => [uniqueIndex('email_tokens_hash').on(t.tokenHash), index('email_tokens_email').on(t.email, t.kind)],
+)
+
+// What the users tell the team (shared/feedback.ts): a problem, an idea, something they do not like. Sent from the
+// coach chat (a card they confirm) or from Impostazioni; the admins read and triage them (status). `page`, `device`
+// and `version` say where it came from, so nobody has to ask. `digestedAt`: already in a weekly email to the admins.
+export const feedback = sqliteTable(
+  'feedback',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    userId: userId(),
+    type: text('type', { enum: FEEDBACK_TYPES }).notNull(),
+    text: text('text').notNull(),
+    source: text('source', { enum: ['chat', 'impostazioni'] }).notNull(),
+    page: text('page'),
+    device: text('device'),
+    version: text('version'),
+    status: text('status', { enum: FEEDBACK_STATUSES }).notNull().default('nuova'),
+    digestedAt: integer('digested_at', { mode: 'timestamp' }),
+    ...timestamps(),
+  },
+  (t) => [index('feedback_user').on(t.userId), index('feedback_status').on(t.status)],
 )

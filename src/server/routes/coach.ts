@@ -1,4 +1,5 @@
 import { Hono, type Context } from 'hono'
+import { MEAL_SLOTS } from '../../shared/nutrition'
 import { zValidator } from '@hono/zod-validator'
 import { streamSSE } from 'hono/streaming'
 import { z } from 'zod'
@@ -12,13 +13,28 @@ import { approve, getProposal, retryProposal, startProposal } from '../coach/pro
 import { reviewFacts } from '../coach/review'
 import { draftShopping, type NutritionDraft } from '../coach/nutrition'
 import { COACH_LIMITS, coachBusy, expireStale, proposalBlock, proposalsToday, takeQuickCall } from '../coach/limits'
-import { acceptSuggestion, deleteChat, latestChat, listChats, listMessages, newChat, ownChat, renameChat, runAction, sendMessage } from '../coach/chat'
+import {
+  acceptSuggestion,
+  confirmChat,
+  deleteChat,
+  logMeal,
+  latestChat,
+  listChats,
+  listMessages,
+  newChat,
+  ownChat,
+  renameChat,
+  runAction,
+  sendMessage,
+} from '../coach/chat'
 import { uid } from '../auth/user'
 import { correctImport, startImport } from '../coach/import'
 import { correctPlanImport, startPlanImport } from '../coach/plan-import'
 import { IMPORT_IMAGES_MAX, IMPORT_TEXT_MAX } from '../../shared/training'
 import { readProgramImages } from '../coach/read'
 import { coachText } from '../coach/texts'
+import { confirmActions } from '../coach/actions'
+import { deviceLabel } from '../auth/device'
 import { applySessionSwaps, listSessionMessages, sendSessionMessage } from '../coach/session'
 
 const idParam = z.object({ id: z.coerce.number().int().positive() })
@@ -301,6 +317,41 @@ export const coachRoutes = new Hono()
     const messages = acceptSuggestion(c.req.valid('param').id)
     if (!messages) return c.json({ error: 'not_found' }, 404)
     return c.json(messages, 202)
+  })
+  // "Aggiungi" on a meal card of the chat: its checked lines go into the diary, once (coach/chat.ts logMeal).
+  .post(
+    '/chat/:id/log-meal',
+    zValidator('param', idParam),
+    zValidator(
+      'json',
+      z.object({
+        slot: z.enum(MEAL_SLOTS),
+        items: z
+          .array(
+            z.object({
+              label: z.string().trim().min(1).max(80),
+              portion: z.string().trim().max(80),
+              kcal: z.number().min(0).max(3000),
+              protein: z.number().min(0).max(300),
+              carbs: z.number().min(0).max(500),
+              fat: z.number().min(0).max(300),
+            }),
+          )
+          .min(1)
+          .max(15),
+      }),
+    ),
+    (c) => {
+      const messages = logMeal(c.req.valid('param').id, c.req.valid('json'))
+      return messages ? c.json(messages, 200) : c.json({ error: 'not_found' }, 404)
+    },
+  )
+  // The user confirmed a card the coach offered (profile note, weigh-in, activity, report), as they left it.
+  .post('/chat/:id/confirm', zValidator('param', idParam), zValidator('json', confirmActions), (c) => {
+    const r = confirmChat(c.req.valid('param').id, c.req.valid('json'), deviceLabel(c.req.header('user-agent')))
+    if (r === null) return c.json({ error: 'not_found' }, 404)
+    if (typeof r === 'string') return c.json({ error: r }, 400)
+    return c.json(r, 200)
   })
 
   // --- the coach during a workout: its own thread per session

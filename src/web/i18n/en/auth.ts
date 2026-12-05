@@ -180,6 +180,10 @@ export const auth: typeof It = {
           text: ': meal diary, meal plans and shopping list, training programs and sessions, effort and notes, messages exchanged with the coach and its proposals; if you import your personal trainer’s program or your nutritionist’s meal plan, its text (read from the PDF or the photos, or pasted by you; it may include the trainer’s or nutritionist’s name), saved with the draft. Photos are not saved.',
         },
         {
+          b: 'Reports',
+          text: ': if you report a problem, an idea or something you do not like (from Settings or by confirming the coach’s offer in the chat), the text you write, with the app version, the kind of device and the page you send it from. The controller and their collaborators read it, only to improve the app.',
+        },
+        {
           b: 'Technical data',
           text: ': your IP address, used only to limit failed sign-in attempts (kept in memory for 15 minutes); the sign-in session (stored encrypted), with the kind of device and browser (for example “iPhone · Safari”, nothing more precise), to show you in Settings where you are signed in and to email you at every new sign-in; if you turn on notifications, the address of your device’s notification service and the reminder times you choose.',
         },

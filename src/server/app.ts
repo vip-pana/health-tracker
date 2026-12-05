@@ -15,6 +15,7 @@ import { shoppingRoutes } from './routes/shopping'
 import { seedExercises } from './exercise-seed'
 import { lastBackup } from './backup'
 import { authRoutes, publicAuthRoutes } from './routes/auth'
+import { feedbackRoutes } from './routes/feedback'
 import { cspReportRoute, cspReportsRoute } from './csp'
 import { asUser } from './auth/user'
 import { withLocale } from './i18n'
@@ -81,6 +82,7 @@ const api = new Hono()
   .route('/profile', profileRoutes)
   .route('/training', trainingRoutes)
   .route('/coach', coachRoutes)
+  .route('/feedback', feedbackRoutes)
   .route('/progress', progressRoutes)
   .route('/shopping', shoppingRoutes)
 

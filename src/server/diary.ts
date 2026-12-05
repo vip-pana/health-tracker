@@ -3,7 +3,7 @@ import { db } from './db/client'
 import { diaryDays, workoutSessions } from './db/schema'
 import { defaultTrainingKcal, profileSnapshot } from './profile'
 import type { Tx } from './db/client'
-import type { DayType } from '../shared/nutrition'
+import type { DayType, MealSlot } from '../shared/nutrition'
 import { uid } from './auth/user'
 
 // Estimated training kcal for a date, from finished sessions. Null when nothing was estimated.
@@ -25,6 +25,26 @@ export function targetFor(dayType: DayType, date: string) {
   if (!targets) return null
   if (dayType !== 'allenamento') return targets.kcalTarget
   return Math.round(targets.kcalTarget + (trainingKcal(date) ?? defaultTrainingKcal()))
+}
+
+/** The day's targets: kcal from targetFor, carbs follow the training kcal; protein and fat stay. Null without a profile. */
+export function dayTargets(dayType: DayType, date: string) {
+  const { targets } = profileSnapshot()
+  const kcal = targetFor(dayType, date)
+  if (!targets || kcal === null) return null
+  return { kcal, protein: targets.protein, carbs: Math.round(targets.carbs + (kcal - targets.kcalTarget) / 4), fat: targets.fat }
+}
+
+/** Before logging entries to a meal: the day row exists (touchDay), and logging a meal un-skips it. */
+export function openMeal(tx: Tx, date: string, slot: MealSlot) {
+  touchDay(tx, date)
+  const mine = and(eq(diaryDays.userId, uid()), eq(diaryDays.date, date))
+  const skipped = tx.select({ s: diaryDays.skippedSlots }).from(diaryDays).where(mine).get()?.s ?? []
+  if (skipped.includes(slot))
+    tx.update(diaryDays)
+      .set({ skippedSlots: skipped.filter((s) => s !== slot) })
+      .where(mine)
+      .run()
 }
 
 // Create or refresh the day row, snapshotting the day's target for history.

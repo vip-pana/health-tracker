@@ -6,8 +6,7 @@ import { db } from '../db/client'
 import { bodyWeights, diaryDays, diaryEntries, mealOptions, products } from '../db/schema'
 import { activePlan, loadPlan } from '../plans'
 import { nutritionInsights } from '../insights'
-import { profileSnapshot } from '../profile'
-import { targetFor, touchDay } from '../diary'
+import { dayTargets, openMeal, targetFor, touchDay } from '../diary'
 import { MEAL_SLOTS, macrosFor, weekdayOf, type DayType } from '../../shared/nutrition'
 import { uid } from '../auth/user'
 import { PROFILE_RANGES } from '../../shared/energy'
@@ -39,13 +38,6 @@ const entriesInput = z.object({
 const mineEntry = (id: number) => and(eq(diaryEntries.userId, uid()), eq(diaryEntries.id, id))
 
 // The day's targets: the profile's (with any coach adjustment); extra training kcal go to carbs.
-function dayTargets(dayType: DayType, date: string) {
-  const { targets } = profileSnapshot()
-  const kcal = targetFor(dayType, date)
-  if (!targets || kcal === null) return null
-  return { kcal, protein: targets.protein, carbs: Math.round(targets.carbs + (kcal - targets.kcalTarget) / 4), fat: targets.fat }
-}
-
 const entriesOf = (date: string) =>
   db
     .select({
@@ -179,15 +171,7 @@ export const diaryRoutes = new Hono()
     const byId = new Map(found.map((p) => [p.id, p]))
 
     const created = db.transaction((tx) => {
-      touchDay(tx, date)
-      // Logging a meal un-skips it.
-      const mine = and(eq(diaryDays.userId, uid()), eq(diaryDays.date, date))
-      const skipped = tx.select({ s: diaryDays.skippedSlots }).from(diaryDays).where(mine).get()?.s ?? []
-      if (skipped.includes(mealSlot))
-        tx.update(diaryDays)
-          .set({ skippedSlots: skipped.filter((s) => s !== mealSlot) })
-          .where(mine)
-          .run()
+      openMeal(tx, date, mealSlot)
       return items.map((item) => {
         const base = { userId: uid(), date, mealSlot, mealOptionId: mealOptionId ?? null }
         if (item.kind === 'quick') {

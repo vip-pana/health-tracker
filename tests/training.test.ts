@@ -157,6 +157,10 @@ describe('training API', () => {
     expect(items[0]!.sets).toMatchObject([{ durationMin: 60, distanceKm: null }])
     // Activities removed from the app are refused.
     expect((await req('POST', '/training/sessions/log', { date: '2026-10-28', activity: 'padel', durationMin: 60 })).status).toBe(400)
+    // Sent twice with the same clientId (a coach card tapped again after a lost answer): one session.
+    const run = { date: '2026-10-28', activity: 'corsa', durationMin: 30, clientId: 'coach-card-7' }
+    const first = await json<Session>(req('POST', '/training/sessions/log', run))
+    expect((await json<Session>(req('POST', '/training/sessions/log', run))).id).toBe(first.id)
   })
 
   test('log an activity done outside the app: a finished session with its cardio set, on a past day', async () => {

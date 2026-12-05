@@ -15,6 +15,7 @@ import { Route as AlimentazioneRouteImport } from './routes/alimentazione'
 import { Route as BenvenutoRouteImport } from './routes/benvenuto'
 import { Route as ImpostazioniRouteImport } from './routes/impostazioni'
 import { Route as PrivacyRouteImport } from './routes/privacy'
+import { Route as SegnalazioniRouteImport } from './routes/segnalazioni'
 import { Route as SpesaRouteImport } from './routes/spesa'
 import { Route as StoricoRouteImport } from './routes/storico'
 import { Route as AccediGoogleRouteImport } from './routes/accedi_.google'
@@ -68,6 +69,11 @@ const ImpostazioniRoute = ImpostazioniRouteImport.update({
 const PrivacyRoute = PrivacyRouteImport.update({
   id: '/privacy',
   path: '/privacy',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SegnalazioniRoute = SegnalazioniRouteImport.update({
+  id: '/segnalazioni',
+  path: '/segnalazioni',
   getParentRoute: () => rootRouteImport,
 } as any)
 const SpesaRoute = SpesaRouteImport.update({
@@ -200,6 +206,7 @@ export interface FileRoutesByFullPath {
   '/benvenuto': typeof BenvenutoRoute
   '/impostazioni': typeof ImpostazioniRoute
   '/privacy': typeof PrivacyRoute
+  '/segnalazioni': typeof SegnalazioniRoute
   '/spesa': typeof SpesaRoute
   '/storico': typeof StoricoRoute
   '/accedi/google': typeof AccediGoogleRoute
@@ -232,6 +239,7 @@ export interface FileRoutesByTo {
   '/benvenuto': typeof BenvenutoRoute
   '/impostazioni': typeof ImpostazioniRoute
   '/privacy': typeof PrivacyRoute
+  '/segnalazioni': typeof SegnalazioniRoute
   '/spesa': typeof SpesaRoute
   '/storico': typeof StoricoRoute
   '/accedi/google': typeof AccediGoogleRoute
@@ -265,6 +273,7 @@ export interface FileRoutesById {
   '/benvenuto': typeof BenvenutoRoute
   '/impostazioni': typeof ImpostazioniRoute
   '/privacy': typeof PrivacyRoute
+  '/segnalazioni': typeof SegnalazioniRoute
   '/spesa': typeof SpesaRoute
   '/storico': typeof StoricoRoute
   '/accedi_/google': typeof AccediGoogleRoute
@@ -299,6 +308,7 @@ export interface FileRouteTypes {
     | '/benvenuto'
     | '/impostazioni'
     | '/privacy'
+    | '/segnalazioni'
     | '/spesa'
     | '/storico'
     | '/accedi/google'
@@ -331,6 +341,7 @@ export interface FileRouteTypes {
     | '/benvenuto'
     | '/impostazioni'
     | '/privacy'
+    | '/segnalazioni'
     | '/spesa'
     | '/storico'
     | '/accedi/google'
@@ -363,6 +374,7 @@ export interface FileRouteTypes {
     | '/benvenuto'
     | '/impostazioni'
     | '/privacy'
+    | '/segnalazioni'
     | '/spesa'
     | '/storico'
     | '/accedi_/google'
@@ -396,6 +408,7 @@ export interface RootRouteChildren {
   BenvenutoRoute: typeof BenvenutoRoute
   ImpostazioniRoute: typeof ImpostazioniRoute
   PrivacyRoute: typeof PrivacyRoute
+  SegnalazioniRoute: typeof SegnalazioniRoute
   SpesaRoute: typeof SpesaRoute
   StoricoRoute: typeof StoricoRoute
   AccediGoogleRoute: typeof AccediGoogleRoute
@@ -464,6 +477,13 @@ declare module '@tanstack/react-router' {
       path: '/privacy'
       fullPath: '/privacy'
       preLoaderRoute: typeof PrivacyRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/segnalazioni': {
+      id: '/segnalazioni'
+      path: '/segnalazioni'
+      fullPath: '/segnalazioni'
+      preLoaderRoute: typeof SegnalazioniRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/spesa': {
@@ -644,6 +664,7 @@ const rootRouteChildren: RootRouteChildren = {
   BenvenutoRoute: BenvenutoRoute,
   ImpostazioniRoute: ImpostazioniRoute,
   PrivacyRoute: PrivacyRoute,
+  SegnalazioniRoute: SegnalazioniRoute,
   SpesaRoute: SpesaRoute,
   StoricoRoute: StoricoRoute,
   AccediGoogleRoute: AccediGoogleRoute,
