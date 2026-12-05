@@ -187,6 +187,10 @@ export const auth = {
           text: ': se segnali un problema, un’idea o qualcosa che non ti piace (da Impostazioni o confermando la proposta del coach in chat), il testo che scrivi, con la versione dell’app, il tipo di dispositivo e la pagina da cui la mandi. La leggono il titolare e i suoi collaboratori, solo per migliorare l’app.',
         },
         {
+          b: 'Video degli esercizi',
+          text: ': se usi l’analisi video, il video della serie che filmi (ci sei tu e ciò che inquadri) e quello che se ne ricava: i punti del corpo fotogramma per fotogramma, le ripetizioni con tempi e angoli, le osservazioni sull’esecuzione e le tue risposte “Giusta? Sì/No”. Il video lo analizza un computer del titolare o di un suo collaboratore, che lo riceve dal server con una connessione cifrata; nessun fornitore esterno lo vede.',
+        },
+        {
           b: 'Dati tecnici',
           text: ': l’indirizzo IP, usato solo per limitare i tentativi di accesso sbagliati (tenuto in memoria 15 minuti); la sessione di accesso (salvata cifrata), con il tipo di dispositivo e browser (per esempio «iPhone · Safari», niente di più preciso), per mostrarti in Impostazioni dove sei connesso e avvisarti via email a ogni nuovo accesso; se attivi le notifiche, l’indirizzo del servizio di notifica del tuo dispositivo e gli orari dei promemoria che scegli.',
         },
@@ -198,12 +202,12 @@ export const auth = {
       // Rendered as: <b>b</b> + text + <b>consent</b> + after.
       service: {
         b: 'Farti usare l’app',
-        text: ' (calcolo dei tuoi obiettivi, diario, piani, schede, coach): è il servizio che chiedi iscrivendoti (art. 6.1.b GDPR). Per i dati sulla salute la base è il tuo ',
+        text: ' (calcolo dei tuoi obiettivi, diario, piani, schede, coach, analisi video): è il servizio che chiedi iscrivendoti (art. 6.1.b GDPR). Per i dati sulla salute la base è il tuo ',
         consent: 'consenso esplicito',
         after: ' (art. 9.2.a GDPR), che dai all’iscrizione.',
       },
       security: { b: 'Sicurezza', text: ' (limitare gli accessi abusivi, proteggere l’app): legittimo interesse (art. 6.1.f GDPR).' },
-      note: 'I tuoi dati non vengono venduti, ceduti né usati per pubblicità o per addestrare modelli di intelligenza artificiale.',
+      note: 'I tuoi dati non vengono venduti, ceduti né usati per pubblicità o per addestrare modelli di intelligenza artificiale di altri. I risultati dell’analisi video e le tue risposte servono anche a misurare e migliorare l’accuratezza dell’analisi, confrontandoli con il parere degli esperti che seguono il progetto.',
     },
     others: {
       title: 'Chi altro li vede',
@@ -230,7 +234,7 @@ export const auth = {
     },
     retention: {
       title: 'Per quanto tempo',
-      text: 'Finché hai l’account. Se lo elimini, i dati spariscono subito dall’app e dalle copie di sicurezza entro 30 giorni. La sessione di accesso scade dopo 180 giorni senza uso.',
+      text: 'Finché hai l’account. Se lo elimini, i dati spariscono subito dall’app e dalle copie di sicurezza entro 30 giorni. La sessione di accesso scade dopo 180 giorni senza uso. Il video di una serie si cancella appena analizzato; durante la fase di prova il titolare può tenerne una parte, per verificare l’accuratezza con gli esperti, finché hai l’account.',
     },
     rights: {
       title: 'I tuoi diritti',

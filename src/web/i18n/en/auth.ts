@@ -184,6 +184,10 @@ export const auth: typeof It = {
           text: ': if you report a problem, an idea or something you do not like (from Settings or by confirming the coach’s offer in the chat), the text you write, with the app version, the kind of device and the page you send it from. The controller and their collaborators read it, only to improve the app.',
         },
         {
+          b: 'Exercise videos',
+          text: ': if you use video analysis, the video of the set you film (you and whatever is in the frame) and what is drawn from it: body points frame by frame, the reps with their timing and angles, the remarks on your form and your “Right? Yes/No” answers. The video is analysed by a computer of the controller or one of their collaborators, which gets it from the server over an encrypted connection; no outside provider sees it.',
+        },
+        {
           b: 'Technical data',
           text: ': your IP address, used only to limit failed sign-in attempts (kept in memory for 15 minutes); the sign-in session (stored encrypted), with the kind of device and browser (for example “iPhone · Safari”, nothing more precise), to show you in Settings where you are signed in and to email you at every new sign-in; if you turn on notifications, the address of your device’s notification service and the reminder times you choose.',
         },
@@ -194,12 +198,12 @@ export const auth: typeof It = {
       title: 'Why, and on what basis',
       service: {
         b: 'Letting you use the app',
-        text: ' (calculating your targets, diary, meal plans, programs, coach): it is the service you ask for by signing up (art. 6.1.b GDPR). For health data the basis is your ',
+        text: ' (calculating your targets, diary, meal plans, programs, coach, video analysis): it is the service you ask for by signing up (art. 6.1.b GDPR). For health data the basis is your ',
         consent: 'explicit consent',
         after: ' (art. 9.2.a GDPR), which you give when signing up.',
       },
       security: { b: 'Security', text: ' (limiting unauthorised access, protecting the app): legitimate interest (art. 6.1.f GDPR).' },
-      note: 'Your data is not sold, transferred or used for advertising or to train artificial intelligence models.',
+      note: 'Your data is not sold, passed on or used for advertising or to train other parties’ artificial intelligence models. The results of the video analysis and your answers are also used to measure and improve its accuracy, by comparing them with the opinion of the experts who follow the project.',
     },
     others: {
       title: 'Who else sees it',
@@ -226,7 +230,7 @@ export const auth: typeof It = {
     },
     retention: {
       title: 'How long',
-      text: 'As long as you have the account. If you delete it, the data disappears from the app immediately and from the backups within 30 days. The sign-in session expires after 180 days of inactivity.',
+      text: 'As long as you have the account. If you delete it, the data disappears from the app immediately and from the backups within 30 days. The sign-in session expires after 180 days of inactivity. The video of a set is deleted as soon as it is analysed; during the trial the controller may keep some of them, to check the accuracy with the experts, for as long as you have the account.',
     },
     rights: {
       title: 'Your rights',

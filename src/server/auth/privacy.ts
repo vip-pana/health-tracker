@@ -3,6 +3,7 @@ import { SQLiteTable, type SQLiteColumn } from 'drizzle-orm/sqlite-core'
 import { db, sqlite } from '../db/client'
 import * as schema from '../db/schema'
 import { emailTokens, invites, sessions, users } from '../db/schema'
+import { deleteUserVideos } from '../video'
 
 /*
   GDPR on the user's side (see /privacy and SPEC "Privacy"):
@@ -58,6 +59,8 @@ export function deleteAccount(userId: number): 'ok' | 'owner' | 'not_found' {
   const user = db.select({ isAdmin: users.isAdmin }).from(users).where(eq(users.id, userId)).get()
   if (!user) return 'not_found'
   if (user.isAdmin) return 'owner'
+  // Video files live on disk, outside the tables walked below.
+  deleteUserVideos(userId)
   db.transaction((tx) => {
     sqlite.run('PRAGMA defer_foreign_keys = ON')
     for (const t of userTables()) tx.delete(t).where(eq(t.userId, userId)).run()

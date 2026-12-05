@@ -6,6 +6,7 @@ import { LOCALES } from '../../shared/i18n'
 import type { ReminderConfig, ReminderKind } from '../../shared/reminders'
 import type { TargetChange } from '../../shared/session-view'
 import { FEEDBACK_STATUSES, FEEDBACK_TYPES } from '../../shared/feedback'
+import { VIDEO_MOVES, VIDEO_NOTES, VIDEO_VERDICTS, type VideoResult } from '../../shared/video'
 
 const isoDate = (name: string) => text(name).notNull() // YYYY-MM-DD, local to the user
 
@@ -709,4 +710,57 @@ export const feedback = sqliteTable(
     ...timestamps(),
   },
   (t) => [index('feedback_user').on(t.userId), index('feedback_status').on(t.status)],
+)
+
+// Video analysis of a set (SPEC "Analisi video della serie"): the phone uploads the video after the set,
+// a GPU worker (worker/pose/) claims it, finds the reps and sends back what it saw (shared/video.ts).
+// The video file lives on disk (server/video.ts), deleted once analysed unless VIDEO_KEEP=1.
+export const videoAnalyses = sqliteTable(
+  'video_analyses',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    userId: userId(),
+    sessionId: integer('session_id').references(() => workoutSessions.id, { onDelete: 'set null' }),
+    exerciseId: integer('exercise_id').references(() => exercises.id, { onDelete: 'set null' }),
+    // The movement the worker analyses (VIDEO_MOVES), fixed at upload.
+    move: text('move', { enum: VIDEO_MOVES }).notNull(),
+    // in_coda → in_corso → pronta | errore
+    status: text('status', { enum: ['in_coda', 'in_corso', 'pronta', 'errore'] })
+      .notNull()
+      .default('in_coda'),
+    // File name inside the video folder; null once deleted.
+    file: text('file'),
+    mime: text('mime').notNull(),
+    sizeBytes: integer('size_bytes').notNull(),
+    result: text('result', { mode: 'json' }).$type<VideoResult>(),
+    error: text('error'),
+    // Which worker took it and when: a job claimed long ago with no answer goes back in the queue.
+    worker: text('worker'),
+    claimedAt: integer('claimed_at', { mode: 'timestamp' }),
+    finishedAt: integer('finished_at', { mode: 'timestamp' }),
+    ...timestamps(),
+  },
+  (t) => [index('video_analyses_user').on(t.userId, t.createdAt), index('video_analyses_status').on(t.status, t.createdAt)],
+)
+
+// The user's answer to each observation of an analysis ("giusta" / "sbagliata"): never edited, a new
+// answer is a new row, so the history stays for comparing users, experts and model versions.
+export const videoFeedback = sqliteTable(
+  'video_feedback',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    userId: userId(),
+    analysisId: integer('analysis_id')
+      .notNull()
+      .references(() => videoAnalyses.id, { onDelete: 'cascade' }),
+    // 1-based rep and the observation it answers (a VideoNote); rep 0 with no note = the rep count itself.
+    rep: integer('rep').notNull(),
+    note: text('note', { enum: VIDEO_NOTES }),
+    verdict: text('verdict', { enum: VIDEO_VERDICTS }).notNull(),
+    comment: text('comment'),
+    createdAt: integer('created_at', { mode: 'timestamp' })
+      .notNull()
+      .default(sql`(unixepoch())`),
+  },
+  (t) => [index('video_feedback_analysis').on(t.analysisId)],
 )

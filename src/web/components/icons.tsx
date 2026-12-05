@@ -243,3 +243,10 @@ export const ActivityIcon = ({ id, className }: P & { id: string | null | undefi
   const icon = id ? ACTIVITY_ICONS[id] : undefined
   return icon ? <Svg className={className}>{icon}</Svg> : <IconDumbbell className={className} />
 }
+
+export const IconVideo = (p: P) => (
+  <Svg {...p}>
+    <rect x="3" y="6.5" width="12.5" height="11" rx="2.5" />
+    <path d="m15.5 10.5 5-3v9l-5-3" />
+  </Svg>
+)

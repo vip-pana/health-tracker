@@ -93,6 +93,11 @@ export const it = {
     status: (status: number) => (status === 400 ? 'Controlla i dati inseriti: qualcosa non va' : `Errore ${status}`),
     offline: 'Nessuna connessione: riprova quando sei online',
     codes: {
+      video_disabled: 'L’analisi video non è attiva',
+      video_too_large: 'Video troppo grande: registra a 1080p o accorcia la serie',
+      video_unsupported: 'Questo file non è un video',
+      video_move_unknown: 'L’analisi video non conosce ancora questo esercizio',
+      video_daily_limit: 'Hai analizzato troppi video oggi: riprova domani',
       barcode_exists: 'Esiste già un prodotto con questo barcode',
       label_reader_disabled: 'Lettura etichetta non configurata (manca REGOLO_API_KEY)',
       image_too_large: 'Immagine troppo grande',

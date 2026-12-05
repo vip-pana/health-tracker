@@ -54,6 +54,8 @@
 			</dict>
 		</dict>
 	</dict>
+	<key>NSCameraUsageDescription</key>
+	<string>NunMollapp opens the camera when you film a set for the video analysis or photograph your trainer's program.</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>NunMollapp listens when you tap the microphone to talk to the coach.</string>
 	<key>NSSpeechRecognitionUsageDescription</key>
