@@ -25,6 +25,11 @@ export const coach = {
           ? `1 piano alimentare, ${ok ? 'approvato' : 'non approvato'}`
           : `${n} piani alimentari, ${ok === 0 ? 'nessuno approvato' : `di cui ${ok} ${ok === 1 ? 'approvato' : 'approvati'}`}`,
     },
+    // The chat list, grouped by when each chat was last used, with what waits in it.
+    chatGroups: { today: 'Oggi', yesterday: 'Ieri', week: 'Ultimi 7 giorni', earlier: 'Prima' },
+    mealsToAdd: (n: number) => (n === 1 ? '1 pasto da aggiungere' : `${n} pasti da aggiungere`),
+    toConfirm: (n: number) => (n === 1 ? '1 da confermare' : `${n} da confermare`),
+    draftsToApprove: (n: number) => (n === 1 ? '1 bozza da approvare' : `${n} bozze da approvare`),
     openNow: 'aperta ora',
     deleteChat: 'Elimina chat',
     chatOptions: 'Opzioni della chat',
@@ -65,6 +70,42 @@ export const coach = {
       'Sono un’intelligenza artificiale e posso sbagliare: do indicazioni generali, non pareri medici. Per patologie, gravidanza, disturbi alimentari o dolori che non passano, chiedi a un medico.',
     draftLink: 'Bozza da approvare →',
     prepare: 'Prepara la bozza',
+    // A meal the user told the chat about (MealCard in coach.chat.tsx).
+    meal: {
+      kicker: (day: string) => `Pasto · ${day}`,
+      added: (slot: string, day: string) => `Nel diario: ${slot}, ${day}`,
+      slot: 'Pasto',
+      openDay: 'Apri la giornata',
+      check: 'Controlla le righe: puoi correggere le kcal o togliere un piatto. Sono stime, spesso sbagliano del 20–30%.',
+      failed: 'Non sono riuscito a stimare questo pasto: aggiungilo da Alimentazione con “Descrivi”.',
+      empty: 'Non è rimasto niente da aggiungere.',
+    },
+    // Other cards the coach offers (ConfirmCard in coach.chat.tsx): nothing happens before the user confirms.
+    confirm: {
+      memory: { kicker: 'Da ricordare nel profilo', save: 'Ricordalo', done: 'Nel profilo' },
+      fields: {
+        excludedFoods: 'Cibi esclusi',
+        foodPreferences: 'Preferenze alimentari',
+        nutritionNotes: 'Note sull’alimentazione',
+        injuries: 'Infortuni e dolori',
+        trainingNotes: 'Note sull’allenamento',
+      },
+      weight: { kicker: (day: string) => `Peso · ${day}`, save: (kg: string) => `Salva ${kg} kg`, done: (kg: string) => `Peso salvato: ${kg} kg` },
+      activity: {
+        kicker: (label: string, day: string) => `${label} · ${day}`,
+        minutes: 'Minuti',
+        km: 'Km',
+        save: 'Salva l’attività',
+        done: (minutes: number) => `Attività salvata: ${minutes} min`,
+      },
+      report: {
+        kicker: 'Segnalazione al team',
+        hint: 'La leggono le persone che fanno l’app. Puoi correggerla prima di inviarla.',
+        send: 'Invia al team',
+        done: 'Inviata al team: grazie!',
+      },
+      types: { problema: 'Problema', idea: 'Idea', non_mi_piace: 'Non mi piace' },
+    },
     toApprove: 'Da approvare →',
     weekNumbers: 'I numeri della settimana',
     weightPerWeek: 'peso/sett.',

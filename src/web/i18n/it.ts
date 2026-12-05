@@ -93,6 +93,11 @@ export const it = {
     status: (status: number) => (status === 400 ? 'Controlla i dati inseriti: qualcosa non va' : `Errore ${status}`),
     offline: 'Nessuna connessione: riprova quando sei online',
     codes: {
+      video_disabled: 'L’analisi video non è attiva',
+      video_too_large: 'Video troppo grande: registra a 1080p o accorcia la serie',
+      video_unsupported: 'Questo file non è un video',
+      video_move_unknown: 'L’analisi video non conosce ancora questo esercizio',
+      video_daily_limit: 'Hai analizzato troppi video oggi: riprova domani',
       barcode_exists: 'Esiste già un prodotto con questo barcode',
       label_reader_disabled: 'Lettura etichetta non configurata (manca REGOLO_API_KEY)',
       image_too_large: 'Immagine troppo grande',
@@ -260,6 +265,18 @@ export const it = {
       chats: {
         title: 'Una chat nuova ogni volta',
         body: 'La bolla del coach apre sempre una chat nuova; le precedenti le riapri dall’orologio in alto. Nei pasti, le altre opzioni stanno in una riga da aprire.',
+      },
+      chatMeals: {
+        title: 'Di’ al coach cosa hai mangiato',
+        body: 'Scrivi “ho mangiato pasta al tonno a cena”: il coach stima il pasto riga per riga e lo aggiungi con un tocco. Le chat precedenti sono divise per giorno, con l’ultimo messaggio e cosa resta da fare.',
+      },
+      coachToday: {
+        title: 'Il coach sa com’è andata oggi',
+        body: 'Conosce quello che hai mangiato oggi e negli ultimi giorni e l’allenamento previsto: chiedigli “cosa mangio a cena?” e parte da quanto ti manca.',
+      },
+      coachActions: {
+        title: 'Fai di più dalla chat',
+        body: 'Dì al coach il peso, una corsa o una cosa da ricordare (“non mangio pesce”): prepara la scheda e la confermi tu. E se qualcosa non va, diglielo: arriva a chi fa l’app. Anche da Impostazioni → Altro.',
       },
     },
   },

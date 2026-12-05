@@ -85,6 +85,11 @@ export const en: Messages = {
     status: (status: number) => (status === 400 ? 'Check what you entered: something is not right' : `Error ${status}`),
     offline: 'No connection: try again when you are online',
     codes: {
+      video_disabled: 'Video analysis is off',
+      video_too_large: 'Video too large: record at 1080p or shorten the set',
+      video_unsupported: 'This file is not a video',
+      video_move_unknown: 'Video analysis does not know this exercise yet',
+      video_daily_limit: 'Too many videos analysed today: try again tomorrow',
       barcode_exists: 'A product with this barcode already exists',
       label_reader_disabled: 'Label reading not set up (REGOLO_API_KEY missing)',
       image_too_large: 'Image too large',
@@ -249,6 +254,18 @@ export const en: Messages = {
       chats: {
         title: 'A fresh chat every time',
         body: 'The coach bubble always opens a new chat; reopen the previous ones from the clock at the top. In meals, the other options fold into one line you can open.',
+      },
+      chatMeals: {
+        title: 'Tell the coach what you ate',
+        body: 'Write “I had tuna pasta for dinner”: the coach estimates the meal line by line and you add it with one tap. Previous chats are grouped by day, with the last message and what is left to do.',
+      },
+      coachToday: {
+        title: 'The coach knows your day',
+        body: 'It knows what you ate today and in the last few days and the workout planned: ask “what should I have for dinner?” and it starts from what you have left.',
+      },
+      coachActions: {
+        title: 'Do more from the chat',
+        body: 'Tell the coach your weight, a run or something to remember (“I don’t eat fish”): it prepares a card and you confirm it. And if something is wrong, tell it: it reaches the people who make the app. Also from Settings → Other.',
       },
     },
   },

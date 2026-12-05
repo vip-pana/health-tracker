@@ -4,6 +4,8 @@ import type { InferResponseType } from 'hono/client'
 import { api, unwrap } from './api'
 import { t } from './i18n'
 import type { TargetChange } from '@/shared/session-view'
+import type { MealSlot } from '@/shared/nutrition'
+import type { MealEstimate } from './diary'
 
 const c = api.coach
 
@@ -15,6 +17,8 @@ export type ProposalKind = ProposalRow['kind']
 export type { NutritionDraft } from '@/server/coach/nutrition'
 export type { TrainingDraft } from '@/server/coach/training'
 export type { ImportDraft } from '@/server/coach/import'
+export type { ChatMeal, ChatConfirm } from '@/server/coach/chat'
+import type { ConfirmAction } from '@/server/coach/actions'
 
 export const KIND_LABELS: Record<ProposalKind, string> = t.coach.kinds
 export const STATUS_LABELS: Record<ProposalRow['status'], string> = t.coach.status
@@ -178,6 +182,22 @@ async function readEvents(body: ReadableStream<Uint8Array>, onEvent: (event: str
 
 // "Prepara" on a change the coach offered: starts the draft.
 export const useAcceptSuggestion = () => useCoachMutation(async (messageId: number) => unwrap(await c.chat[':id'].accept.$post(id(messageId))))
+
+// A chat meal card's lines are in the diary now (logged through /diary first): the card shows it as added.
+export const useMealLogged = () =>
+  useCoachMutation(async ({ messageId, json }: { messageId: number; json: { date: string; slot: MealSlot; items: MealEstimate['items'] } }) =>
+    unwrap(await c.chat[':id']['meal-logged'].$post({ ...id(messageId), json })),
+  )
+
+// A card the coach offered (profile note, weigh-in, activity, report), confirmed as the user left it. The profile may change.
+export const useConfirmCard = () => {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async ({ messageId, json }: { messageId: number; json: ConfirmAction }) =>
+      unwrap(await c.chat[':id'].confirm.$post({ ...id(messageId), json })),
+    onSuccess: () => Promise.all(['coach', 'profile'].map((k) => qc.invalidateQueries({ queryKey: [k] }))),
+  })
+}
 
 // True while the coach is preparing something: new requests wait (the server refuses them anyway).
 export const useCoachBusy = () => useProposals().data?.some((p) => p.status === 'in_corso') ?? false

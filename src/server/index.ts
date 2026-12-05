@@ -2,6 +2,7 @@ import { serveStatic } from 'hono/bun'
 import { app } from './app'
 import { startBackups } from './backup'
 import { startReminders } from './reminders'
+import { startFeedbackDigest } from './feedback'
 import { readFileSync } from 'node:fs'
 import { cspHeaderName, cspPolicy } from './csp'
 
@@ -32,6 +33,7 @@ if (process.env.NODE_ENV === 'production') {
 if (process.env.NODE_ENV === 'production') {
   startBackups()
   startReminders()
+  startFeedbackDigest()
 }
 
 export default { port, fetch: app.fetch }

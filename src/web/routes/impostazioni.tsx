@@ -43,6 +43,8 @@ import { allowReminders } from '@/web/lib/reminders'
 import { isNative } from '@/web/lib/native'
 import { isInstalled } from '@/web/lib/install'
 import { InstallSheet } from '@/web/components/InstallApp'
+import { FeedbackSheet } from '@/web/components/Feedback'
+import { useAllFeedback } from '@/web/lib/feedback'
 import { REMINDER_KINDS, TIME, type ReminderKind } from '@/shared/reminders'
 import { setThemeMode, themeMode, type ThemeMode } from '@/web/lib/theme'
 import { intl, languageMode, setLanguageMode, t, type LanguageMode } from '@/web/lib/i18n'
@@ -248,8 +250,15 @@ function TrainingGroup() {
 // Profile shortcuts and app upkeep (install, force update, version).
 function AppGroup() {
   const [updating, setUpdating] = useState(false)
+  const [reporting, setReporting] = useState(false)
+  const { data: me } = useMe()
   return (
     <>
+      <Card title={s.feedback.card}>
+        <ButtonRow label={s.feedback.row} hint={s.feedback.rowHint} onClick={() => setReporting(true)} />
+        {me?.isAdmin && <ReportsRow />}
+      </Card>
+      {reporting && <FeedbackSheet onClose={() => setReporting(false)} />}
       <Card title={c.profile}>
         <LinkRow to="/profilo/modifica" label={s.editProfile} />
         <LinkRow to="/benvenuto" label={s.redoSetup} />
@@ -284,6 +293,20 @@ function AppGroup() {
         />
       </Card>
     </>
+  )
+}
+
+// Admins: the reports page, with how many wait.
+function ReportsRow() {
+  const all = useAllFeedback()
+  const open = all.data?.filter((r) => r.status === 'nuova').length ?? 0
+  return (
+    <li>
+      <Link to="/segnalazioni" className={rowClass}>
+        <Text label={s.feedback.admin.row} hint={all.data ? s.feedback.admin.rowHint(open) : '…'} />
+        <Chevron />
+      </Link>
+    </li>
   )
 }
 

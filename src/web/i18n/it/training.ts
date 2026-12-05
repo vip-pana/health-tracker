@@ -1,3 +1,4 @@
+import type { VideoNote } from '@/shared/video'
 import type { DrillId, RoutineTip } from '@/shared/routines'
 import type { ProgressionNote } from '@/shared/training'
 
@@ -384,6 +385,44 @@ export const training = {
   },
 
   session: {
+    // Video analysis of a set (components/VideoAnalysis.tsx).
+    video: {
+      button: 'Video',
+      title: 'Analisi video',
+      intro: 'Filma la serie: a fine serie il video va al server, che conta le ripetizioni e ti dice com’è andata ognuna.',
+      where: {
+        lato: 'Telefono fermo di lato, all’altezza del bacino, a 2–3 metri.',
+        fronte_o_lato: 'Telefono fermo di lato (meglio) o di fronte, all’altezza del bacino, a 2–3 metri.',
+      },
+      tips: 'Tutto il corpo nell’inquadratura, dalla testa ai piedi. Buona luce, niente controluce.',
+      record: 'Registra la serie',
+      another: 'Analizza un’altra serie',
+      uploading: 'Invio il video…',
+      queued: 'In coda: tocca a te tra poco.',
+      running: 'Analisi in corso…',
+      failed: 'Non sono riuscito ad analizzare il video. Riprova con tutto il corpo inquadrato e più luce.',
+      reps: (n: number) => (n === 1 ? '1 ripetizione' : `${n} ripetizioni`),
+      none: 'Non ho trovato ripetizioni nel video.',
+      rep: (n: number) => `Rip. ${n}`,
+      timing: (down: string, up: string) => `giù ${down}″ · su ${up}″`,
+      clean: 'Nessun difetto visto',
+      right: 'Giusta?',
+      yes: 'Sì',
+      no: 'No',
+      countRight: 'Il numero di ripetizioni è giusto?',
+      thanks: 'Grazie: le tue risposte servono a rendere l’analisi più precisa.',
+      lowLight: (pct: number) => `In ${pct}% del video non ti vedevo bene: i numeri di quei tratti sono meno sicuri.`,
+      notes: {
+        poco_profondo: 'Poco profonda',
+        busto_inclinato: 'Busto troppo inclinato in avanti',
+        discesa_veloce: 'Discesa troppo veloce',
+        ginocchia_dentro: 'Ginocchia che vanno verso l’interno',
+        bacino_cede: 'Il bacino cede verso il basso',
+        bacino_basso: 'In alto il bacino non si estende del tutto',
+        estensione_incompleta: 'Non torni del tutto alla posizione di partenza',
+        asimmetria: 'Un lato lavora diversamente dall’altro',
+      } satisfies Record<VideoNote, string>,
+    },
     notFound: 'Sessione non trovata.',
     end: 'Fine',
     logged: 'Attività registrata',

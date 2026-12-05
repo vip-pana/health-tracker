@@ -33,6 +33,26 @@ const it = {
   // In an imported row's notes: the reps are one side's, on an exercise the app does not count per side.
   importPerSide: 'per lato',
   suggestion: (kind: string, request: string) => `Proposta: ${kind} (${request}).`,
+  // A meal the user told the chat about, estimated and waiting for "Aggiungi" (or already logged).
+  meal: (what: string, kcal: number) => `Pasto da aggiungere: ${what} (~${kcal} kcal).`,
+  mealLogged: (what: string, kcal: number) => `Pasto aggiunto al diario: ${what} (~${kcal} kcal).`,
+  // Something else the coach offered to do from the chat (coach/actions.ts), waiting for the user's ok, or done.
+  confirm: {
+    pending: (what: string) => `Da confermare: ${what}.`,
+    done: (what: string) => `Fatto: ${what}.`,
+    memory: (field: string, text: string) => `nel profilo (${field}) «${text}»`,
+    weight: (kg: number, date: string) => `peso ${kg} kg del ${date}`,
+    activity: (label: string, minutes: number, km: number | null) => `${label}, ${minutes} min${km ? `, ${km} km` : ''}`,
+    report: (type: string, text: string) => `segnalazione al team (${type}) «${text}»`,
+    fields: {
+      excludedFoods: 'cibi esclusi',
+      foodPreferences: 'preferenze',
+      nutritionNotes: 'note alimentazione',
+      injuries: 'infortuni',
+      trainingNotes: 'note allenamento',
+    },
+    reportTypes: { problema: 'problema', idea: 'idea', non_mi_piace: 'non mi piace' },
+  },
   // A change for one workout only, offered by the coach during the session ("Panca piana → Piegamenti").
   swaps: (list: string) => `Cambi proposti per oggi: ${list}.`,
   reviewMessage: (notes: string) => `I numeri della settimana: ${notes}`,
@@ -118,6 +138,24 @@ const en: typeof it = {
   dietitianNote: (date, kcal) => `Nutritionist’s plan imported on ${date}: ${sign(kcal)} kcal`,
   importPerSide: 'per side',
   suggestion: (kind, request) => `Suggestion: ${kind} (${request}).`,
+  meal: (what, kcal) => `Meal to add: ${what} (~${kcal} kcal).`,
+  mealLogged: (what, kcal) => `Meal added to the diary: ${what} (~${kcal} kcal).`,
+  confirm: {
+    pending: (what) => `To confirm: ${what}.`,
+    done: (what) => `Done: ${what}.`,
+    memory: (field, text) => `in the profile (${field}) “${text}”`,
+    weight: (kg, date) => `weight ${kg} kg on ${date}`,
+    activity: (label, minutes, km) => `${label}, ${minutes} min${km ? `, ${km} km` : ''}`,
+    report: (type, text) => `report to the team (${type}) “${text}”`,
+    fields: {
+      excludedFoods: 'excluded foods',
+      foodPreferences: 'preferences',
+      nutritionNotes: 'nutrition notes',
+      injuries: 'injuries',
+      trainingNotes: 'training notes',
+    },
+    reportTypes: { problema: 'problem', idea: 'idea', non_mi_piace: 'dislike' },
+  },
   swaps: (list) => `Changes offered for today: ${list}.`,
   reviewMessage: (notes) => `This week's numbers: ${notes}`,
   problems: {
