@@ -63,6 +63,9 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--once', action='store_true', help='analyse at most one job and exit')
     args = ap.parse_args()
+    # A Windows console or a redirect may not be UTF-8: never crash on a printed arrow or accent.
+    for stream in (sys.stdout, sys.stderr):
+        stream.reconfigure(encoding='utf-8', errors='replace')
     if not TOKEN:
         sys.exit('HT_WORKER_TOKEN is not set')
     print(f'worker {NAME} → {SERVER}', flush=True)
