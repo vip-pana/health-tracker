@@ -814,7 +814,8 @@ function ChatItem({ c, group, current, onOpen }: { c: ChatRow; group: ChatGroup;
             )}
           </span>
         )}
-        {c.proposals.length > 0 && <span className="block text-xs text-neutral-500">{draftsSummary(c.proposals)}</span>}
+        {/* The summary only when it says more than the badge (something approved, failed or in progress). */}
+        {drafts < c.proposals.length && <span className="block text-xs text-neutral-500">{draftsSummary(c.proposals)}</span>}
       </button>
     </li>
   )
