@@ -27,6 +27,14 @@ export function targetFor(dayType: DayType, date: string) {
   return Math.round(targets.kcalTarget + (trainingKcal(date) ?? defaultTrainingKcal()))
 }
 
+/** The day's targets: kcal from targetFor, carbs follow the training kcal; protein and fat stay. Null without a profile. */
+export function dayTargets(dayType: DayType, date: string) {
+  const { targets } = profileSnapshot()
+  const kcal = targetFor(dayType, date)
+  if (!targets || kcal === null) return null
+  return { kcal, protein: targets.protein, carbs: Math.round(targets.carbs + (kcal - targets.kcalTarget) / 4), fat: targets.fat }
+}
+
 // Create or refresh the day row, snapshotting the day's target for history.
 export function touchDay(tx: Tx, date: string, dayType?: DayType) {
   const existing = tx

@@ -265,6 +265,10 @@ export const it = {
         title: 'Di’ al coach cosa hai mangiato',
         body: 'Scrivi “ho mangiato pasta al tonno a cena”: il coach stima il pasto riga per riga e lo aggiungi con un tocco. Le chat precedenti sono divise per giorno, con l’ultimo messaggio e cosa resta da fare.',
       },
+      coachToday: {
+        title: 'Il coach sa com’è andata oggi',
+        body: 'Conosce quello che hai mangiato oggi e negli ultimi giorni e l’allenamento previsto: chiedigli “cosa mangio a cena?” e parte da quanto ti manca.',
+      },
     },
   },
   reminders: {

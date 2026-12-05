@@ -254,6 +254,10 @@ export const en: Messages = {
         title: 'Tell the coach what you ate',
         body: 'Write “I had tuna pasta for dinner”: the coach estimates the meal line by line and you add it with one tap. Previous chats are grouped by day, with the last message and what is left to do.',
       },
+      coachToday: {
+        title: 'The coach knows your day',
+        body: 'It knows what you ate today and in the last few days and the workout planned: ask “what should I have for dinner?” and it starts from what you have left.',
+      },
     },
   },
   reminders: {
