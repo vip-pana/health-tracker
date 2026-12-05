@@ -4,9 +4,13 @@ import { Link, createFileRoute, useRouter } from '@tanstack/react-router'
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react'
 import { IconArrowUp, IconBack, IconCompose, IconChevronDown, IconHistory, IconMic, IconPencil, IconPlus, IconStop, IconTrash } from '@/web/components/icons'
 import { Sheet } from '@/web/components/Sheet'
-import { ActionMenu, Button, Field, Input, Loading, PillSelect } from '@/web/components/ui'
+import { ActionMenu, Button, Field, Input, Loading, PillSelect, Segmented, TextArea } from '@/web/components/ui'
 import { EstimatedLines, type Line } from '@/web/components/DescribeMeal'
-import { formatDay, useAddEntries } from '@/web/lib/diary'
+import { formatDay, useAddEntries, useSaveWeight } from '@/web/lib/diary'
+import { useLogActivity } from '@/web/lib/training'
+import { parseDecimal } from '@/web/lib/num'
+import { activityOf } from '@/shared/training'
+import { FEEDBACK_MAX, FEEDBACK_TYPES } from '@/shared/feedback'
 import { MEAL_SLOTS, type MealSlot } from '@/shared/nutrition'
 import { WAITS, Waiting, waitFor } from '@/web/components/Waiting'
 import { useVisibleViewport } from '@/web/lib/viewport'
@@ -18,6 +22,7 @@ import {
   proposalError,
   useAcceptSuggestion,
   useMealLogged,
+  useConfirmCard,
   useChat,
   useChatAction,
   useChats,
@@ -30,6 +35,7 @@ import {
   useSendMessage,
   type ChatAction,
   type ChatMeal,
+  type ChatConfirm,
   type ChatMessage,
   type ProposalRow,
   type ReviewFacts,
@@ -455,6 +461,7 @@ function Message({ m }: { m: ChatMessage }) {
   if (m.kind === 'proposal' && m.proposal) return <ProposalCard p={m.proposal} />
   if (m.kind === 'suggestion') return <SuggestionCard m={m} />
   if (m.kind === 'meal') return <MealCard m={m} />
+  if (m.kind === 'confirm') return <ConfirmCard m={m} />
   // The coach's answers: plain text across the page, no bubble.
   return (
     <li className="space-y-2 text-[15px] leading-relaxed whitespace-pre-line text-neutral-800">
@@ -574,6 +581,149 @@ function MealCard({ m }: { m: ChatMessage }) {
           </button>
         </>
       )}
+    </li>
+  )
+}
+
+// What the coach offered to do besides meals and drafts (a profile note, a weigh-in, an activity, a report to
+// the team): editable, done only on the button. The weigh-in and the activity are saved through their own
+// routes first, as from their pages; then the card is marked done.
+const numFmt = new Intl.NumberFormat(intl, { maximumFractionDigits: 1, useGrouping: false })
+
+function ConfirmCard({ m }: { m: ChatMessage }) {
+  const card = m.data as ChatConfirm
+  const [edit, setEdit] = useState(card)
+  const confirm = useConfirmCard()
+  const weight = useSaveWeight(card.kind === 'peso' ? card.date : '')
+  const activity = useLogActivity()
+  const tc = t.coach.chat.confirm
+  const pending = confirm.isPending || weight.isPending || activity.isPending
+  const error = confirm.error ?? weight.error ?? activity.error
+  const done = (json: typeof edit) => confirm.mutate({ messageId: m.id, json: (({ done: _, ...a }) => a)(json) })
+  const kg = (n: number) => numFmt.format(n)
+
+  const button = (label: string, disabled: boolean, onClick: () => void) => (
+    <button
+      type="button"
+      disabled={disabled || pending}
+      onClick={onClick}
+      className="rounded-full bg-accent-600 px-4 py-2 text-xs font-bold text-white uppercase disabled:bg-neutral-200 disabled:text-neutral-400"
+    >
+      {pending ? '…' : label}
+    </button>
+  )
+  const kicker = (text: string) => <p className="text-[11px] font-bold tracking-wider text-accent-700 uppercase">{text}</p>
+  const doneLine = (text: string) => <p className="font-semibold text-accent-700">✓ {text}</p>
+
+  let body
+  if (edit.kind === 'profilo') {
+    body = (
+      <>
+        {kicker(`${tc.memory.kicker} · ${tc.fields[edit.field]}`)}
+        {card.done ? (
+          <>
+            <p className="text-neutral-700">{edit.text}</p>
+            {doneLine(tc.memory.done)}
+          </>
+        ) : (
+          <>
+            <Input value={edit.text} maxLength={300} onChange={(e) => setEdit({ ...edit, text: e.target.value })} />
+            {button(tc.memory.save, !edit.text.trim(), () => done({ ...edit, text: edit.text.trim() }))}
+          </>
+        )}
+      </>
+    )
+  } else if (edit.kind === 'peso') {
+    const value = edit.kg
+    body = (
+      <>
+        {kicker(tc.weight.kicker(formatDay(edit.date)))}
+        {card.done ? (
+          doneLine(tc.weight.done(kg(edit.kg)))
+        ) : (
+          <>
+            <div className="flex items-center gap-2">
+              <Input
+                inputMode="decimal"
+                className="w-24! text-right"
+                aria-label="kg"
+                defaultValue={kg(value)}
+                onChange={(e) => setEdit({ ...edit, kg: parseDecimal(e.target.value) ?? 0 })}
+              />
+              <span className="text-neutral-500">kg</span>
+            </div>
+            {button(tc.weight.save(kg(edit.kg)), !(edit.kg > 20 && edit.kg < 400), () => weight.mutate({ weightKg: edit.kg }, { onSuccess: () => done(edit) }))}
+          </>
+        )}
+      </>
+    )
+  } else if (edit.kind === 'attivita') {
+    const label = activityOf(edit.activity)?.label ?? edit.activity
+    body = (
+      <>
+        {kicker(tc.activity.kicker(label, formatDay(edit.date)))}
+        {card.done ? (
+          doneLine(tc.activity.done(edit.minutes))
+        ) : (
+          <>
+            <div className="flex gap-3">
+              <Field label={tc.activity.minutes}>
+                <Input
+                  inputMode="numeric"
+                  className="w-24!"
+                  defaultValue={String(edit.minutes)}
+                  onChange={(e) => setEdit({ ...edit, minutes: parseDecimal(e.target.value) ?? 0 })}
+                />
+              </Field>
+              <Field label={tc.activity.km}>
+                <Input
+                  inputMode="decimal"
+                  className="w-24!"
+                  defaultValue={edit.km ? kg(edit.km) : ''}
+                  onChange={(e) => setEdit({ ...edit, km: parseDecimal(e.target.value) })}
+                />
+              </Field>
+            </div>
+            {button(tc.activity.save, !(edit.minutes >= 1), () =>
+              activity.mutate(
+                { date: edit.date, activity: edit.activity, durationMin: edit.minutes, distanceKm: edit.km ?? null, rpe: edit.rpe ?? null },
+                { onSuccess: () => done(edit) },
+              ),
+            )}
+          </>
+        )}
+      </>
+    )
+  } else {
+    body = (
+      <>
+        {kicker(tc.report.kicker)}
+        {card.done ? (
+          <>
+            <p className="text-neutral-700">
+              <b>{tc.types[edit.type]}</b> · {edit.text}
+            </p>
+            {doneLine(tc.report.done)}
+          </>
+        ) : (
+          <>
+            <Segmented
+              value={edit.type}
+              onChange={(type) => setEdit({ ...edit, type })}
+              options={FEEDBACK_TYPES.map((v) => ({ value: v, label: tc.types[v] }))}
+            />
+            <TextArea rows={3} maxLength={FEEDBACK_MAX} value={edit.text} onChange={(e) => setEdit({ ...edit, text: e.target.value })} />
+            <p className="text-xs text-neutral-500">{tc.report.hint}</p>
+            {button(tc.report.send, edit.text.trim().length < 3, () => done({ ...edit, text: edit.text.trim() }))}
+          </>
+        )}
+      </>
+    )
+  }
+  return (
+    <li className="space-y-3 rounded-2xl bg-neutral-50 px-4 py-3 text-sm ring-1 ring-neutral-200">
+      {body}
+      {error && <p className="text-xs text-red-600">{error.message}</p>}
     </li>
   )
 }
@@ -803,9 +953,12 @@ function ChatItem({ c, group, current, onOpen }: { c: ChatRow; group: ChatGroup;
           <span className="shrink-0 text-xs text-neutral-500 tabular-nums">{chatTime(c.lastAt, group)}</span>
         </span>
         {c.preview && <span className="line-clamp-2 text-[13px] leading-snug text-neutral-600">{c.preview.replace(/\*\*(.+?)\*\*/g, '$1')}</span>}
-        {(current || c.mealsToAdd > 0 || drafts > 0) && (
+        {(current || c.mealsToAdd > 0 || c.toConfirm > 0 || drafts > 0) && (
           <span className="flex flex-wrap gap-1.5 pt-0.5">
             {current && <span className="rounded-full bg-accent-600 px-2 py-0.5 text-[11px] font-bold text-white uppercase">{t.coach.chat.openNow}</span>}
+            {c.toConfirm > 0 && (
+              <span className="rounded-full bg-neutral-100 px-2 py-0.5 text-[11px] font-semibold text-accent-700">{t.coach.chat.toConfirm(c.toConfirm)}</span>
+            )}
             {c.mealsToAdd > 0 && (
               <span className="rounded-full bg-neutral-100 px-2 py-0.5 text-[11px] font-semibold text-accent-700">{t.coach.chat.mealsToAdd(c.mealsToAdd)}</span>
             )}

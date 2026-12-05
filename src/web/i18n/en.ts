@@ -258,6 +258,10 @@ export const en: Messages = {
         title: 'The coach knows your day',
         body: 'It knows what you ate today and in the last few days and the workout planned: ask “what should I have for dinner?” and it starts from what you have left.',
       },
+      coachActions: {
+        title: 'Do more from the chat',
+        body: 'Tell the coach your weight, a run or something to remember (“I don’t eat fish”): it prepares a card and you confirm it. And if something is wrong, tell it: it reaches the people who make the app. Also from Settings → Other.',
+      },
     },
   },
   reminders: {

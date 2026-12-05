@@ -183,6 +183,10 @@ export const auth = {
           text: ': diario dei pasti, piani alimentari e lista della spesa, schede e sessioni di allenamento, fatica e note, messaggi scambiati con il coach e le sue proposte; se importi la scheda del tuo personal trainer o il piano del tuo nutrizionista, il loro testo (letto dal PDF, dalle foto o incollato da te; può contenere anche il nome del trainer o del nutrizionista), salvato con la bozza. Le foto non vengono salvate.',
         },
         {
+          b: 'Segnalazioni',
+          text: ': se segnali un problema, un’idea o qualcosa che non ti piace (da Impostazioni o confermando la proposta del coach in chat), il testo che scrivi, con la versione dell’app, il tipo di dispositivo e la pagina da cui la mandi. La leggono il titolare e i suoi collaboratori, solo per migliorare l’app.',
+        },
+        {
           b: 'Dati tecnici',
           text: ': l’indirizzo IP, usato solo per limitare i tentativi di accesso sbagliati (tenuto in memoria 15 minuti); la sessione di accesso (salvata cifrata), con il tipo di dispositivo e browser (per esempio «iPhone · Safari», niente di più preciso), per mostrarti in Impostazioni dove sei connesso e avvisarti via email a ogni nuovo accesso; se attivi le notifiche, l’indirizzo del servizio di notifica del tuo dispositivo e gli orari dei promemoria che scegli.',
         },

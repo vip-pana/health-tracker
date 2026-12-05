@@ -269,6 +269,10 @@ export const it = {
         title: 'Il coach sa com’è andata oggi',
         body: 'Conosce quello che hai mangiato oggi e negli ultimi giorni e l’allenamento previsto: chiedigli “cosa mangio a cena?” e parte da quanto ti manca.',
       },
+      coachActions: {
+        title: 'Fai di più dalla chat',
+        body: 'Dì al coach il peso, una corsa o una cosa da ricordare (“non mangio pesce”): prepara la scheda e la confermi tu. E se qualcosa non va, diglielo: arriva a chi fa l’app. Anche da Impostazioni → Altro.',
+      },
     },
   },
   reminders: {

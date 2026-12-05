@@ -15,6 +15,7 @@ import { draftShopping, type NutritionDraft } from '../coach/nutrition'
 import { COACH_LIMITS, coachBusy, expireStale, proposalBlock, proposalsToday, takeQuickCall } from '../coach/limits'
 import {
   acceptSuggestion,
+  confirmChat,
   deleteChat,
   mealLogged,
   latestChat,
@@ -32,6 +33,8 @@ import { correctPlanImport, startPlanImport } from '../coach/plan-import'
 import { IMPORT_IMAGES_MAX, IMPORT_TEXT_MAX } from '../../shared/training'
 import { readProgramImages } from '../coach/read'
 import { coachText } from '../coach/texts'
+import { confirmActions } from '../coach/actions'
+import { deviceLabel } from '../auth/device'
 import { applySessionSwaps, listSessionMessages, sendSessionMessage } from '../coach/session'
 
 const idParam = z.object({ id: z.coerce.number().int().positive() })
@@ -344,6 +347,13 @@ export const coachRoutes = new Hono()
       return messages ? c.json(messages, 200) : c.json({ error: 'not_found' }, 404)
     },
   )
+  // The user confirmed a card the coach offered (profile note, weigh-in, activity, report), as they left it.
+  .post('/chat/:id/confirm', zValidator('param', idParam), zValidator('json', confirmActions), (c) => {
+    const r = confirmChat(c.req.valid('param').id, c.req.valid('json'), deviceLabel(c.req.header('user-agent')))
+    if (r === null) return c.json({ error: 'not_found' }, 404)
+    if (typeof r === 'string') return c.json({ error: r }, 400)
+    return c.json(r, 200)
+  })
 
   // --- the coach during a workout: its own thread per session
   .get('/session/:id', zValidator('param', idParam), (c) => {

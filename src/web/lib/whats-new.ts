@@ -29,6 +29,7 @@ export const NEWS: { id: NewsId; to?: '/impostazioni' }[] = [
   { id: 'chats' },
   { id: 'chatMeals' },
   { id: 'coachToday' },
+  { id: 'coachActions' },
 ]
 
 const KEY = 'ht.news-seen'

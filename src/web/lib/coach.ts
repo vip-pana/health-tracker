@@ -17,7 +17,8 @@ export type ProposalKind = ProposalRow['kind']
 export type { NutritionDraft } from '@/server/coach/nutrition'
 export type { TrainingDraft } from '@/server/coach/training'
 export type { ImportDraft } from '@/server/coach/import'
-export type { ChatMeal } from '@/server/coach/chat'
+export type { ChatMeal, ChatConfirm } from '@/server/coach/chat'
+import type { ConfirmAction } from '@/server/coach/actions'
 
 export const KIND_LABELS: Record<ProposalKind, string> = t.coach.kinds
 export const STATUS_LABELS: Record<ProposalRow['status'], string> = t.coach.status
@@ -187,6 +188,16 @@ export const useMealLogged = () =>
   useCoachMutation(async ({ messageId, json }: { messageId: number; json: { date: string; slot: MealSlot; items: MealEstimate['items'] } }) =>
     unwrap(await c.chat[':id']['meal-logged'].$post({ ...id(messageId), json })),
   )
+
+// A card the coach offered (profile note, weigh-in, activity, report), confirmed as the user left it. The profile may change.
+export const useConfirmCard = () => {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async ({ messageId, json }: { messageId: number; json: ConfirmAction }) =>
+      unwrap(await c.chat[':id'].confirm.$post({ ...id(messageId), json })),
+    onSuccess: () => Promise.all(['coach', 'profile'].map((k) => qc.invalidateQueries({ queryKey: [k] }))),
+  })
+}
 
 // True while the coach is preparing something: new requests wait (the server refuses them anyway).
 export const useCoachBusy = () => useProposals().data?.some((p) => p.status === 'in_corso') ?? false

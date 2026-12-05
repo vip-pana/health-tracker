@@ -4,6 +4,7 @@ import { db } from '../db/client'
 import { aiProposals, coachChats, coachMessages } from '../db/schema'
 import { recentSessions, userContext } from './context'
 import { lastDays, todayFacts } from './days'
+import { applyConfirm, confirmActions, confirmCard, confirmSummary, type ChatConfirm, type ConfirmAction } from './actions'
 import { CoachError, chat, type ChatMessage } from './llm'
 import { startProposal } from './proposals'
 import { programToEdit } from './training'
@@ -40,6 +41,13 @@ CONTEXT, TODAY, LAST_DAYS and REVIEW_FACTS are your internal data, not something
 LOGGING A MEAL: when the user tells you what they ate (or are eating) and wants it in the diary, or asks you to add it, do not estimate it in your reply: say in one short sentence that you prepared it for them to check, and end with ONE line exactly in this form:
 AZIONE: {"kind": "pasto", "date": "YYYY-MM-DD", "slot": "colazione" | "spuntino" | "pranzo" | "merenda" | "cena", "text": "<every food and drink with the quantity the user gave, in ${lang}>"}
 "date" is CONTEXT.today unless they say otherwise ("ieri sera" = the day before), never in the future and at most 7 days back. "slot" is the meal they name; if they name none, pick it from NOW (before 10:30 colazione, 10:30-12:00 spuntino, 12:00-15:00 pranzo, 15:00-18:30 merenda, after 18:30 cena). The app estimates the values and shows a card the user checks and adds with one tap: never say you have added or logged it. A question about a food (how many kcal in…, is it ok to eat…) is not a meal to log: no line.
+OTHER THINGS YOU CAN DO FROM THE CHAT, each with ONE AZIONE line at the end (the app shows a card the user checks and confirms; never say it is done):
+- Remember something lasting the user tells you about themselves (a food they do not eat, a preference, an injury or pain that limits them, a note on how they eat or train), when it is not already in CONTEXT.profile: say you can keep it in their profile and end with AZIONE: {"kind": "profilo", "field": "excludedFoods" | "foodPreferences" | "nutritionNotes" | "injuries" | "trainingNotes", "text": "<one short line, in ${lang}>"}
+- Log a weigh-in ("stamattina 76,4"): AZIONE: {"kind": "peso", "date": "YYYY-MM-DD", "kg": 76.4}
+- Log an activity done outside the program, only running, walking or cycling: AZIONE: {"kind": "attivita", "date": "YYYY-MM-DD", "activity": "corsa" | "camminata" | "bici", "minutes": 30, "km": 5, "rpe": 6} (km and rpe only if they said them).
+- Pass a problem, an idea or a complaint about the app to the team (the people who make it read every report): when the user says something does not work, is missing or they do not like it, offer to send it and end with AZIONE: {"kind": "segnalazione", "type": "problema" | "idea" | "non_mi_piace", "text": "<what they said, clear and complete, in ${lang}>"}
+Dates follow the meal rule (today unless they say otherwise, at most 7 days back). One AZIONE line per reply: if they ask for two things, do the first and offer the second after.
+For anything else in the app (a reminder, a setting, the shopping list, a workout to start), tell them in one sentence where to find it; never pretend you did it.
 Plain text only, no Markdown (no ** or #); for lists use lines starting with "- ". Say each thing once: never repeat a sentence or a suggestion already in the reply.
 Not medical advice: for pain that persists, sharp pain, or medical conditions, recommend seeing a doctor or physiotherapist.`
 
@@ -54,7 +62,7 @@ const mealAction = z.object({
   slot: z.enum(MEAL_SLOTS),
   text: z.string().trim().min(2).max(1000),
 })
-const anyAction = z.union([action, mealAction])
+const anyAction = z.union([action, mealAction, confirmActions])
 // A suggestion as stored: when the chat was opened from a program's "Chiedi al coach", a program change edits that program.
 const suggestion = action.extend({ programId: z.number().int().positive().optional() })
 
@@ -139,6 +147,8 @@ const chatRows = () =>
       preview: sql<string>`(select substr(l.content, 1, ${PREVIEW}) from ${coachMessages} l where l.chat_id = ${coachChats.id} order by l.id desc limit 1)`,
       // Meal cards with lines still to add: the list shows them as something waiting for the user.
       mealsToAdd: sql<number>`(select count(*) from ${coachMessages} m where m.chat_id = ${coachChats.id} and m.kind = 'meal' and json_extract(m.data, '$.logged') = 0 and json_array_length(m.data, '$.items') > 0)`,
+      // Other cards waiting for the user's ok (profile note, weigh-in, activity, report).
+      toConfirm: sql<number>`(select count(*) from ${coachMessages} k where k.chat_id = ${coachChats.id} and k.kind = 'confirm' and json_extract(k.data, '$.done') = 0)`,
     })
     .from(coachChats)
     .innerJoin(coachMessages, eq(coachMessages.chatId, coachChats.id))
@@ -284,9 +294,14 @@ export async function sendMessage(
   const answer = say(chatId, { role: 'assistant', content: withoutIds(text) || '…' })
   if (act?.kind === 'pasto') await mealCard(chatId, act, chatOpts.fetchFn)
   // A change is only offered: the draft starts when the user taps "Prepara" on this card.
-  else if (act) {
+  else if (act?.kind === 'piano_alimentare' || act?.kind === 'scheda') {
     const data = act.kind === 'scheda' && editing && programId ? { ...act, programId } : act
     say(chatId, { role: 'assistant', kind: 'suggestion', data, content: coachText().suggestion(coachText().kinds[act.kind], act.request) })
+  }
+  // Anything else (profile note, weigh-in, activity, report): a card the user confirms.
+  else if (act) {
+    const data = confirmCard(confirmActions.parse(act))
+    say(chatId, { role: 'assistant', kind: 'confirm', data, content: coachText().confirm.pending(confirmSummary(data)) })
   }
   return answer
 }
@@ -337,6 +352,28 @@ export function mealLogged(id: number, logged: Pick<ChatMeal, 'date' | 'slot' | 
   const data: ChatMeal = { ...meal, ...logged, logged: true }
   db.update(coachMessages)
     .set({ data, content: coachText().mealLogged(meal.text, mealKcal(data)) })
+    .where(mine)
+    .run()
+  return listMessages(row.chatId)
+}
+
+export type { ChatConfirm } from './actions'
+
+/**
+ * The user confirmed a card the coach offered (profile note, weigh-in, activity, report), maybe after changing
+ * it: `edited` must be of the card's kind. The chat's messages after it, null when there is no such pending card,
+ * or an error code.
+ */
+export function confirmChat(id: number, edited: ConfirmAction, device: string | null) {
+  const mine = and(eq(coachMessages.userId, uid()), eq(coachMessages.id, id))
+  const row = db.select().from(coachMessages).where(mine).get()
+  if (!row || row.kind !== 'confirm' || row.chatId === null) return null
+  const card = row.data as ChatConfirm
+  if (card.done || card.kind !== edited.kind) return null
+  const data = applyConfirm(card, confirmCard(edited), device)
+  if (typeof data === 'string') return data
+  db.update(coachMessages)
+    .set({ data, content: coachText().confirm.done(confirmSummary(data)) })
     .where(mine)
     .run()
   return listMessages(row.chatId)
