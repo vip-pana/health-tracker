@@ -4,7 +4,7 @@ import { Link, createFileRoute, useRouter } from '@tanstack/react-router'
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react'
 import { IconArrowUp, IconBack, IconCompose, IconChevronDown, IconHistory, IconMic, IconPencil, IconPlus, IconStop, IconTrash } from '@/web/components/icons'
 import { Sheet } from '@/web/components/Sheet'
-import { ActionMenu, Button, Field, Input, Loading, PillSelect, Segmented, TextArea } from '@/web/components/ui'
+import { ActionMenu, Button, Field, Input, Loading, PillSelect, TextArea } from '@/web/components/ui'
 import { EstimatedLines, type Line } from '@/web/components/DescribeMeal'
 import { formatDay, useAddEntries, useSaveWeight } from '@/web/lib/diary'
 import { useLogActivity } from '@/web/lib/training'
@@ -707,7 +707,10 @@ function ConfirmCard({ m }: { m: ChatMessage }) {
           </>
         ) : (
           <>
-            <Segmented
+            <PillSelect
+              size="sm"
+              left
+              label={tc.report.kicker}
               value={edit.type}
               onChange={(type) => setEdit({ ...edit, type })}
               options={FEEDBACK_TYPES.map((v) => ({ value: v, label: tc.types[v] }))}
